@@ -19,6 +19,26 @@ import ChooseYourRoleScreen from '../src/screens/auth/ChooseYourRoleScreen';
 import * as auth from '../src/services/authService';
 import { ApiError } from '../src/services/api';
 
+jest.mock('../src/services/leaseService', () => ({
+  landlordApi: {
+    state: jest.fn(async () => ({ consented: true, properties: [], activity: [] })),
+    addProperty: jest.fn(),
+    updateUnit: jest.fn(),
+    invite: jest.fn(),
+  },
+  tenantApi: {
+    state: jest.fn(async () => ({
+      consented: true,
+      welcomed: true,
+      baselineReviewed: false,
+      movePhotos: {},
+      unit: null,
+      details: null,
+      pendingInvite: null,
+    })),
+  },
+  consent: jest.fn(),
+}));
 jest.mock('../src/services/authService');
 jest.mock('../src/services/firebaseAuthService', () => ({
   ...jest.requireActual('../src/services/firebaseAuthService'),
