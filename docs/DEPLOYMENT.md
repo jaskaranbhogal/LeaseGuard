@@ -2,8 +2,10 @@
 
 Stage 1 prepares the existing native apps and Django backend for Render. It does
 not add React Native Web, Vercel, PWA support, release signing, or a final release.
-**The public Render service is not deployed yet.** Local production-mode checks
-and provider smoke tests are separate from live deployment acceptance.
+**Django is live at https://leaseguard-api-dyrb.onrender.com.** Public liveness
+and MongoDB readiness returned HTTP 200 with `{"status":"ok"}`. Synthetic hosted
+provider workflows passed. Full Stage 1 acceptance remains incomplete because
+native device workflows and email/Google UI flows have not all been verified.
 
 ## Repository and preserved work
 
@@ -31,11 +33,14 @@ Implementation commits:
 | `7ad7467` | Bounded Firebase clock drift and safe auth diagnostics |
 | `6e2f242` | Provider connection limits and Django-compatible private key provisioning |
 | `a82fde4` | Exact native API origins for HTTPS CSRF and comparison timeouts |
+| `8b0d7d8` | Initial Stage 1 deployment and CI documentation |
+| `0ab52d2` | Private Firebase JSON import preserving local ADC credentials |
+| `a934f58` | Verified Render URL for native release builds |
 
 Documentation commits and final push verification are listed in the handoff
 report and `git log 1daf9d0..feature/production-deployment`.
 
-Files added/modified (40 paths including this guide):
+Files added/modified (41 paths including this guide):
 
 | Area | Files |
 | --- | --- |
@@ -45,7 +50,7 @@ Files added/modified (40 paths including this guide):
 | Image processing / storage | `inspections/services.py`, `inspections/storage.py` |
 | Deployment / CI scripts | `scripts/render-build.sh`, `scripts/render-start.sh`, `scripts/ci_changes.py`, `scripts/ci_status.py`, `scripts/tests/test_ci.py` |
 | Workflows | `.github/workflows/ci.yml`, `.github/workflows/mobile-build.yml`, `.github/actionlint.yaml` |
-| Native API configuration | `frontend/.gitignore`, `frontend/metro.config.js`, `frontend/package.json`, `frontend/scripts/configure-api.cjs`, `frontend/src/services/api.ts`, `frontend/src/services/privatePhotoUpload.ts`, `frontend/src/services/inspectionService.ts` |
+| Native API configuration | `frontend/.gitignore`, `frontend/metro.config.js`, `frontend/package.json`, `frontend/scripts/configure-api.cjs`, `frontend/src/services/api.config.json`, `frontend/src/services/api.ts`, `frontend/src/services/privatePhotoUpload.ts`, `frontend/src/services/inspectionService.ts` |
 | Frontend regression tests | `frontend/__tests__/apiBaseUrl.test.ts`, `frontend/__tests__/authService.test.ts`, `frontend/__tests__/firebaseSession.test.ts`, `frontend/__tests__/maintenanceService.test.ts` |
 | Documentation | `README.md`, `docs/FIREBASE_AUTH.md`, `docs/SPRINT2_CICD.md`, `docs/DEPLOYMENT.md` |
 
@@ -86,7 +91,7 @@ Use the root [render.yaml](../render.yaml), with no root-directory override:
 | --- | --- |
 | Repository | `jaskaranbhogal/LeaseGuard` |
 | Branch | `feature/production-deployment` |
-| Name | `leaseguard-api`, or an available equivalent |
+| Name / service ID | `leaseguard-api` / `srv-dc6qovvavr4c739iq2l0` |
 | Runtime / region / instance | Python / Virginia / Free / one instance |
 | Build | `bash scripts/render-build.sh` |
 | Start | `bash scripts/render-start.sh` |
@@ -141,9 +146,8 @@ GitHub Secrets do not populate Render. Configure these directly in the service:
 Render's `generateValue` produces a 44-character base64-encoded 256-bit value,
 which fails Django's minimum-length deployment check. This Blueprint therefore
 requires a supplied key rather than weakening that check. A private 512-bit key
-has been prepared in `/private/tmp/leaseguard-render-django-secret.txt` with mode
-0600; its value has never been printed or committed. Configure it directly as
-`DJANGO_SECRET_KEY` in Render, then keep it stable. If preparing another initial
+was supplied privately to Render and never printed or committed. Keep the existing
+`DJANGO_SECRET_KEY` stable. If preparing another initial
 service, generate a key into a private file using `secrets.token_urlsafe(64)`
 without printing it. Never regenerate an existing service's key casually.
 
@@ -156,23 +160,28 @@ Use one credential method, not both. Never paste it into chat, source, build arg
 logs, GitHub artifacts or frontend configuration. The user supplied an existing project-matching `firebase-admin.json` in Downloads
 during implementation. Its path is configured only in the ignored local `.env`,
 and its local permissions are owner-only. Admin authentication was verified.
-Reuse this suitable credential through Render's secure environment import; review its
-service-account scope before deployment. Do not create a replacement project,
+This credential was imported privately into Render; hosted token exchange passed.
+Review its service-account scope during normal credential stewardship. Do not create a replacement project,
 issue unnecessary keys or rotate shared keys. No service-account key was created
 by this implementation.
 
 ### Atlas setup and migrations
 
-Reuse the existing Atlas cluster. Read-only ping succeeded, but the local existing
-credential has global database privileges and no dedicated deployment-only write
-role. Do not copy that broad shared credential into this service by default.
+The existing free `LeaseGuardCluster` is reused. The original local credential has
+global database privileges and was used only for a read-only connectivity check.
+Render uses the dedicated user `leaseguard_render`, created by the user and
+restricted to this cluster with only `readWrite` on `leaseguard_deployment`.
+That namespace was empty before deployment. No team database was migrated or reset.
 
 1. In Atlas **Database Access**, prepare a dedicated database user with
    `readWrite` on `leaseguard_deployment`, without roles on team databases. Restrict
    that user to the existing cluster where supported. Configure its URI in Render.
-2. In Render's service **Connect / Outbound** information, obtain the actual
-   Virginia outbound IP ranges. Add only the documented ranges in Atlas **Network
-   Access**. Do not add `0.0.0.0/0` or remove developers' existing entries.
+2. Render's observed Virginia outbound ranges are `74.220.49.0/24` and
+   `74.220.57.0/24`; recheck the service before any network change. Atlas already
+   had `0.0.0.0/0` plus a personal/automatic IP entry. This implementation did not
+   add or remove entries. **Network access remains broad** despite scoped database
+   credentials. Coordinate every developer/integration IP before replacing the
+   wildcard with approved ranges; do not disrupt the shared cluster.
 3. A database is created lazily by its first successful writes. No replacement
    Atlas cluster or paid Render database is needed. Verify the chosen namespace
    is dedicated to this deployment before the first start.
@@ -189,8 +198,10 @@ role. Do not copy that broad shared credential into this service by default.
 6. Inspect `python manage.py showmigrations --plan` and `migrate --check` against
    the deployment namespace. Django migrations create the existing relational-model
    indexes; raw storage code creates its existing owner/usage indexes lazily. Verify
-   actual indexes in Atlas after startup. No production migration/index state has
-   been claimed verified yet.
+   actual indexes in Atlas after startup. Live verification found all 13 migrations
+   applied, no missing migrations, the startup lock released and index metadata on
+   27 collections initially. Raw media indexes remain lazy; live workflow testing
+   subsequently exercised those storage paths.
 
 This startup procedure works without a paid pre-deploy command. It was exercised
 twice successfully against a separate local deployment smoke database. Automated
@@ -198,39 +209,36 @@ tests always use a loopback MongoDB replica set and `test_leaseguard_ci`; existi
 settings reject remote Atlas URIs for `manage.py test`. Do not run tests with the
 deployment URI or override this guard.
 
-### Current deployment blockers and manual steps
+### Live deployment evidence
 
-The existing Render workspace contained no services. Selecting GitHub in its new
-service flow opened a GitHub **Confirm access** reauthentication screen for the
-Render installation. Browser control subsequently reported that the ChatGPT Chrome
-extension must be updated. The connection and service were not created. Firebase Admin is now available locally; it still needs
-to be configured as a Render secret file.
+GitHub reauthentication and private environment import were completed with the
+user. The Free Virginia service was created from `0ab52d2`. Render automatically
+deployed `a934f5874a0e0441920c2b6a04c164669f3d02ef` after the relevant checks passed;
+the dashboard showed **Live**, deployment `dep-dc6r2s942hec73do65t0`, duration 1m36s.
+The release API URL is `https://leaseguard-api-dyrb.onrender.com/api`.
 
-After updating the extension, complete GitHub reauthentication privately. Review
-Render's installation permissions and select only `LeaseGuard` if repository
-selection is offered; this is new repository access, not a verified pre-existing
-connection. Then create the Free service from the feature branch or this Blueprint,
-configure the scoped Atlas credential/network ranges and Firebase secret file,
-and configure the remaining existing provider secrets. Do not choose a paid plan.
+**Auto-Deploy → After CI Checks Pass** and the feature branch were verified.
+The GitHub Deploy job is a policy marker; it does not invoke a main deployment
+hook or expose Render credentials to pull-request code. On partial runs that
+marker can skip because of skipped dependencies; the always-running Test and
+Mobile Build Status gates still validate expected results.
 
-Set **Auto-Deploy → After CI Checks Pass**, not On Commit, and keep the feature
-branch selected. The GitHub Deploy job does not invoke a main deployment hook or
-expose Render credentials to pull-request code. Confirm all native and backend
-checks for the exact deployed SHA before the initial manual deployment.
-
-After Render assigns the actual hostname, record it here, set
-`PASSWORD_RESET_BASE_URL`, and set `productionBaseUrl` in
-`frontend/src/services/api.config.json` to `https://ACTUAL_HOST/api`. That field
-remains empty deliberately until a real service exists. Never use a guessed URL
-as deployment evidence. Commit and push the actual public API URL on this branch.
+`PASSWORD_RESET_BASE_URL=https://leaseguard-api-dyrb.onrender.com` was submitted
+through Save, rebuild, and deploy. The browser permission gate later declined
+dashboard access, so that final environment save/redeploy could not be observed.
+An operator should verify that one public setting in Environment. Public health,
+readiness and synthetic API persistence checks passed afterward. This does not
+imply email delivery is configured.
 
 | Live service evidence | Current result |
 | --- | --- |
-| Actual Render HTTPS URL | Not assigned; service not created |
-| Actual public health URL / response | Not available / not verified |
-| Render logs, DEBUG, deployment commit | Not verified |
-| Deployment database connectivity, migrations, indexes | Pending scoped credentials and network configuration |
-| Hosted Firebase / Cloudinary / Gemini | Not tested; local provider tests are listed separately |
+| Actual Render HTTPS URL | https://leaseguard-api-dyrb.onrender.com |
+| Public health URL / response | https://leaseguard-api-dyrb.onrender.com/api/health/ — HTTP 200, `{"status":"ok"}` |
+| MongoDB readiness | `/api/ready/` — HTTP 200, `{"status":"ok"}` |
+| Logs, DEBUG, source | Startup/migrations observed; generic JSON 404, DEBUG false; live source `a934f58` observed in dashboard |
+| Database migrations / indexes | Scoped connection verified; 13 migrations, lock released, 27 indexed collections initially inspected |
+| Hosted Firebase / Cloudinary / Gemini | Real synthetic auth/session exchange, private photo upload/retrieval and one completed AI comparison passed |
+| Persistence across redeploy | Property, baseline images, reviewed inspection, resolved maintenance and notifications retrieved again |
 
 ## Native local and hosted configuration
 
@@ -246,11 +254,11 @@ From `frontend/`:
 # Default local backend; removes only the ignored public API override.
 npm run api:local
 
-# Hosted backend testing once the actual productionBaseUrl is recorded.
+# Hosted backend testing with the committed actual Render URL.
 npm run api:hosted
 
 # Temporary local or hosted override, without modifying tracked source.
-LEASEGUARD_API_URL=https://ACTUAL_HOST/api npm run api:configure
+LEASEGUARD_API_URL=https://leaseguard-api-dyrb.onrender.com/api npm run api:configure
 
 # Restart Metro after changing environments.
 npm start -- --reset-cache
@@ -263,6 +271,9 @@ outdated override during release bundling. URL validation rejects embedded user
 credentials, query strings and fragments. Backend `.env` is never bundled into JS.
 Ordinary API and multipart upload timeouts allow 120 seconds for free-tier wakeup
 and bounded provider work; requests and paid comparisons are not auto-retried.
+The current ignored development override selects the hosted API. Run `api:local`
+and restart Metro to return to local Django. Automatic host discovery avoids a
+committed office/home IP address.
 
 Native JSON, comparison-upload and photo-upload transports send the API's exact
 origin as `Origin`, alongside cookies and the CSRF token. Native HTTP stacks do
@@ -354,15 +365,21 @@ No application files are changed merely to trigger builds. Hosted execution and
 measured timing results must be recorded after pushing; no performance saving is
 claimed from local selection alone.
 
-The first optimized feature-branch run at `be1ff7e` passed every general CI job:
-[LeaseGuard CI/CD](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46461415640).
-Measured job times were Setup 5 s, Dependencies 4 s, Django Checks 96 s, React
-Native Checks 41 s, Eval 29 s, Test 12 s, and Deploy 2 s. In the corresponding
-[native run](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46461415131),
-Android Build passed in 453 s; iOS was still compiling before the final HTTPS
-transport fix was pushed. These are observations of the optimized pipeline, not
-an apples-to-apples performance comparison with the previous workflow. Final-head
-and documentation-only hosted verification is recorded below when available.
+Hosted execution provides these measured results:
+
+| Source / selection | General workflow | Native workflow | Measured work |
+| --- | --- | --- | --- |
+| `be1ff7e`, combined implementation | [46461415640](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46461415640), success | [46461415131](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46461415131), superseded | Setup 5 s, Dependencies 4 s, Django 96 s, RN 41 s, Eval 29 s, Test 12 s; Android 453 s; earlier iOS canceled when superseded |
+| `8b0d7d8`, accumulated combined changes | [46464052518](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46464052518), success | [46464052981](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46464052981), success | Android 411 s, iOS 757 s; both native builds and status gate passed |
+| `0ab52d2`, backend only | [46468723175](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46468723175), success | [46468723235](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46468723235), success | Django 82 s, Eval 28 s, Test 6 s; RN, iOS and Android intentionally skipped; native detection 6 s/status 5 s |
+| `a934f58`, shared native API configuration | [46469749211](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46469749211), success | [46469749158](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46469749158), success | RN 44 s, Test 6 s; Django/Eval intentionally skipped; Android 427 s, iOS 1020 s, native status 9 s |
+
+These are measured job durations of the optimized pipeline, not an apples-to-apples
+speedup against the old workflow. Backend-only changes avoided both native jobs;
+shared frontend changes selected both. The eight requested change categories,
+including manual full-build selection, were tested locally. No manual hosted
+workflow dispatch or artificial iOS/Android-only application change was needed.
+The final documentation-only push is checked separately at handoff.
 
 ## Verification record — November 30, 2026
 
@@ -372,24 +389,24 @@ and documentation-only hosted verification is recorded below when available.
 | Baseline frontend after restoring dependencies | 13 suites / 159 tests passed, 0 failed, 8.650 s |
 | Initial stale local environment | Firebase npm modules missing; 13 Jest suites could not start and TS imports failed; restored with npm ci |
 | Baseline local backend availability | Docker initially stopped; isolated container created on loopback port 27018, not Atlas |
-| Backend regression suite | Final full suite: 180 passed, 0 failed, 47.582 s; includes provider timeouts, auth fixes and native HTTPS CSRF |
+| Backend regression suite | Final full suite: 184 passed, 0 failed, 49.169 s; includes provider timeouts, auth fixes and native HTTPS CSRF |
 | Frontend regression suite | 13 suites / 162 tests passed, 0 failed, 4.139 s; lint and TypeScript passed |
 | Deployment configuration | actionlint passed both optimized workflows; Render official JSON schema, shell syntax, production security check and static collection passed |
-| Native environment switching | Real helper/Metro checks passed for hosted/local selection, preserved release URL and rejection of credentials/query/invalid paths; tracked config unchanged |
+| Native environment switching | Real helper/Metro checks passed for hosted/local selection, preserved release URL and rejection of credentials/query/invalid paths; actual hosted release URL committed |
 | CI selection / status tests | 7 unittest methods passed, including table-driven category subcases and real Git histories |
 | AI replay evaluation | 21 cases passed, hallucination rate 0, consistency 1.0, expected match 1.0; zero provider calls |
 | Django production check | No issues with warnings fatal |
 | Production static collection | Passed |
 | Repeatable migration smoke | Two successful runs on local leaseguard_deployment_smoke; lock-conflict/failure ownership tests pass |
 | Gunicorn local production smoke | Health 200, readiness 200, secure CSRF cookie/HSTS verified, anonymous session 401 |
-| Atlas | Read-only ping succeeded; broad shared user detected, scoped deployment user not yet configured |
-| Firebase | Existing project/providers confirmed; supplied Admin credential verified; real synthetic token exchanged for secure Django session (201), role selection/restoration/logout passed on isolated local DB; hosted auth and real verification-email/Google UI untested |
+| Atlas | Scoped deployment user connected successfully; only readWrite on leaseguard_deployment; pre-existing network wildcard remains |
+| Firebase | Existing project/providers confirmed; supplied Admin credential verified; real synthetic token exchanged for secure Django session (201), role selection/restoration/logout passed locally and on hosted API for both roles; real verification-email/Google UI untested |
 | Cloudinary live local smoke | Two tiny synthetic authenticated images uploaded/retrieved, cross-user lookup refused; references retained in local leaseguard_stage1_smoke for normal retention cleanup |
 | Gemini live local smoke | One successful synthetic image comparison, valid structured output, manual review required |
-| Android local | Build attempted; failed because SDK location is absent. No Android Studio/SDK was found in standard locations; first feature-branch hosted Android compilation passed |
-| iOS local | Locked Firebase pods restored; Xcode 27 arm64 simulator compile succeeded with signing disabled; 11 simulators available, none booted; simulator functionality/physical camera not tested |
-| Physical devices / two-client deployment synchronization | Not tested |
-| Render public URL and hosted integrations | Not tested; no service exists yet |
+| Android local | Build attempted; failed because SDK location is absent. No Android Studio/SDK was found in standard locations; hosted Android compilation passed at a934f58 (427 s), but Android runtime untested |
+| iOS local | Locked Firebase pods restored; Xcode 27 arm64 simulator compile succeeded with signing disabled; debug app installed/launched on booted iPhone 18 Pro / iOS 27.0 and login screen rendered in Device Hub; native login/session workflows and physical camera unverified |
+| Physical devices / two-client deployment synchronization | Physical workflows untested; independent hosted API clients verified shared state |
+| Render public URL and hosted integrations | Health/readiness 200; all 10 synthetic live workflow groups passed and existing evidence retrieved again after redeploy |
 
 Backend regression coverage includes Firebase token failures/revocation, CSRF,
 legacy linking and roles; landlord/tenant permissions and cross-property isolation;
@@ -403,9 +420,10 @@ difference. A bounded five-second allowance uses the Admin SDK's
 [documented clock-skew parameter](https://firebase.google.com/docs/reference/admin/python/firebase_admin.auth#verify_id_token);
 signature, issuer, audience, expiry and revocation checks remain mandatory. The
 synthetic account was Admin-marked email-verified; this does not test actual email
-verification delivery. One synthetic Firebase account is retained for follow-up;
-its identifier is recorded locally in `/private/tmp/leaseguard-firebase-smoke-summary.json`,
-without a password or token. No real tenant account was used for authentication.
+verification delivery. Synthetic Firebase accounts are retained for follow-up;
+the original identifier is recorded locally in `/private/tmp/leaseguard-firebase-smoke-summary.json`
+without a password or token. Private follow-up fixture state is owner-readable
+only and is never committed. No real tenant account was used for authentication.
 
 The existing npm audit reports six high-severity package findings along the
 Firebase JavaScript/Firestore → `@grpc/grpc-js` dependency chain. Its suggested
@@ -416,19 +434,48 @@ Firebase Apple SDK CocoaPods publishing is deprecated; the existing pinned pods
 installed and built successfully. Review a future supported migration separately
 instead of changing the existing native dependency architecture during Stage 1.
 
-### Acceptance tests still required after deployment
+### Live workflow verification and remaining native acceptance
 
-Use synthetic users, properties and photos only. On both native platforms test
-landlord/tenant registration, email verification, email/password and Google login,
-Firebase reset, explicit legacy linking, role selection, app relaunch, session
-renewal, logout and invalid/expired tokens. Verify dashboards, property/unit edits,
-tenant invitations, baseline approval/locking, maintenance photo submission,
-inspection assignment/capture/submission, AI findings/manual approval, notifications,
-and cross-user/cross-property denial. Confirm private-photo persistence after a
-Render restart and provider timeout/failure fallbacks. Use a physical device or
-existing approved fixture for camera-only flows; do not enable gallery selection
-to work around simulator camera limitations. Verify two independent clients share
-the same hosted data without a local Django process.
+The opt-in live check used only two synthetic Firebase users, a synthetic property
+and tiny generated JPEGs. It passed all ten groups:
+
+1. Real Firebase password sign-in, verified ID-token exchange, role authorization,
+   secure cookies and Django session restoration for landlord and tenant.
+2. Durable housing consent and rejection of the opposite role's endpoints.
+3. Property/unit persistence and synchronization between independent cookie clients.
+4. Tenant association and single-use invitation acceptance/replay rejection.
+5. Five-photo private baseline upload, approval, locking and authorized tenant retrieval.
+6. Guided assignment, invalid-image rejection, incomplete-submit rejection and five-photo submission.
+7. One live Gemini comparison with structured completed output; finalization rejected
+   before a human decision, then persisted after a synthetic dismissal decision.
+8. Maintenance minimum-photo enforcement, landlord draft privacy, five-photo submission
+   and landlord transitions through review/in-progress/resolved.
+9. Persisted in-app notifications for both roles.
+10. CSRF-protected logout followed by session HTTP 401.
+
+The invitation check **simulated delivery**: SMTP was unavailable, so a scoped
+fixture replaced only that own pending synthetic invitation's token hash, then
+called the real acceptance API and verified single-use behavior. This did not
+verify an email was sent. Synthetic accounts were Admin-marked email-verified;
+real verification-email delivery was not tested. Synthetic data/media remain under
+the existing retention policy. A repeat after redeployment retrieved existing
+property, private images, reviewed inspection, resolved maintenance and notifications
+without creating another AI comparison or uploading another photo set.
+
+The locally built debug app launched on iPhone 18 Pro / iOS 27.0 in **Xcode 27
+Device Hub** (the installed Xcode exposes simulators there). The existing login UI
+rendered and accepted the synthetic email through accessibility. Secure-field
+clipboard input did not populate the password, so native login was not completed;
+this is an input-automation limit, not evidence that authentication failed.
+No local Django server was used; Metro selected the ignored hosted API override.
+
+On both native platforms still verify registration, actual email verification,
+email/password and Google UI login, Firebase reset delivery, explicit legacy
+linking, role selection, relaunch/session renewal/logout, dashboards, invitations,
+photo capture, inspection/maintenance submissions and notifications. Use physical
+hardware for camera-only flows; do not enable gallery selection to bypass simulator
+camera limits. Android local runtime requires installing the missing SDK, then an
+emulator or device. A hosted compile does not prove these functional paths.
 
 ## Free-tier limits, operations and rollback
 
@@ -471,11 +518,36 @@ as a shortcut. See [Render deploy behavior](https://render.com/docs/deploys).
 
 ## Stage 1 completion and Stage 2 prerequisites
 
-Stage 1 remains **incomplete** until the public service, isolated Atlas database,
-migration/index state, Admin token exchange, hosted provider paths, both native
-builds and real native-to-Render functional tests are verified and all changes are
-pushed. Commit/push identifiers and final hosted/native results are reported at
-handoff; no unverified capability is marked complete here.
+Stage 1 acceptance is **not fully satisfied**. The public backend, isolated
+namespace, migration/index inspection, hosted provider paths, committed native URL,
+both hosted native compiles, conditional CI and automated regressions are verified.
+Real native login/capture/session workflows, Android runtime and physical devices
+remain unverified. Email invitation/reset delivery needs a supported provider and
+processor; Firebase email/Google UI flows need actual end-to-end testing.
+
+Remaining operator actions:
+
+- Verify `PASSWORD_RESET_BASE_URL` in Render Environment; its save was submitted,
+  but dashboard permission was later declined. Keep Free, the feature branch and
+  After CI Checks Pass selected. No payment or main deployment is authorized.
+- Coordinate the shared Atlas allowlist before replacing existing `0.0.0.0/0`
+  with approved developer/integration addresses plus current Render ranges.
+- Complete the native acceptance flows above, including cameras and two devices.
+  Preserve Android signing SHA registration in the existing Firebase project.
+- Configure a reviewed HTTPS email backend and reset processor if delivery is
+  required; schedule existing inspection/retention commands securely.
+- Review the six existing npm high-severity findings and Firebase CocoaPods
+  deprecation before release. Do not force a major dependency downgrade.
+- Optionally approve adding Mobile Build Status to required checks; existing
+  branch protection was retained and does not currently require that native gate.
+
+The comprehensive report is this guide: it records implementation, PR/base,
+41 changed paths, commits, deployment URL/health, integration and native results,
+counts, security, CI behavior/timings, required-check handling and remaining work.
+All implementation changes through `a934f58` were pushed to
+`feature/production-deployment`; the final documentation commit and push/status
+are reported in the handoff. Remote main was not modified. Preserved local work
+remains in the named stash.
 
 Stage 2 requires a reviewed browser-auth design. Vercel and Render default domains
 are different sites, so browsers can block third-party session cookies despite
@@ -483,5 +555,5 @@ are different sites, so browsers can block third-party session cookies despite
 web API request, or a carefully designed same-origin Vercel API proxy preserving
 secure session/CSRF behavior. Both require explicit origin, authorization and
 logout testing. Do not enable permissive CORS or register a Firebase web app yet.
-Resolve the Stage 1 access/device gates and dependency findings before beginning
+Resolve the Stage 1 device/delivery/network gates and dependency findings before beginning
 React Native Web. Keep all stages on this feature branch until an approved final PR.
