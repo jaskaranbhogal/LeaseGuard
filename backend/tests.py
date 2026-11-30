@@ -9,6 +9,43 @@ from pymongo.errors import DuplicateKeyError
 from .logging import SafeProductionFormatter
 
 
+@override_settings(FIREBASE_PROJECT_ID='leaseguard-9141a', FIREBASE_ADMIN_SECRET_JSON='')
+class FirebaseCredentialConfigurationTests(SimpleTestCase):
+    def test_existing_application_default_credentials_remain_supported(self):
+        from accounts.firebase_auth import get_firebase_app
+        with patch('accounts.firebase_auth.firebase_admin.get_app', side_effect=ValueError), \
+             patch('accounts.firebase_auth.firebase_admin.initialize_app') as initialize:
+            get_firebase_app()
+        self.assertIsNone(initialize.call_args.kwargs['credential'])
+
+    @override_settings(FIREBASE_ADMIN_SECRET_JSON='{"project_id":"leaseguard-9141a","type":"service_account"}')
+    def test_private_json_credential_uses_the_existing_project(self):
+        from accounts.firebase_auth import get_firebase_app
+        with patch('accounts.firebase_auth.firebase_admin.get_app', side_effect=ValueError), \
+             patch('accounts.firebase_auth.credentials.Certificate') as certificate, \
+             patch('accounts.firebase_auth.firebase_admin.initialize_app') as initialize:
+            get_firebase_app()
+        self.assertEqual(initialize.call_args.kwargs['credential'], certificate.return_value)
+        self.assertEqual(initialize.call_args.kwargs['options']['projectId'], 'leaseguard-9141a')
+
+    @override_settings(FIREBASE_ADMIN_SECRET_JSON='{"project_id":"unrelated-project"}')
+    def test_mismatched_credential_project_is_rejected_before_initialization(self):
+        from accounts.firebase_auth import get_firebase_app
+        with patch('accounts.firebase_auth.firebase_admin.get_app', side_effect=ValueError), \
+             patch('accounts.firebase_auth.firebase_admin.initialize_app') as initialize:
+            with self.assertRaisesMessage(ValueError, 'project does not match'):
+                get_firebase_app()
+        initialize.assert_not_called()
+
+    @override_settings(FIREBASE_ADMIN_SECRET_JSON='not-json-private-fixture')
+    def test_invalid_json_is_rejected_without_echoing_credential_data(self):
+        from accounts.firebase_auth import get_firebase_app
+        with patch('accounts.firebase_auth.firebase_admin.get_app', side_effect=ValueError):
+            with self.assertRaisesMessage(ValueError, 'not valid JSON') as error:
+                get_firebase_app()
+        self.assertNotIn('private-fixture', str(error.exception))
+
+
 class HealthTests(SimpleTestCase):
     def test_liveness_is_anonymous_and_never_uses_providers_or_database(self):
         with patch('inspections.storage.database', side_effect=AssertionError('Database must not be used')):

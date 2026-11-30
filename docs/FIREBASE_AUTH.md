@@ -66,3 +66,8 @@ Firebase backend tests use the existing disposable MongoDB CI replica set and
 mock Firebase token verification. Jest mocks the native SDK. Before merging,
 verify Google and email sign-in, email verification and reset, legacy account
 linking, role selection, relaunch restoration, and sign-out on iOS.
+
+For Render, `FIREBASE_ADMIN_SECRET_JSON` accepts the existing service-account JSON
+through secure environment import and verifies its project ID before initialization.
+`GOOGLE_APPLICATION_CREDENTIALS` remains the local/secret-file alternative. Configure
+one method, never put either private credential in the frontend or repository.

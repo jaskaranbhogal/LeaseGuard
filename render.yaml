@@ -28,8 +28,8 @@ services:
         sync: false
       - key: FIREBASE_PROJECT_ID
         value: leaseguard-9141a
-      - key: GOOGLE_APPLICATION_CREDENTIALS
-        value: /etc/secrets/firebase-admin.json
+      - key: FIREBASE_ADMIN_SECRET_JSON
+        sync: false
       - key: CLOUDINARY_URL
         sync: false
       - key: GEMINI_API_KEY

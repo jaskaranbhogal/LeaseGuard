@@ -129,7 +129,8 @@ GitHub Secrets do not populate Render. Configure these directly in the service:
 | `MONGODB_DB_NAME` | `leaseguard_deployment` |
 | `DEPLOYMENT_DATABASE_ACK` | The same isolated database name |
 | `FIREBASE_PROJECT_ID` | `leaseguard-9141a` |
-| `GOOGLE_APPLICATION_CREDENTIALS` | `/etc/secrets/firebase-admin.json` |
+| `FIREBASE_ADMIN_SECRET_JSON` | Existing project service-account JSON, imported privately; project ID must match |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Alternative credential-file path for local or secret-file deployments; do not set alongside JSON |
 | `CLOUDINARY_URL` | Existing private server-side Cloudinary URL |
 | `GEMINI_API_KEY` | Existing Gemini key |
 | `GEMINI_MODEL` | Existing configured model; default `gemini-3.5-flash-lite` |
@@ -146,12 +147,16 @@ has been prepared in `/private/tmp/leaseguard-render-django-secret.txt` with mod
 service, generate a key into a private file using `secrets.token_urlsafe(64)`
 without printing it. Never regenerate an existing service's key casually.
 
-In Render **Environment → Secret Files**, add an existing appropriate Firebase
-Admin JSON as `firebase-admin.json`. Never paste it into chat, source, build args,
+For the Render environment-import workflow, configure the existing Firebase Admin
+JSON in `FIREBASE_ADMIN_SECRET_JSON`. The server checks the credential project ID
+before initialization, and the setting name is redacted by Django diagnostic
+filters. As an alternative, Render **Environment → Secret Files** can hold
+`firebase-admin.json` with `GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/firebase-admin.json`.
+Use one credential method, not both. Never paste it into chat, source, build args,
 logs, GitHub artifacts or frontend configuration. The user supplied an existing project-matching `firebase-admin.json` in Downloads
 during implementation. Its path is configured only in the ignored local `.env`,
 and its local permissions are owner-only. Admin authentication was verified.
-Reuse this suitable credential through Render's secret-file setup; review its
+Reuse this suitable credential through Render's secure environment import; review its
 service-account scope before deployment. Do not create a replacement project,
 issue unnecessary keys or rotate shared keys. No service-account key was created
 by this implementation.

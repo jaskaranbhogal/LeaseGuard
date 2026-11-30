@@ -177,6 +177,9 @@ MIGRATION_MODULES = {
 
 
 FIREBASE_PROJECT_ID = os.environ.get('FIREBASE_PROJECT_ID', 'leaseguard-9141a').strip()
+# Alternative to GOOGLE_APPLICATION_CREDENTIALS for hosts with secure env import.
+# SECRET in the setting name also keeps Django diagnostic filters redacting it.
+FIREBASE_ADMIN_SECRET_JSON = os.environ.get('FIREBASE_ADMIN_SECRET_JSON', '').strip()
 
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '').strip()
 GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash-lite').strip() or 'gemini-3.5-flash-lite'
