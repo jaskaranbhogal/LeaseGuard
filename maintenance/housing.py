@@ -238,9 +238,11 @@ def issue_invite(request, unit, email):
             raise Conflict('Revoke the pending invitation before sending another.')
         coll(TenantInvitation).insert_one(record, session=session)
     transaction(create)
-    # Only configured SMTP or in-memory test delivery; never console-print tokens.
+    # Configured SMTP/HTTPS or in-memory tests; never console-print tokens.
     configured = (settings.EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend' and settings.EMAIL_HOST
                   and settings.DEFAULT_FROM_EMAIL and (settings.DEBUG or settings.EMAIL_USE_TLS or settings.EMAIL_USE_SSL))
+    configured = configured or (settings.EMAIL_BACKEND == 'accounts.email_backend.ResendEmailBackend'
+                                and settings.RESEND_API_KEY and settings.DEFAULT_FROM_EMAIL)
     testing = settings.EMAIL_BACKEND == 'django.core.mail.backends.locmem.EmailBackend'
     delivery = 'unconfigured'
     if configured or testing:

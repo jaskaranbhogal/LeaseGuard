@@ -241,6 +241,7 @@ EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').lower() == 'true'
 EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'false').lower() == 'true'
 EMAIL_TIMEOUT = 10
+RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL') or 'LeaseGuard <noreply@localhost>'
 PASSWORD_RESET_BASE_URL = os.environ.get('PASSWORD_RESET_BASE_URL', 'http://localhost:8000' if DEBUG else '')
 PASSWORD_RESET_TIMEOUT = 3600
@@ -258,6 +259,8 @@ PASSWORD_RESET_DELIVERY = (
     'console' if DEBUG and _reset_origin_valid and EMAIL_BACKEND == 'django.core.mail.backends.console.EmailBackend'
     else 'email' if EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend'
     and EMAIL_HOST and _reset_origin_valid and os.environ.get('DEFAULT_FROM_EMAIL')
+    else 'email' if EMAIL_BACKEND == 'accounts.email_backend.ResendEmailBackend'
+    and RESEND_API_KEY and _reset_origin_valid and os.environ.get('DEFAULT_FROM_EMAIL')
     else 'unconfigured'
 )
 SESSION_COOKIE_HTTPONLY = True
