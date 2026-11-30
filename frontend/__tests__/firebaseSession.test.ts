@@ -130,7 +130,7 @@ it('times out stalled requests', async () => {
   );
   await Promise.all([
     expect(request('/auth/csrf/')).rejects.toThrow('timed out'),
-    jest.advanceTimersByTimeAsync(15000),
+    jest.advanceTimersByTimeAsync(120000),
   ]);
 });
 

@@ -3,6 +3,9 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
+    "api:local": "node scripts/configure-api.cjs local",
+    "api:hosted": "node scripts/configure-api.cjs hosted",
+    "api:configure": "node scripts/configure-api.cjs custom",
     "android": "react-native run-android",
     "ios": "react-native run-ios",
     "lint": "eslint .",

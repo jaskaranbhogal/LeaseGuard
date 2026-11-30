@@ -42,7 +42,9 @@ export async function request<T>(
   if (options.signal?.aborted) {
     controller.abort();
   }
-  const timer = setTimeout(abort, 15000);
+  // Render Free may take around a minute to wake. Private photo retrieval and
+  // one-shot comparisons can also include bounded provider network requests.
+  const timer = setTimeout(abort, 120000);
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
