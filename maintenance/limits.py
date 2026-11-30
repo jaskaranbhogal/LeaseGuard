@@ -34,6 +34,12 @@ def allow(user_id, method):
                 upsert=True, return_document=ReturnDocument.AFTER,
             ) is not None
         except DuplicateKeyError:
-            return False
+            # Two first requests can race to insert the same bucket. Reserve
+            # against the winner's counter without upserting; a full bucket
+            # still fails the atomic limit predicate and cannot be reset.
+            return db.maintenance_api_usage.find_one_and_update(
+                {'_id': key, 'calls': {'$lt': maximum}},
+                {'$inc': {'calls': 1}}, return_document=ReturnDocument.AFTER,
+            ) is not None
 
     return reserve(f'{user_id}:{category}:{minute}', limit) and reserve(f'global:{minute}', GLOBAL_PER_MINUTE)
