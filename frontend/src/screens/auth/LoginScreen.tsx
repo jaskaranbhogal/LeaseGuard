@@ -31,6 +31,24 @@ import {
 import { ApiError } from '../../services/api';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
+
+function logSignInFailure(
+  stage: 'firebase-auth' | 'django-session',
+  error: unknown,
+) {
+  if (!__DEV__) return;
+  const details =
+    typeof error === 'object' && error !== null
+      ? (error as Record<string, unknown>)
+      : {};
+  console.warn('[LeaseGuard auth diagnostic]', {
+    stage,
+    errorName: error instanceof Error ? error.name : typeof error,
+    firebaseCode: typeof details.code === 'string' ? details.code : undefined,
+    httpStatus: typeof details.status === 'number' ? details.status : undefined,
+  });
+}
+
 export default function LoginScreen({ navigation }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -56,6 +74,7 @@ export default function LoginScreen({ navigation }: Props) {
     setLoading(true);
     setError('');
     setNotice('');
+    let failureStage: 'firebase-auth' | 'django-session' = 'firebase-auth';
     try {
       const firebaseUser = await signInWithEmail(email, password);
       if (!firebaseUser.emailVerified) {
@@ -63,17 +82,29 @@ export default function LoginScreen({ navigation }: Props) {
         setNotice('Verify your email using the link we sent, then sign in again.');
         return;
       }
+      failureStage = 'django-session';
       try {
         completeSignIn(await synchronizeFirebaseUser(await firebaseUser.getIdToken()), firebaseUser.uid);
       } catch (failure) {
         if (failure instanceof ApiError && failure.code === 'account_link_required') {
-          setLinkRequired(true);
-          setError(failure.message);
+          logSignInFailure('django-session', failure);
+          try {
+            const linkedUser = await linkLegacyAccount(
+              await firebaseUser.getIdToken(),
+              password,
+            );
+            completeSignIn(linkedUser, firebaseUser.uid);
+          } catch (linkFailure) {
+            setLinkRequired(true);
+            setError(firebaseErrorMessage(linkFailure));
+            logSignInFailure('django-session', linkFailure);
+          }
         } else {
           throw failure;
         }
       }
     } catch (failure) {
+      logSignInFailure(failureStage, failure);
       setError(firebaseErrorMessage(failure));
     } finally {
       setLoading(false);
@@ -84,13 +115,16 @@ export default function LoginScreen({ navigation }: Props) {
     setLoading(true);
     setError('');
     setNotice('');
+    let failureStage: 'firebase-auth' | 'django-session' = 'firebase-auth';
     try {
       const firebaseUser = await signInWithGoogle();
       if (!firebaseUser) return;
+      failureStage = 'django-session';
       try {
         completeSignIn(await synchronizeFirebaseUser(await firebaseUser.getIdToken()), firebaseUser.uid);
       } catch (failure) {
         if (failure instanceof ApiError && failure.code === 'account_link_required') {
+          logSignInFailure('django-session', failure);
           setLinkRequired(true);
           setError(failure.message);
         } else {
@@ -103,6 +137,7 @@ export default function LoginScreen({ navigation }: Props) {
         if (failure.googleEmail) setEmail(failure.googleEmail);
         setError(failure.message);
       } else {
+        logSignInFailure(failureStage, failure);
         setError(firebaseErrorMessage(failure));
       }
     } finally {
@@ -310,7 +345,19 @@ export default function LoginScreen({ navigation }: Props) {
           onPress={() => navigation.navigate('Register')}
         >
           <Text style={styles.registerText}>
-            Don’t have an account? Register
+            Don’t have an account?{' '}
+            <Text style={styles.strongLink}>Register</Text>
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Joining an invited unit?"
+          disabled={loading}
+          style={styles.register}
+          onPress={() => navigation.navigate('InviteEmail')}
+        >
+          <Text style={styles.registerText}>
+            Got an invite? <Text style={styles.strongLink}>Join your unit</Text>
           </Text>
         </Pressable>
       </View>
@@ -318,25 +365,27 @@ export default function LoginScreen({ navigation }: Props) {
   );
 }
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
-  },
+  container: { paddingTop: 36, paddingBottom: spacing.xl, gap: 0 },
   brand: {
-    fontSize: 28,
+    marginBottom: 2,
+    fontSize: 20,
     fontWeight: typography.bold,
     color: colors.navy,
-    marginBottom: spacing.md,
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
+    lineHeight: 34,
     fontWeight: typography.bold,
-    color: colors.text,
-    marginBottom: spacing.sm,
+    color: colors.ink,
+    letterSpacing: -0.4,
   },
-  subtitle: { fontSize: 14, color: colors.textSecondary, lineHeight: 21 },
-  form: { marginTop: 44, gap: spacing.md },
+  subtitle: {
+    marginTop: 2,
+    fontSize: 14,
+    color: colors.textSecondary,
+    lineHeight: 20,
+  },
+  form: { marginTop: 18, gap: 14 },
   forgot: {
     alignSelf: 'flex-end',
     minHeight: 44,
@@ -366,6 +415,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   register: { alignItems: 'center', minHeight: 48, justifyContent: 'center' },
+  strongLink: { color: colors.primary, fontWeight: typography.semibold },
   registerText: { color: colors.label, fontSize: 14, textAlign: 'center' },
   notice: { color: colors.textSecondary, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   error: { color: colors.error, fontSize: 13, lineHeight: 18, textAlign: 'center' },

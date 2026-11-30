@@ -1,342 +1,261 @@
-import GuidedRecords from '../../components/GuidedRecords';
-import { MaintenanceRecords } from '../../components/MaintenanceRecords';
-import Header from '../../components/Header';
-import { colors } from '../../theme/colors';
-import React from 'react';
-import { useAuth } from '../../context/AuthContext';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-import type { CompositeScreenProps } from '@react-navigation/native';
+import { useCallback } from 'react';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
+import {
+  useFocusEffect,
+  type CompositeScreenProps,
+} from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-
-import type { TenantTabParamList } from '../../navigation/types';
-import type { TenantStackParamList } from '../../navigation/types';
+import type {
+  TenantStackParamList,
+  TenantTabParamList,
+} from '../../navigation/types';
+import ScreenContainer from '../../components/ScreenContainer';
+import ScreenTitle from '../../components/ScreenTitle';
+import ActionButton from '../../components/ActionButton';
+import NotificationBell from '../../components/NotificationBell';
+import Icon from '../../components/Icon';
+import GuidedRecords from '../../components/GuidedRecords';
+import { MaintenanceRecords } from '../../components/MaintenanceRecords';
+import { useAuth } from '../../context/AuthContext';
+import { useTenantDemo } from '../../context/TenantDemoContext';
+import { colors } from '../../theme/colors';
+import { typography } from '../../theme/typography';
 
 type Props = CompositeScreenProps<
   BottomTabScreenProps<TenantTabParamList, 'Home'>,
   NativeStackScreenProps<TenantStackParamList>
 >;
 
-const COLORS = {
-  background: colors.background,
-  white: colors.white,
-  primary: '#1459EB',
-  primaryLight: '#EBF2FF',
-  text: '#131824',
-  muted: '#5E6B80',
-  border: '#D6DEEB',
-  orange: '#E58212',
-  orangeLight: '#FFF2DE',
-  purple: '#6B45D1',
-  purpleLight: '#F2EBFF',
-};
-
 export default function TenantDashboardScreen({ navigation }: Props) {
   const { user } = useAuth();
+  const { unit, error, refresh } = useTenantDemo();
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+
+  const actions = [
+    {
+      label: 'Report maintenance',
+      detail: 'Photo or video',
+      glyph: '!',
+      tint: colors.warnBg,
+      color: colors.warnText,
+      onPress: () => navigation.navigate('ReportMaintenance'),
+    },
+    {
+      label: 'In-person appointments',
+      detail: 'For in-person visits',
+      glyph: '◷',
+      tint: colors.brandSoft,
+      color: colors.brand,
+      onPress: () => navigation.navigate('Appointments'),
+    },
+    {
+      label: 'Unit history',
+      detail: 'Inspections and repairs',
+      glyph: '≡',
+      tint: colors.successTint,
+      color: colors.successText,
+      onPress: () => navigation.navigate('History'),
+    },
+  ];
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.container}>
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Tenant information */}
-          <Header
-            title={`Hi, ${user?.name || user?.email || ''}`}
-            subtitle="Your saved inspections and maintenance requests"
-            titleStyle={styles.greeting}
-            subtitleStyle={styles.property}
-            style={styles.header}
-            onNotificationsPress={() => navigation.navigate('Notifications')}
+    <ScreenContainer style={styles.content}>
+      <ScreenTitle
+        title={`Hi, ${user?.name?.split(' ')[0] || 'tenant'}`}
+        subtitle={
+          unit ? `${unit.street} • Unit ${unit.unit}` : 'No unit linked yet'
+        }
+        right={
+          <NotificationBell
+            onPress={() => navigation.navigate('Notifications')}
           />
+        }
+      />
 
-          <GuidedRecords
-            tenant
-            onOpen={inspectionId =>
-              navigation.navigate('GuidedInspection', { inspectionId })
-            }
-          />
+      {!!error && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      )}
 
-          {/* Quick actions */}
-          <Text style={styles.sectionTitle}>Quick actions</Text>
-
-          <View style={styles.quickActions}>
-            <Pressable
-              accessibilityRole="button"
-              style={styles.quickCard}
-              onPress={() => navigation.navigate('ReportMaintenance')}
-            >
-              <View style={[styles.actionIcon, styles.orangeIcon]}>
-                <Text style={styles.orangeIconText}>!</Text>
-              </View>
-
-              <Text style={styles.quickTitle}>Report issue</Text>
-
-              <Text style={styles.quickSubtitle}>Save a repair request</Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              style={styles.quickCard}
-              onPress={() => navigation.navigate('InspectionAvailability')}
-            >
-              <View style={[styles.actionIcon, styles.purpleIcon]}>
-                <Text style={styles.purpleIconText}>A</Text>
-              </View>
-
-              <Text style={styles.quickTitle}>Availability</Text>
-
-              <Text style={styles.quickSubtitle}>For in-person visit</Text>
-            </Pressable>
+      {!unit ? (
+        <View style={[styles.card, styles.waiting]}>
+          <View style={styles.iconCircle}>
+            <Icon name="home" size={24} color={colors.brand} />
           </View>
-
-          {/* Recent activity */}
-          <Text style={styles.sectionTitle}>Recent activity</Text>
-
-          <MaintenanceRecords
-            onOpen={id =>
-              navigation.navigate('MaintenanceDetail', { requestId: id })
-            }
-            onResume={id =>
-              navigation.navigate('ReportMaintenance', { draftId: id })
-            }
+          <Text style={styles.waitingTitle}>Waiting for an invite</Text>
+          <Text style={styles.waitingBody}>
+            {`Ask your landlord to invite ${user?.email}. Sign in with that email and enter the invitation code to join your unit.`}
+          </Text>
+          <ActionButton
+            title="Check again"
+            onPress={refresh}
+            style={styles.stretch}
           />
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="View move-in baseline"
+          onPress={() =>
+            navigation.navigate('TenantBaseline', { unitId: unit.unitId })
+          }
+          style={({ pressed }) => [
+            styles.card,
+            styles.unitCard,
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.iconCircleSmall}>
+            <Icon name="home" size={20} color={colors.brand} />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.unitTitle}>
+              {`${unit.street} • Unit ${unit.unit}`}
+            </Text>
+            <Text style={styles.meta}>View move-in baseline</Text>
+          </View>
+          <Icon name="chevron" size={18} color={colors.muted} />
+        </Pressable>
+      )}
 
-          {/* View unit history */}
+      <Text style={styles.sectionTitle}>Your inspections</Text>
+      <GuidedRecords
+        showTitle={false}
+        tenant
+        onOpen={inspectionId =>
+          navigation.navigate('GuidedInspection', { inspectionId })
+        }
+      />
+
+      <Text style={styles.sectionTitle}>Quick actions</Text>
+      <View style={styles.tiles}>
+        {actions.map(action => (
           <Pressable
+            key={action.label}
             accessibilityRole="button"
-            style={styles.historyButton}
-            onPress={() => navigation.navigate('History')}
+            onPress={action.onPress}
+            style={({ pressed }) => [
+              styles.card,
+              styles.tile,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.historyButtonText}>View unit history</Text>
+            <View style={[styles.tileIcon, { backgroundColor: action.tint }]}>
+              <Text style={[styles.tileGlyph, { color: action.color }]}>
+                {action.glyph}
+              </Text>
+            </View>
+            <Text style={styles.actionTitle}>{action.label}</Text>
+            <Text style={styles.meta}>{action.detail}</Text>
           </Pressable>
-        </ScrollView>
+        ))}
       </View>
-    </SafeAreaView>
+
+      <Text style={styles.sectionTitle}>Maintenance</Text>
+      <MaintenanceRecords
+        showTitle={false}
+        onOpen={requestId =>
+          navigation.navigate('MaintenanceDetail', { requestId })
+        }
+        onResume={draftId =>
+          navigation.navigate('ReportMaintenance', { draftId })
+        }
+      />
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-
-  container: {
-    flex: 1,
-  },
-
-  scrollView: {
-    flex: 1,
-  },
-
-  content: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 32,
-  },
-
-  header: { marginBottom: 28 },
-  greeting: {
-    color: COLORS.text,
-    fontSize: 25,
-    fontWeight: '700',
-  },
-
-  property: {
-    color: COLORS.muted,
-    fontSize: 13,
-    marginTop: 5,
-  },
-
-  inspectionCard: {
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 26,
-  },
-
-  dueBadge: {
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 13,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginBottom: 11,
-  },
-
-  dueText: {
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-
-  inspectionTitle: {
-    fontSize: 17,
-    color: COLORS.text,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
-
-  inspectionSubtitle: {
-    fontSize: 12,
-    color: COLORS.muted,
-    marginBottom: 14,
-  },
-
-  primaryButton: {
-    minHeight: 36,
+  content: { paddingTop: 28, paddingBottom: 96, gap: 18 },
+  flex: { flex: 1, minWidth: 0, gap: 3 },
+  pressed: { opacity: 0.7 },
+  error: {
+    padding: 14,
     borderRadius: 14,
-    backgroundColor: COLORS.primary,
+    backgroundColor: colors.errorTint,
+    color: colors.error,
+    fontSize: 14,
+  },
+  card: {
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    borderRadius: 18,
+    backgroundColor: colors.white,
+  },
+  waiting: {
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 28,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  },
+  iconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.brandTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  primaryButtonText: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '600',
+  waitingTitle: {
+    marginTop: 6,
+    fontSize: 18,
+    fontWeight: typography.bold,
+    color: colors.ink,
   },
-
+  waitingBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    color: colors.muted,
+  },
+  stretch: { marginTop: 10, alignSelf: 'stretch' },
+  unitCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  iconCircleSmall: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.brandTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unitTitle: {
+    fontSize: 15,
+    fontWeight: typography.semibold,
+    color: colors.ink,
+  },
+  meta: { fontSize: 12, lineHeight: 16, color: colors.muted },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: 14,
+    fontWeight: typography.bold,
+    color: colors.ink,
   },
-
-  quickActions: {
-    flexDirection: 'row',
-    gap: 14,
-    marginBottom: 28,
-  },
-
-  quickCard: {
-    flex: 1,
-    backgroundColor: COLORS.white,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 15,
-    minHeight: 110,
-  },
-
-  actionIcon: {
-    height: 36,
-    width: 36,
-    borderRadius: 18,
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: { flexGrow: 1, flexBasis: '45%', padding: 14, gap: 4 },
+  tileIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
   },
-
-  orangeIcon: {
-    backgroundColor: COLORS.orangeLight,
-  },
-
-  orangeIconText: {
-    color: COLORS.orange,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-
-  purpleIcon: {
-    backgroundColor: COLORS.purpleLight,
-  },
-
-  purpleIconText: {
-    color: COLORS.purple,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-
-  quickTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.text,
-  },
-
-  quickSubtitle: {
-    fontSize: 11,
-    color: COLORS.muted,
-    marginTop: 5,
-  },
-
-  activityCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 16,
-    marginBottom: 28,
-  },
-
-  statusBadge: {
-    backgroundColor: COLORS.orangeLight,
-    borderRadius: 13,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginBottom: 10,
-  },
-
-  statusText: {
-    fontSize: 11,
-    color: COLORS.orange,
-    fontWeight: '600',
-  },
-
-  activityTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.text,
-    marginBottom: 6,
-  },
-
-  activityDescription: {
-    fontSize: 12,
-    color: COLORS.muted,
-  },
-
-  historyButton: {
-    backgroundColor: COLORS.white,
-    borderColor: COLORS.border,
-    borderWidth: 1,
-    minHeight: 46,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  historyButtonText: {
-    color: COLORS.primary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-
-  emptyCard: {
-    backgroundColor: COLORS.white,
-    borderColor: COLORS.border,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 20,
-    marginBottom: 26,
-  },
-
-  emptyTitle: {
-    color: COLORS.text,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-
-  mutedText: {
-    color: COLORS.muted,
-    fontSize: 12,
+  tileGlyph: { fontSize: 16, fontWeight: typography.bold },
+  actionTitle: {
+    fontSize: 15,
+    fontWeight: typography.medium,
+    color: colors.ink,
   },
 });

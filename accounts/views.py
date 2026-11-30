@@ -1,5 +1,6 @@
 import json
 import hashlib
+import logging
 from functools import wraps
 from time import sleep
 
@@ -22,6 +23,8 @@ from pymongo.errors import PyMongoError
 
 from .firebase_auth import FirebaseAuthenticationError, verify_firebase_id_token
 from .models import AccountProfile, FirebaseIdentity, PasswordResetRequest
+
+logger = logging.getLogger(__name__)
 
 
 def user_data(user):
@@ -155,6 +158,10 @@ def firebase_session(request):
             logout(request)
         detail = error.messages[0]
         status = 503 if not settings.FIREBASE_PROJECT_ID else 401
+        logger.warning(
+            'firebase_session_exchange_rejected reason=identity_validation http_status=%s',
+            status,
+        )
         return JsonResponse({'detail': detail}, status=status)
 
     uid = decoded['uid']
@@ -176,6 +183,14 @@ def firebase_session(request):
         identity = FirebaseIdentity.objects.select_related('user').filter(uid=uid).first()
         if identity:
             return _sign_in_linked_identity(request, identity, decoded)
+        firebase_claims = decoded.get('firebase')
+        provider = firebase_claims.get('sign_in_provider') if isinstance(firebase_claims, dict) else None
+        if provider not in {'password', 'google.com', 'apple.com', 'phone', 'custom'}:
+            provider = 'other'
+        logger.warning(
+            'firebase_session_exchange_rejected reason=account_link_required provider=%s http_status=409',
+            provider,
+        )
         return JsonResponse({
             'detail': 'An existing LeaseGuard account uses this email. Link it with your previous LeaseGuard password.',
             'code': 'account_link_required',
@@ -198,6 +213,7 @@ def firebase_session(request):
             return _sign_in_linked_identity(request, identity, decoded)
         return JsonResponse({'detail': 'An account already uses this email. Sign in or link that account.'}, status=409)
     except AccountCreationBusy:
+        logger.warning('firebase_session_exchange_rejected reason=account_creation_busy http_status=503')
         return JsonResponse({'detail': 'Account creation is busy. Please retry.'}, status=503)
     response = _sign_in_django_session(request, user, uid)
     response.status_code = 201

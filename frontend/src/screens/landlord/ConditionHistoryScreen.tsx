@@ -1,16 +1,20 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { LandlordTabParamList } from '../../navigation/types';
 import ScreenContainer from '../../components/ScreenContainer';
-import Header from '../../components/Header';
+import ScreenTitle from '../../components/ScreenTitle';
 import GuidedRecords from '../../components/GuidedRecords';
 import { MaintenanceRecords } from '../../components/MaintenanceRecords';
 export default function ConditionHistoryScreen({
   navigation,
 }: BottomTabScreenProps<LandlordTabParamList, 'History'>) {
   return (
-    <ScreenContainer>
-      <Header title="Condition history" />
+    <ScreenContainer style={styles.container}>
+      <ScreenTitle
+        title="Condition history"
+        subtitle="Review inspection evidence and maintenance records."
+      />
       <GuidedRecords
         onOpen={inspectionId =>
           navigation.navigate('HomeStack', {
@@ -30,3 +34,7 @@ export default function ConditionHistoryScreen({
     </ScreenContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { paddingTop: 28, paddingBottom: 96, gap: 18 },
+});
