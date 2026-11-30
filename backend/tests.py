@@ -3,7 +3,7 @@ from io import StringIO
 from unittest.mock import MagicMock, patch
 
 from django.core.management import call_command, CommandError
-from django.test import SimpleTestCase, override_settings
+from django.test import Client, SimpleTestCase, override_settings
 from pymongo.errors import DuplicateKeyError
 
 from .logging import SafeProductionFormatter
@@ -46,6 +46,19 @@ class HealthTests(SimpleTestCase):
         self.assertNotIn('secret', formatted)
         self.assertNotIn('private', formatted)
         self.assertIn('RuntimeError', formatted)
+
+    def test_native_https_mutations_require_matching_origin_and_csrf(self):
+        from accounts.firebase_auth import FirebaseAuthenticationError
+        client = Client(enforce_csrf_checks=True)
+        token = client.get('/api/auth/csrf/', secure=True).json()['csrfToken']
+        with patch('accounts.views.verify_firebase_id_token', side_effect=FirebaseAuthenticationError) as verify:
+            options = dict(data='{"idToken":"synthetic-invalid"}', content_type='application/json',
+                           secure=True, HTTP_X_CSRFTOKEN=token)
+            self.assertEqual(client.post('/api/auth/firebase/session/', **options).status_code, 403)
+            self.assertEqual(client.post('/api/auth/firebase/session/', HTTP_ORIGIN='https://hostile.example', **options).status_code, 403)
+            verify.assert_not_called()
+            self.assertEqual(client.post('/api/auth/firebase/session/', HTTP_ORIGIN='https://testserver', **options).status_code, 401)
+            verify.assert_called_once_with('synthetic-invalid')
 
 
 @override_settings(DATABASES={'default': {'NAME': 'leaseguard_deployment_test'}})

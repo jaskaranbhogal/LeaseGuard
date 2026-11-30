@@ -53,6 +53,9 @@ export async function request<T>(
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        // Native networking supplies no browser Origin/Referer automatically.
+        // Django requires a matching origin as well as the CSRF token on HTTPS.
+        Origin: new URL(API_BASE_URL).origin,
         ...options.headers,
       },
     });

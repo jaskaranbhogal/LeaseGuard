@@ -29,6 +29,7 @@ export async function privatePhotoUpload<T>(
     xhr.timeout = 120000;
     xhr.setRequestHeader('X-CSRFToken', csrfToken);
     xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Origin', new URL(API_BASE_URL).origin);
     xhr.upload.onprogress = event => {
       // Android can report a total smaller than the multipart body it sends.
       if (event.lengthComputable && event.total > 0)
