@@ -8,7 +8,9 @@ import { colors } from '../../theme/colors';
 import EvidenceNotes from '../../components/EvidenceNotes';
 import ProgressBar from '../../components/ProgressBar';
 import React, { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { ChoiceList } from '../../components/ChoiceList';
+import { typography } from '../../theme/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -137,9 +139,25 @@ export default function MoveInBaselineScreen({
       >
         <ScreenTitle
           title="Move-in baselines"
+          subtitle="Photograph each area before the tenant moves in. Every inspection is compared against these photos."
           onBack={() => {
             if (!busy) navigation.goBack();
           }}
+          right={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Refresh units"
+              disabled={busy}
+              hitSlop={8}
+              onPress={() =>
+                run(async () => {
+                  setOptions(await getAssignmentOptions());
+                })
+              }
+            >
+              <Text style={[styles.link, busy && styles.dim]}>Refresh</Text>
+            </Pressable>
+          }
         />
         {!!error && (
           <Text style={layout.error} accessibilityRole="alert">
@@ -149,26 +167,18 @@ export default function MoveInBaselineScreen({
         {!options && !error && (
           <StateCard title="Loading units and baselines…" loading />
         )}
-        <Button
-          title="Refresh units"
-          variant="outline"
-          disabled={busy}
-          onPress={() =>
-            run(async () => {
-              setOptions(await getAssignmentOptions());
-            })
-          }
-        />
-        <Text style={layout.body}>Select an authorized property and unit</Text>
-        {options?.units.map(u => (
-          <Button
-            key={u.id}
-            variant={unit === u.id ? 'primary' : 'outline'}
-            title={`${u.property} · ${u.label}${unit === u.id ? ' ✓' : ''}`}
+        <Text style={styles.label}>Property and unit</Text>
+        {!!options?.units.length && (
+          <ChoiceList
+            options={options.units.map(u => ({
+              key: u.id,
+              label: `${u.property} · ${u.label}${unit === u.id ? ' ✓' : ''}`,
+            }))}
+            selected={unit}
             disabled={busy}
-            onPress={() => run(() => selectUnit(u.id))}
+            onSelect={id => run(() => selectUnit(id))}
           />
-        ))}
+        )}
         {history && (
           <View style={layout.card}>
             <Text style={layout.body}>Baseline status: {history.status}</Text>
@@ -236,14 +246,20 @@ export default function MoveInBaselineScreen({
               {draft.status} · {draft.progress}/{draft.required} photos securely
               saved
             </Text>
-            <Button
-              title="Refresh saved draft"
-              variant="outline"
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Refresh saved draft"
               disabled={busy}
+              hitSlop={8}
+              style={styles.linkRow}
               onPress={() =>
                 run(async () => setDraft(await getBaselineDraft(draft.id)))
               }
-            />
+            >
+              <Text style={[styles.link, busy && styles.dim]}>
+                Refresh saved draft
+              </Text>
+            </Pressable>
             {step && !review && (
               <>
                 <Text style={styles.title}>
@@ -287,7 +303,7 @@ export default function MoveInBaselineScreen({
                   </Text>
                 )}
                 {draft.status === 'draft' && (
-                  <>
+                  <View style={styles.stack}>
                     <Button
                       title={saved ? 'Replace with camera photo' : 'Take photo'}
                       disabled={busy}
@@ -306,26 +322,30 @@ export default function MoveInBaselineScreen({
                         onPress={() => accept(retryAsset)}
                       />
                     )}
-                  </>
+                  </View>
                 )}
-                <Button
-                  title="Previous"
-                  variant="outline"
-                  disabled={busy || index === 0}
-                  onPress={() => {
-                    setIndex(index - 1);
-                    setRetryAsset(undefined);
-                  }}
-                />
-                <Button
-                  title="Next"
-                  variant="outline"
-                  disabled={busy || index === slots.length - 1}
-                  onPress={() => {
-                    setIndex(index + 1);
-                    setRetryAsset(undefined);
-                  }}
-                />
+                <View style={styles.row}>
+                  <Button
+                    style={styles.half}
+                    title="Previous"
+                    variant="outline"
+                    disabled={busy || index === 0}
+                    onPress={() => {
+                      setIndex(index - 1);
+                      setRetryAsset(undefined);
+                    }}
+                  />
+                  <Button
+                    style={styles.half}
+                    title="Next"
+                    variant="outline"
+                    disabled={busy || index === slots.length - 1}
+                    onPress={() => {
+                      setIndex(index + 1);
+                      setRetryAsset(undefined);
+                    }}
+                  />
+                </View>
               </>
             )}
             {review &&
@@ -427,5 +447,18 @@ const styles = StyleSheet.create({
   reviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   root: { flex: 1, backgroundColor: colors.background },
   title: { ...layout.sectionTitle },
-  photo: { width: '100%', height: 260, resizeMode: 'contain' },
+  photo: {
+    width: '100%',
+    height: 260,
+    resizeMode: 'cover',
+    borderRadius: 14,
+    backgroundColor: colors.readOnly,
+  },
+  label: { fontSize: 13, fontWeight: typography.semibold, color: colors.muted },
+  link: { fontSize: 14, fontWeight: typography.semibold, color: colors.brand },
+  linkRow: { alignSelf: 'flex-end' },
+  dim: { opacity: 0.6 },
+  stack: { gap: 10 },
+  row: { flexDirection: 'row', gap: 10 },
+  half: { flex: 1 },
 });

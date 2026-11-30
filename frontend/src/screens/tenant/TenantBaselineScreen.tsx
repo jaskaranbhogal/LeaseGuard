@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import ActionButton from '../../components/ActionButton';
 import PhotoTile from '../../components/PhotoTile';
@@ -44,17 +44,22 @@ export default function TenantBaselineScreen({ navigation, route }: Props) {
           baseline ? `${baseline.property} · Unit ${baseline.unit}` : undefined
         }
         onBack={() => navigation.goBack()}
+        right={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Refresh baseline"
+            onPress={refresh}
+            hitSlop={8}
+          >
+            <Text style={styles.link}>Refresh</Text>
+          </Pressable>
+        }
       />
       {!!error && (
         <Text style={layout.error} accessibilityRole="alert">
           {error}
         </Text>
       )}
-      <ActionButton
-        title="Refresh baseline"
-        variant="secondary"
-        onPress={refresh}
-      />
       {baseline === undefined && !error && (
         <StateCard title="Loading approved baseline…" loading />
       )}
@@ -113,13 +118,9 @@ export default function TenantBaselineScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  photoWithNotes: { width: '100%', gap: 8 },
-  content: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 32,
-    gap: 16,
-  },
+  photoWithNotes: { flexGrow: 1, flexBasis: '45%', minWidth: 0, gap: 8 },
+  content: { gap: 16 },
+  link: { fontSize: 14, fontWeight: typography.semibold, color: colors.brand },
   intro: { fontSize: 14, lineHeight: 20, color: colors.muted },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   card: {

@@ -1,9 +1,10 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { TenantStackParamList } from '../../navigation/types';
 import ScreenContainer from '../../components/ScreenContainer';
-import Header from '../../components/Header';
+import ScreenTitle from '../../components/ScreenTitle';
 import Button from '../../components/Button';
 import GuidedRecords from '../../components/GuidedRecords';
 import { MaintenanceRecords } from '../../components/MaintenanceRecords';
@@ -16,9 +17,12 @@ export default function UnitHistoryScreen() {
       routes: [{ name: 'TenantTabs', params: { screen: 'Home' } }],
     });
   return (
-    <ScreenContainer>
-      <Header title="Unit history" onBack={goHome} />
-      <Button title="Back to dashboard" variant="outline" onPress={goHome} />
+    <ScreenContainer style={styles.content}>
+      <ScreenTitle
+        title="Unit history"
+        subtitle="A shared condition record since move-in."
+        onBack={goHome}
+      />
       <GuidedRecords
         tenant
         onOpen={inspectionId =>
@@ -33,6 +37,9 @@ export default function UnitHistoryScreen() {
           navigation.navigate('ReportMaintenance', { draftId })
         }
       />
+      <Button title="Back to dashboard" variant="outline" onPress={goHome} />
     </ScreenContainer>
   );
 }
+
+const styles = StyleSheet.create({ content: { gap: 18 } });

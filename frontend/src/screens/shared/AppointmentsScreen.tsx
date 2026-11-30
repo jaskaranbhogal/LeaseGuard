@@ -2,12 +2,15 @@ import { layout } from '../../theme/layout';
 import StateCard from '../../components/StateCard';
 import StatusBadge from '../../components/StatusBadge';
 import { useCallback, useRef, useState } from 'react';
-import { Text, View, StyleSheet } from 'react-native';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import ScreenContainer from '../../components/ScreenContainer';
 import ScreenTitle from '../../components/ScreenTitle';
 import ActionButton from '../../components/ActionButton';
 import Field from '../../components/Field';
+import Icon from '../../components/Icon';
+import { ChoiceList } from '../../components/ChoiceList';
+import { typography } from '../../theme/typography';
 import { useAuth } from '../../context/AuthContext';
 import {
   appointmentAction,
@@ -71,44 +74,58 @@ export default function AppointmentsScreen() {
         title="In-person appointments"
         subtitle="Remote photo inspections remain available separately."
         onBack={() => navigation.goBack()}
+        right={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Refresh appointments"
+            disabled={busy}
+            onPress={refresh}
+            hitSlop={8}
+          >
+            <Text style={[styles.link, busy && styles.dim]}>Refresh</Text>
+          </Pressable>
+        }
       />
-      {!!error && <Text accessibilityRole="alert">{error}</Text>}
-      <ActionButton
-        title="Refresh appointments"
-        variant="secondary"
-        disabled={busy}
-        onPress={refresh}
-      />
+      {!!error && (
+        <Text style={layout.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
       {landlord && (
         <View style={styles.card}>
-          <Text style={layout.body}>Offer appointment times</Text>
-          <Text style={layout.body}>
+          <Text style={styles.cardTitle}>Offer appointment times</Text>
+          <Text style={styles.meta}>
             To reschedule, cancel the old appointment and offer new times.
             Previous offers and responses stay in history.
           </Text>
-          {options?.units.map(u => (
-            <ActionButton
-              key={u.id}
-              compact
-              title={`${unit === u.id ? '✓ ' : ''}${u.property} · ${u.label}`}
-              variant="secondary"
-              onPress={() => {
-                setUnit(u.id);
-                setTenant('');
-              }}
-            />
-          ))}
-          {options?.units
-            .find(u => u.id === unit)
-            ?.tenants.map(t => (
-              <ActionButton
-                key={t.id}
-                compact
-                title={`${tenant === t.id ? '✓ ' : ''}${t.label}`}
-                variant="secondary"
-                onPress={() => setTenant(t.id)}
+          {!!options?.units.length && (
+            <>
+              <Text style={styles.label}>Unit</Text>
+              <ChoiceList
+                options={options.units.map(u => ({
+                  key: u.id,
+                  label: `${u.property} · ${u.label}`,
+                }))}
+                selected={unit}
+                onSelect={id => {
+                  setUnit(id);
+                  setTenant('');
+                }}
               />
-            ))}
+            </>
+          )}
+          {!!options?.units.find(u => u.id === unit)?.tenants.length && (
+            <>
+              <Text style={styles.label}>Tenant</Text>
+              <ChoiceList
+                options={options.units
+                  .find(u => u.id === unit)!
+                  .tenants.map(t => ({ key: t.id, label: t.label }))}
+                selected={tenant}
+                onSelect={setTenant}
+              />
+            </>
+          )}
           <Field
             label="Time zone"
             value={zone}
@@ -152,98 +169,195 @@ export default function AppointmentsScreen() {
           }
         />
       )}
-      {records.map(a => (
-        <View key={a.id} style={styles.card}>
-          <StatusBadge status={a.status} />
-          <Text style={layout.body}>Appointment · {a.status}</Text>
-          <Text style={layout.body}>Time zone: {a.timezone}</Text>
-          {a.slots.map(s => (
-            <View key={s.id}>
-              <Text style={layout.body}>
-                {new Date(s.at).toLocaleString(undefined, {
+      {records.map(a => {
+        const open = a.status !== 'cancelled' && a.status !== 'confirmed';
+        return (
+          <View key={a.id} style={styles.card}>
+            <View style={styles.head}>
+              <Text style={styles.cardTitle}>Appointment</Text>
+              <StatusBadge status={a.status} />
+            </View>
+            <Text style={styles.meta}>Time zone: {a.timezone}</Text>
+            <View style={styles.slots}>
+              {a.slots.map(s => {
+                const when = new Date(s.at).toLocaleString(undefined, {
                   timeZone: a.timezone,
-                })}
-                {a.confirmed_slot === s.id ? ' · Confirmed' : ''}
-              </Text>
-              {a.status !== 'cancelled' &&
-                a.status !== 'confirmed' &&
-                (!landlord ? (
-                  <ActionButton
-                    compact
-                    variant="secondary"
-                    title={`${
-                      selected[a.id]?.includes(s.id) ? '✓ ' : ''
-                    }Available at this time`}
-                    disabled={busy}
-                    onPress={() =>
-                      setSelected(old => ({
-                        ...old,
-                        [a.id]: old[a.id]?.includes(s.id)
-                          ? old[a.id].filter(v => v !== s.id)
-                          : [...(old[a.id] || []), s.id],
-                      }))
-                    }
-                  />
-                ) : (
-                  a.tenant_slots.includes(s.id) && (
-                    <ActionButton
-                      title="Confirm this time"
+                });
+                const confirmed = a.confirmed_slot === s.id;
+                const picked = !!selected[a.id]?.includes(s.id);
+                const tenantCan = a.tenant_slots.includes(s.id);
+                if (!landlord && open)
+                  return (
+                    <Pressable
+                      key={s.id}
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={`${
+                        picked ? '✓ ' : ''
+                      }Available at this time`}
+                      accessibilityState={{ checked: picked, disabled: busy }}
                       disabled={busy}
                       onPress={() =>
-                        run(() =>
-                          appointmentAction(a, {
-                            action: 'confirm',
-                            slot_id: s.id,
-                          }),
-                        )
+                        setSelected(old => ({
+                          ...old,
+                          [a.id]: old[a.id]?.includes(s.id)
+                            ? old[a.id].filter(v => v !== s.id)
+                            : [...(old[a.id] || []), s.id],
+                        }))
                       }
-                    />
-                  )
-                ))}
+                      style={({ pressed }) => [
+                        styles.slot,
+                        picked && styles.slotOn,
+                        pressed && styles.dim,
+                      ]}
+                    >
+                      <View style={[styles.box, picked && styles.boxOn]}>
+                        {picked && (
+                          <Icon name="check" size={14} color={colors.white} />
+                        )}
+                      </View>
+                      <Text style={styles.slotText}>{when}</Text>
+                    </Pressable>
+                  );
+                return (
+                  <View
+                    key={s.id}
+                    style={[styles.slot, confirmed && styles.slotOn]}
+                  >
+                    <View style={styles.slotBody}>
+                      <Text style={styles.slotText}>
+                        {when}
+                        {confirmed ? ' · Confirmed' : ''}
+                      </Text>
+                      {landlord && open && (
+                        <Text
+                          style={[
+                            styles.small,
+                            tenantCan ? styles.can : styles.cant,
+                          ]}
+                        >
+                          {tenantCan ? 'Tenant can' : 'No answer yet'}
+                        </Text>
+                      )}
+                    </View>
+                    {landlord && open && tenantCan && (
+                      <ActionButton
+                        compact
+                        title="Confirm this time"
+                        disabled={busy}
+                        onPress={() =>
+                          run(() =>
+                            appointmentAction(a, {
+                              action: 'confirm',
+                              slot_id: s.id,
+                            }),
+                          )
+                        }
+                      />
+                    )}
+                  </View>
+                );
+              })}
             </View>
-          ))}
-          {!landlord && ['offered', 'responded'].includes(a.status) && (
-            <ActionButton
-              title="Send availability"
-              disabled={busy}
-              onPress={() =>
-                run(() =>
-                  appointmentAction(a, {
-                    action: 'respond',
-                    slot_ids: selected[a.id] || [],
-                  }),
-                )
-              }
-            />
-          )}
-          {landlord && a.status !== 'cancelled' && (
-            <ActionButton
-              title="Cancel appointment"
-              variant="dangerOutline"
-              disabled={busy}
-              onPress={() =>
-                run(() => appointmentAction(a, { action: 'cancel' }))
-              }
-            />
-          )}
-          <Text style={layout.body}>
-            {a.history
-              .map(h => `${h.action} · ${new Date(h.at).toLocaleString()}`)
-              .join('\n')}
-          </Text>
-        </View>
-      ))}
+            {!landlord && ['offered', 'responded'].includes(a.status) && (
+              <>
+                <Text style={styles.meta}>
+                  {(selected[a.id] || []).length} time
+                  {(selected[a.id] || []).length === 1 ? '' : 's'} selected
+                </Text>
+                <ActionButton
+                  title="Send availability"
+                  disabled={busy}
+                  onPress={() =>
+                    run(() =>
+                      appointmentAction(a, {
+                        action: 'respond',
+                        slot_ids: selected[a.id] || [],
+                      }),
+                    )
+                  }
+                />
+              </>
+            )}
+            {landlord && a.status !== 'cancelled' && (
+              <ActionButton
+                title="Cancel appointment"
+                variant="dangerOutline"
+                disabled={busy}
+                onPress={() =>
+                  run(() => appointmentAction(a, { action: 'cancel' }))
+                }
+              />
+            )}
+            {!!a.history.length && (
+              <Text style={styles.history}>
+                {a.history
+                  .map(h => `${h.action} · ${new Date(h.at).toLocaleString()}`)
+                  .join('\n')}
+              </Text>
+            )}
+          </View>
+        );
+      })}
     </ScreenContainer>
   );
 }
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 16 },
+  content: { gap: 16 },
+  link: { fontSize: 14, fontWeight: typography.semibold, color: colors.brand },
+  dim: { opacity: 0.6 },
   card: {
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.cardBorder,
     borderRadius: 18,
-    padding: 20,
+    padding: 16,
     gap: 12,
   },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: typography.semibold,
+    color: colors.ink,
+  },
+  label: { fontSize: 13, fontWeight: typography.semibold, color: colors.muted },
+  meta: { fontSize: 13, lineHeight: 19, color: colors.muted },
+  slots: { gap: 10 },
+  slot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.white,
+  },
+  slotOn: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
+  slotBody: { flex: 1, minWidth: 0, gap: 2 },
+  slotText: {
+    flexShrink: 1,
+    fontSize: 15,
+    fontWeight: typography.medium,
+    color: colors.ink,
+  },
+  small: { fontSize: 12, fontWeight: typography.semibold },
+  can: { color: colors.successText },
+  cant: { color: colors.muted },
+  box: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: colors.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boxOn: { borderColor: colors.brand, backgroundColor: colors.brand },
+  history: { fontSize: 12, lineHeight: 18, color: colors.muted },
 });

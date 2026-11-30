@@ -277,36 +277,41 @@ export default function RegisterScreen({ navigation }: Props) {
           style={styles.signIn}
           onPress={signIn}
         >
-          <Text style={styles.link}>Already have an account? Sign in</Text>
+          <Text style={styles.linkMuted}>
+            Already have an account? <Text style={styles.link}>Sign in</Text>
+          </Text>
         </Pressable>
       </View>
     </ScreenContainer>
   );
 }
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
-  },
+  container: { paddingTop: 36, paddingBottom: spacing.xl, gap: 0 },
   brand: {
-    fontSize: 28,
+    marginBottom: 2,
+    fontSize: 20,
     fontWeight: typography.bold,
     color: colors.navy,
-    marginBottom: spacing.md,
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
+    lineHeight: 34,
     fontWeight: typography.bold,
-    color: colors.text,
-    marginBottom: spacing.sm,
+    color: colors.ink,
+    letterSpacing: -0.4,
   },
-  subtitle: { fontSize: 14, color: colors.textSecondary, lineHeight: 21 },
-  form: { marginTop: spacing.xl, gap: spacing.md },
+  subtitle: {
+    marginTop: 2,
+    fontSize: 14,
+    color: colors.textSecondary,
+    lineHeight: 20,
+  },
+  form: { marginTop: 18, gap: 14 },
   hint: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
   notice: { color: colors.textSecondary, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   error: { color: colors.error, fontSize: 13, lineHeight: 18, textAlign: 'center' },
   verification: { gap: spacing.md },
   signIn: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  link: { color: colors.primary, fontSize: 14, textAlign: 'center' },
+  linkMuted: { color: colors.label, fontSize: 14, textAlign: 'center' },
+  link: { color: colors.primary, fontWeight: typography.semibold },
 });

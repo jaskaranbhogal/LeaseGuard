@@ -4,10 +4,12 @@ import StateCard from '../../components/StateCard';
 import StatusBadge from '../../components/StatusBadge';
 import ScreenTitle from '../../components/ScreenTitle';
 import { colors } from '../../theme/colors';
+import { typography } from '../../theme/typography';
 import EvidenceNotes from '../../components/EvidenceNotes';
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
+  Pressable,
   ScrollView,
   Text,
   TextInput,
@@ -72,10 +74,24 @@ export default function AIInspectionReviewScreen({
         contentContainerStyle={layout.content}
       >
         <ScreenTitle
-          title="Inspection review"
+          title={id ? 'AI review' : 'Inspection review'}
+          subtitle={record ? `${record.property} • ${record.unit}` : undefined}
           onBack={() => {
             if (!busy) navigation.goBack();
           }}
+          right={
+            id ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Refresh inspection"
+                disabled={busy}
+                onPress={refresh}
+                hitSlop={8}
+              >
+                <Text style={[styles.link, busy && styles.dim]}>Refresh</Text>
+              </Pressable>
+            ) : undefined
+          }
         />
         {!!error && (
           <Text style={layout.error} accessibilityRole="alert">
@@ -92,28 +108,25 @@ export default function AIInspectionReviewScreen({
           </>
         ) : (
           <>
-            <Button
-              title="Refresh inspection"
-              variant="outline"
-              disabled={busy}
-              onPress={refresh}
-            />
             {record && (
               <>
-                <StatusBadge status={record.status} />
-                <Text style={layout.body}>
-                  {record.property} · {record.unit} · {record.inspection_type} ·{' '}
-                  {record.status}
-                </Text>
-                <Text style={layout.body}>
-                  Due {new Date(record.due_at).toLocaleDateString()} ·{' '}
-                  {record.progress}/{record.required} photos
-                </Text>
-                {!record.baseline_available && (
-                  <Text style={layout.body}>
-                    No compatible approved baseline. Review manually.
+                <View style={styles.summary}>
+                  <View style={styles.summaryHead}>
+                    <Text style={styles.summaryTitle}>
+                      {record.inspection_type} inspection
+                    </Text>
+                    <StatusBadge status={record.status} />
+                  </View>
+                  <Text style={styles.meta}>
+                    Due {new Date(record.due_at).toLocaleDateString()} •{' '}
+                    {record.progress}/{record.required} photos
                   </Text>
-                )}
+                  {!record.baseline_available && (
+                    <Text style={styles.warn}>
+                      No compatible approved baseline. Review manually.
+                    </Text>
+                  )}
+                </View>
                 {!record.photos.length && (
                   <StateCard
                     title="Waiting for photo evidence"
@@ -136,7 +149,9 @@ export default function AIInspectionReviewScreen({
                       <View style={styles.pair}>
                         {previous && (
                           <View style={styles.half}>
-                            <Text style={layout.body}>Approved baseline</Text>
+                            <Text style={styles.caption}>
+                              Approved baseline
+                            </Text>
                             <EvidenceImage
                               accessibilityLabel="Approved baseline photo"
                               style={styles.photo}
@@ -151,7 +166,7 @@ export default function AIInspectionReviewScreen({
                           </View>
                         )}
                         <View style={styles.half}>
-                          <Text style={layout.body}>Current evidence</Text>
+                          <Text style={styles.caption}>Current evidence</Text>
                           <EvidenceImage
                             accessibilityLabel="Current inspection photo"
                             style={styles.photo}
@@ -169,11 +184,11 @@ export default function AIInspectionReviewScreen({
                         />
                       )}
                       {comparisons.map(c => (
-                        <View key={c.id} style={styles.card}>
-                          <Text style={layout.body}>
+                        <View key={c.id} style={styles.inner}>
+                          <Text style={styles.kicker}>
                             AI advisory · Human review required · {c.status}
                           </Text>
-                          <Text style={layout.body}>
+                          <Text style={styles.summaryText}>
                             {c.result?.summary ||
                               'Analysis pending. Refresh to recover its result.'}
                           </Text>
@@ -267,52 +282,53 @@ export default function AIInspectionReviewScreen({
                                   return (
                                     <View
                                       key={findingIndex}
-                                      style={styles.card}
+                                      style={styles.finding}
                                     >
-                                      <Text style={layout.body}>
+                                      <Text style={styles.findingText}>
                                         {finding.description} ·{' '}
                                         {finding.classification}
                                       </Text>
-                                      <Text style={layout.body}>
+                                      <Text style={styles.meta}>
                                         Finding decision:{' '}
                                         {status || 'Awaiting review'}
                                       </Text>
-                                      {(record.status === 'submitted' ||
-                                        status === 'confirmed') &&
-                                        (record.status === 'submitted'
-                                          ? [
-                                              'confirmed',
-                                              'dismissed',
-                                              'manual-review',
-                                              ...(status === 'confirmed'
-                                                ? ['resolved']
-                                                : []),
-                                            ]
-                                          : ['resolved']
-                                        ).map(decision => (
-                                          <Button
-                                            key={decision}
-                                            variant="outline"
-                                            title={`Finding ${
-                                              findingIndex + 1
-                                            }: ${decision}`}
-                                            disabled={busy}
-                                            onPress={() =>
-                                              action('decision', {
-                                                comparison_id: c.id,
-                                                finding_index: findingIndex,
-                                                decision,
-                                              })
-                                            }
-                                          />
-                                        ))}
+                                      <View style={styles.chips}>
+                                        {(record.status === 'submitted' ||
+                                          status === 'confirmed') &&
+                                          (record.status === 'submitted'
+                                            ? [
+                                                'confirmed',
+                                                'dismissed',
+                                                'manual-review',
+                                                ...(status === 'confirmed'
+                                                  ? ['resolved']
+                                                  : []),
+                                              ]
+                                            : ['resolved']
+                                          ).map(decision => (
+                                            <Chip
+                                              key={decision}
+                                              title={`Finding ${
+                                                findingIndex + 1
+                                              }: ${decision}`}
+                                              disabled={busy}
+                                              onPress={() =>
+                                                action('decision', {
+                                                  comparison_id: c.id,
+                                                  finding_index: findingIndex,
+                                                  decision,
+                                                })
+                                              }
+                                            />
+                                          ))}
+                                      </View>
                                     </View>
                                   );
                                 },
                               )}
                             </>
                           )}
-                          <Text style={layout.body}>
+                          <Text style={styles.meta}>
                             Pair decision:{' '}
                             {c.decision ||
                               (c.finding_decisions?.every(d => d) &&
@@ -336,24 +352,25 @@ export default function AIInspectionReviewScreen({
                           {record.status === 'submitted' &&
                             c.status === 'completed' && (
                               <>
-                                {[
-                                  'confirmed',
-                                  'dismissed',
-                                  'manual-review',
-                                ].map(decision => (
-                                  <Button
-                                    key={decision}
-                                    title={decision}
-                                    variant="outline"
-                                    disabled={busy}
-                                    onPress={() =>
-                                      action('decision', {
-                                        comparison_id: c.id,
-                                        decision,
-                                      })
-                                    }
-                                  />
-                                ))}
+                                <View style={styles.chips}>
+                                  {[
+                                    'confirmed',
+                                    'dismissed',
+                                    'manual-review',
+                                  ].map(decision => (
+                                    <Chip
+                                      key={decision}
+                                      title={decision}
+                                      disabled={busy}
+                                      onPress={() =>
+                                        action('decision', {
+                                          comparison_id: c.id,
+                                          decision,
+                                        })
+                                      }
+                                    />
+                                  ))}
+                                </View>
                                 {c.decision === 'confirmed' && (
                                   <>
                                     <TextInput
@@ -433,23 +450,25 @@ export default function AIInspectionReviewScreen({
                           </View>
                         </View>
                       )}
-                      {record.status === 'submitted' &&
-                        c.status === 'completed' &&
-                        ['confirmed', 'dismissed', 'manual-review'].map(
-                          decision => (
-                            <Button
-                              key={decision}
-                              title={`Historical: ${decision}`}
-                              disabled={busy}
-                              onPress={() =>
-                                action('decision', {
-                                  comparison_id: c.id,
-                                  decision,
-                                })
-                              }
-                            />
-                          ),
-                        )}
+                      <View style={styles.chips}>
+                        {record.status === 'submitted' &&
+                          c.status === 'completed' &&
+                          ['confirmed', 'dismissed', 'manual-review'].map(
+                            decision => (
+                              <Chip
+                                key={decision}
+                                title={`Historical: ${decision}`}
+                                disabled={busy}
+                                onPress={() =>
+                                  action('decision', {
+                                    comparison_id: c.id,
+                                    decision,
+                                  })
+                                }
+                              />
+                            ),
+                          )}
+                      </View>
                     </View>
                   ))}
                 {record.inspection_type === 'move-in' &&
@@ -491,6 +510,7 @@ export default function AIInspectionReviewScreen({
                     />
                     <Button
                       title="Request retake"
+                      variant="outline"
                       disabled={busy || !reason.trim()}
                       onPress={() => action('retake', { reason })}
                     />
@@ -502,12 +522,14 @@ export default function AIInspectionReviewScreen({
                   </>
                 )}
                 <Text style={styles.title}>Decision and evidence history</Text>
-                {record.history.map((h, i) => (
-                  <Text key={i}>
-                    {new Date(h.at).toLocaleString()} · {h.action}
-                    {h.reason ? ` · ${h.reason}` : ''}
-                  </Text>
-                ))}
+                <View style={styles.card}>
+                  {record.history.map((h, i) => (
+                    <Text key={i} style={styles.meta}>
+                      {new Date(h.at).toLocaleString()} · {h.action}
+                      {h.reason ? ` · ${h.reason}` : ''}
+                    </Text>
+                  ))}
+                </View>
               </>
             )}
           </>
@@ -516,12 +538,109 @@ export default function AIInspectionReviewScreen({
     </SafeAreaView>
   );
 }
+function Chip({
+  title,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.chip,
+        (pressed || disabled) && styles.dim,
+      ]}
+    >
+      <Text style={styles.chipText}>{title}</Text>
+    </Pressable>
+  );
+}
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   title: { ...layout.sectionTitle },
-  card: { ...layout.card },
-  assessment: { ...layout.notice },
-  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  half: { flexGrow: 1, flexBasis: 140, minWidth: 0, gap: 8 },
-  photo: { width: '100%', aspectRatio: 1, resizeMode: 'contain' },
+  card: { ...layout.card, gap: 10 },
+  inner: {
+    gap: 10,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  assessment: { ...layout.notice, gap: 4 },
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  half: { flexGrow: 1, flexBasis: 130, minWidth: 0, gap: 6 },
+  photo: {
+    width: '100%',
+    aspectRatio: 1,
+    resizeMode: 'cover',
+    borderRadius: 12,
+    backgroundColor: colors.readOnly,
+  },
+  caption: { fontSize: 12, color: colors.muted },
+  link: { fontSize: 14, fontWeight: typography.semibold, color: colors.brand },
+  dim: { opacity: 0.6 },
+  summary: {
+    ...layout.card,
+    gap: 6,
+    borderColor: colors.brandSoftBorder,
+    backgroundColor: colors.brandSoft,
+  },
+  summaryHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  summaryTitle: {
+    flexShrink: 1,
+    fontSize: 16,
+    fontWeight: typography.semibold,
+    color: colors.ink,
+    textTransform: 'capitalize',
+  },
+  summaryText: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: typography.semibold,
+    color: colors.ink,
+  },
+  kicker: {
+    fontSize: 11,
+    fontWeight: typography.semibold,
+    letterSpacing: 0.4,
+    color: colors.successText,
+    textTransform: 'uppercase',
+  },
+  meta: { fontSize: 13, lineHeight: 19, color: colors.muted },
+  warn: { fontSize: 13, lineHeight: 19, color: colors.warnText },
+  finding: {
+    gap: 6,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.divider,
+  },
+  findingText: { fontSize: 14, lineHeight: 20, color: colors.ink },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.white,
+    justifyContent: 'center',
+  },
+  chipText: {
+    fontSize: 13,
+    fontWeight: typography.semibold,
+    color: colors.brand,
+  },
 });

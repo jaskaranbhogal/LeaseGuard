@@ -42,68 +42,85 @@ export function MaintenanceRecords({
   );
   return (
     <View style={styles.list}>
-      {showTitle && (
-        <Text style={styles.title}>Saved maintenance requests</Text>
-      )}
+      <View style={styles.headRow}>
+        {showTitle ? (
+          <Text style={styles.listTitle}>Saved maintenance requests</Text>
+        ) : (
+          <View />
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Refresh requests"
+          disabled={busy}
+          onPress={() => load()}
+          hitSlop={8}
+        >
+          <Text style={styles.link}>Refresh</Text>
+        </Pressable>
+      </View>
       {!!error && (
         <Text style={layout.error} accessibilityRole="alert">
           {error}
         </Text>
       )}
-      <Button
-        title="Refresh requests"
-        variant="outline"
-        disabled={busy}
-        onPress={() => load()}
-      />
       {busy && !records.length && (
         <StateCard title="Loading maintenance…" loading />
       )}
       {!busy && !error && !records.length && (
-        <StateCard
-          title="No saved maintenance requests."
-          message="Saved drafts and submitted repair requests will appear here."
-        />
+        <View style={styles.card}>
+          <Text style={styles.rowTitle}>No maintenance requests yet</Text>
+          <Text style={styles.meta}>
+            Saved drafts and submitted repair requests will appear here.
+          </Text>
+        </View>
       )}
-      {records.map(r => (
-        <Pressable
-          key={r.id}
-          style={styles.card}
-          onPress={() =>
-            r.status === 'draft' && onResume ? onResume(r.id) : onOpen(r.id)
-          }
-          accessibilityRole="button"
-          accessibilityLabel={r.area}
-        >
-          <StatusBadge status={r.status} />
-          <Text style={styles.title}>{r.area}</Text>
-          <Text style={layout.muted}>
-            {r.property} · {r.unit}
-          </Text>
-          <Text style={layout.body}>{r.description}</Text>
-          <Text style={layout.muted}>
-            {r.photos.filter(p => p.state === 'ready').length} photos ·{' '}
-            {r.urgency} priority
-          </Text>
-          <Text style={layout.muted}>
-            {r.submitted_at
-              ? `Submitted ${new Date(r.submitted_at).toLocaleDateString()}`
-              : 'Draft — tap to resume'}
-          </Text>
-          <Text style={styles.link}>
-            {r.status === 'draft' && onResume
-              ? 'Resume saved draft →'
-              : 'View request →'}
-          </Text>
-        </Pressable>
-      ))}
+      {records.map(r => {
+        const ready = r.photos.filter(p => p.state === 'ready').length;
+        return (
+          <Pressable
+            key={r.id}
+            style={({ pressed }) => [
+              styles.listCard,
+              pressed && styles.pressed,
+            ]}
+            onPress={() =>
+              r.status === 'draft' && onResume ? onResume(r.id) : onOpen(r.id)
+            }
+            accessibilityRole="button"
+            accessibilityLabel={r.area}
+          >
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle} numberOfLines={1}>
+                {r.area}
+              </Text>
+              <Text style={styles.meta} numberOfLines={1}>
+                {r.description}
+              </Text>
+              <Text style={styles.meta}>
+                {`${r.unit} • ${ready} photo${ready === 1 ? '' : 's'} • ${
+                  r.submitted_at
+                    ? formatDate(r.submitted_at)
+                    : 'Draft, tap to resume'
+                }`}
+              </Text>
+            </View>
+            <View style={styles.badges}>
+              <StatusBadge status={r.status} />
+              {r.urgency === 'urgent' && <StatusBadge status="urgent" />}
+            </View>
+          </Pressable>
+        );
+      })}
       {next && (
-        <Button
-          title="Load older requests"
-          variant="outline"
+        <Pressable
+          accessibilityRole="button"
           disabled={busy}
           onPress={() => load(next)}
-        />
+          hitSlop={8}
+          style={styles.more}
+        >
+          <Text style={styles.link}>Load older requests</Text>
+        </Pressable>
       )}
     </View>
   );
@@ -347,7 +364,28 @@ function PrivatePhoto({ uri, index }: { uri: string; index: number }) {
 }
 const styles = StyleSheet.create({
   photoRetry: { minHeight: 44, justifyContent: 'center' },
-  list: { gap: 16 },
+  list: { gap: 12 },
+  listTitle: { fontSize: 16, fontWeight: typography.bold, color: colors.ink },
+  listCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    backgroundColor: colors.white,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+  },
+  rowText: { flex: 1, minWidth: 0, gap: 3 },
+  rowTitle: {
+    fontSize: 15,
+    fontWeight: typography.semibold,
+    color: colors.ink,
+  },
+  badges: { alignItems: 'flex-end', gap: 4 },
+  pressed: { opacity: 0.7 },
+  more: { alignSelf: 'center', paddingVertical: 8 },
   activity: { flexDirection: 'row', gap: 8, paddingVertical: 4 },
   title: { ...layout.sectionTitle },
   card: {

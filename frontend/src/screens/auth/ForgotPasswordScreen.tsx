@@ -1,16 +1,22 @@
-import Header from '../../components/Header';
 import { useState } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Button from '../../components/Button';
 import Input from '../../components/Input';
-import ScreenContainer from '../../components/ScreenContainer';
 import type { AuthStackParamList } from '../../navigation/types';
 import { ApiError } from '../../services/api';
 import { firebaseErrorMessage, sendPasswordReset } from '../../services/firebaseAuthService';
 import { requestPasswordReset } from '../../services/authService';
 import { colors } from '../../theme/colors';
-import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import { emailError } from '../../utils/validation';
 import { useAuthRequest } from '../../utils/useAuthRequest';
@@ -42,86 +48,101 @@ export default function ForgotPasswordScreen({ navigation, route }: Props) {
     );
   }
   return (
-    <ScreenContainer>
-      <Header
-        title="Reset password"
-        subtitle="We’ll email you a secure password-reset link."
-        style={styles.header}
-        titleStyle={styles.title}
-        subtitleStyle={styles.subtitle}
-      />
-      <View style={styles.body}>
-        <Input
-          label="Email address"
-          placeholder="Enter your email"
-          value={email}
-          onChangeText={value => {
-            setEmail(value);
-            request.clearError();
-          }}
-          error={submitted ? emailError(email) : undefined}
-          keyboardType="email-address"
-          autoComplete="email"
-          textContentType="emailAddress"
-          editable={!request.loading}
-          returnKeyType="send"
-          onSubmitEditing={submit}
-        />
-        {request.error ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {request.error}
-          </Text>
-        ) : null}
-        <Button
-          title="Send reset email"
-          variant="reset"
-          loading={request.loading}
-          onPress={submit}
-          style={styles.send}
-        />
-        <Button
-          title="Back to sign in"
-          variant="outline"
-          disabled={request.loading}
-          onPress={() =>
-            navigation.reset({ index: 0, routes: [{ name: 'Login' }] })
-          }
-        />
-        <Text style={styles.note}>
-          For your privacy, we won’t confirm whether an account exists for this
-          email address.
-        </Text>
-      </View>
-    </ScreenContainer>
+    <SafeAreaView edges={['top']} style={styles.root}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scroll}
+        >
+          <View style={styles.header}>
+            <Text accessibilityRole="header" style={styles.title}>
+              Reset password
+            </Text>
+            <Text style={styles.subtitle}>
+              We’ll email you a secure password-reset link.
+            </Text>
+          </View>
+          <View style={styles.body}>
+            <Input
+              label="Email address"
+              placeholder="Enter your email"
+              value={email}
+              onChangeText={value => {
+                setEmail(value);
+                request.clearError();
+              }}
+              error={submitted ? emailError(email) : undefined}
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+              editable={!request.loading}
+              returnKeyType="send"
+              onSubmitEditing={submit}
+            />
+            {request.error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {request.error}
+              </Text>
+            ) : null}
+            <Button
+              title="Send reset email"
+              variant="reset"
+              loading={request.loading}
+              onPress={submit}
+            />
+            <Button
+              title="Back to sign in"
+              variant="outline"
+              disabled={request.loading}
+              onPress={() =>
+                navigation.reset({ index: 0, routes: [{ name: 'Login' }] })
+              }
+            />
+            <Text style={styles.note}>
+              For your privacy, we won’t confirm whether an account exists for
+              this email address.
+            </Text>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.headerNavy },
+  flex: { flex: 1 },
+  scroll: { flexGrow: 1, backgroundColor: colors.background },
   header: {
-    gap: spacing.sm,
+    backgroundColor: colors.headerNavy,
+    paddingHorizontal: 20,
+    paddingTop: 56,
+    paddingBottom: 24,
+    gap: 6,
   },
   title: {
-    color: colors.ink,
+    color: colors.white,
     fontSize: 26,
     fontWeight: typography.bold,
-    marginBottom: spacing.md,
+    letterSpacing: -0.3,
   },
-  subtitle: { color: colors.muted, fontSize: 15, lineHeight: 22 },
-  body: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    backgroundColor: colors.white,
-    gap: spacing.md,
+  subtitle: { color: colors.headerSubtitle, fontSize: 14, lineHeight: 20 },
+  body: { paddingHorizontal: 20, paddingTop: 24, gap: 12 },
+  error: {
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.errorTint,
+    color: colors.error,
+    fontSize: 14,
+    lineHeight: 20,
   },
-  send: { marginTop: 20 },
-  error: { color: colors.error, fontSize: 14, lineHeight: 20 },
   note: {
-    color: colors.textSecondary,
-    fontSize: 13,
+    marginTop: 12,
+    color: colors.muted,
+    fontSize: 12,
     lineHeight: 18,
     textAlign: 'center',
-    marginTop: 28,
   },
 });
