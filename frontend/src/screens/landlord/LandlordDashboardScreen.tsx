@@ -33,7 +33,7 @@ function plural(count: number, word: string, many = `${word}s`) {
 }
 
 function deliveryText(delivery?: string) {
-  if (delivery === 'email-accepted') return 'Invite email sent';
+  if (delivery === 'email-accepted') return 'Mail server accepted invite';
   if (delivery === 'failed') return 'Email failed • revoke and resend';
   return 'Email not configured • revoke and resend';
 }

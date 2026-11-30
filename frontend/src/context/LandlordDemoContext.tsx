@@ -37,6 +37,18 @@ export type UnitChanges = Pick<
   'name' | 'bedrooms' | 'bathrooms' | 'areas'
 >;
 export type ToastMessage = { title: string; detail?: string };
+
+function invitationDeliveryMessage(state: LandlordState, unitId: string) {
+  const delivery = state.properties
+    .flatMap(property => property.units)
+    .find(unit => unit.id === unitId)?.tenant?.delivery;
+  if (delivery === 'email-accepted')
+    return 'Invitation email accepted by the mail server.';
+  if (delivery === 'failed')
+    return 'Invitation created, but email delivery failed. Revoke and resend.';
+  return 'Invitation created, but email is not configured. No email was sent.';
+}
+
 function useHousing() {
   const [state, setState] = useState<LandlordState>({
     consented: false,
@@ -60,13 +72,17 @@ function useHousing() {
   useEffect(() => {
     refresh();
   }, [refresh]);
-  const persist = async (work: () => Promise<LandlordState>, title: string) => {
+  const persist = async (
+    work: () => Promise<LandlordState>,
+    title: string | ((result: LandlordState) => string),
+  ) => {
     if (busy) return false;
     setBusy(true);
     setError('');
     try {
-      setState(await work());
-      setToast({ title });
+      const result = await work();
+      setState(result);
+      setToast({ title: typeof title === 'function' ? title(result) : title });
       return true;
     } catch (e) {
       setError((e as Error).message);
@@ -118,7 +134,7 @@ function useHousing() {
       if (ok && input.tenantEmail?.trim() && createdUnitId)
         await persist(
           () => landlordApi.invite(createdUnitId!, input.tenantEmail!.trim()),
-          'Invitation created. Check delivery status.',
+          result => invitationDeliveryMessage(result, createdUnitId!),
         );
       return ok;
     },
@@ -146,7 +162,7 @@ function useHousing() {
     sendInvite: (_p: string, u: string, email: string) =>
       persist(
         () => landlordApi.invite(u, email),
-        'Invitation created. Check delivery status.',
+        result => invitationDeliveryMessage(result, u),
       ),
     cancelInvite: (_p: string, u: string) =>
       persist(

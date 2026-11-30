@@ -33,6 +33,27 @@ const property = {
     },
   ],
 };
+function landlordStateWithDelivery(delivery: string): LandlordState {
+  return {
+    ...empty,
+    properties: [
+      {
+        ...property,
+        units: [
+          {
+            ...property.units[0],
+            tenant: {
+              email: 'tenant@example.com',
+              status: 'pending',
+              invitedOn: '2026-11-30T00:00:00Z',
+              delivery,
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
 const invite = {
   id: 'c'.repeat(32),
   email: 'tenant@example.com',
@@ -160,9 +181,9 @@ it('keeps failed changes out of dashboard state and does not claim success', asy
   );
 });
 it('does not invent successful email delivery', async () => {
-  jest
-    .mocked(api.landlordApi.invite)
-    .mockResolvedValue({ ...empty, properties: [property] });
+  jest.mocked(api.landlordApi.invite).mockResolvedValue(
+    landlordStateWithDelivery('unconfigured'),
+  );
   await mount(
     <LandlordDemoProvider>
       <OwnerProbe />
@@ -170,9 +191,39 @@ it('does not invent successful email delivery', async () => {
   );
   await act(async () => button('Invite tenant').props.onPress());
   expect(JSON.stringify(app.toJSON())).toContain(
-    'Invitation created. Check delivery status.',
+    'Invitation created, but email is not configured. No email was sent.',
   );
-  expect(JSON.stringify(app.toJSON())).not.toContain('Invite sent.');
+  expect(JSON.stringify(app.toJSON())).not.toContain('email sent');
+});
+it('reports failed email delivery after the invitation is saved', async () => {
+  jest
+    .mocked(api.landlordApi.invite)
+    .mockResolvedValue(landlordStateWithDelivery('failed'));
+  await mount(
+    <LandlordDemoProvider>
+      <OwnerProbe />
+    </LandlordDemoProvider>,
+  );
+  await act(async () => button('Invite tenant').props.onPress());
+  expect(JSON.stringify(app.toJSON())).toContain(
+    'Invitation created, but email delivery failed. Revoke and resend.',
+  );
+  expect(JSON.stringify(app.toJSON())).not.toContain('email sent');
+});
+it('only reports mail server acceptance when SMTP accepted the invitation', async () => {
+  jest
+    .mocked(api.landlordApi.invite)
+    .mockResolvedValue(landlordStateWithDelivery('email-accepted'));
+  await mount(
+    <LandlordDemoProvider>
+      <OwnerProbe />
+    </LandlordDemoProvider>,
+  );
+  await act(async () => button('Invite tenant').props.onPress());
+  expect(JSON.stringify(app.toJSON())).toContain(
+    'Invitation email accepted by the mail server.',
+  );
+  expect(JSON.stringify(app.toJSON())).not.toContain('email sent');
 });
 it('requires the email invitation code and persists acceptance before showing a joined unit', async () => {
   jest

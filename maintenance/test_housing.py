@@ -59,6 +59,8 @@ class HousingTests(TransactionTestCase):
         invitation=TenantInvitation.objects.get()
         self.assertEqual(invitation.token_hash,hashlib.sha256(token.encode()).hexdigest())
         self.assertNotIn(token,self.client.get('/api/landlord/state/').content.decode())
+        self.assertEqual(invitation.delivery,'email-accepted')
+        self.assertNotIn('token',invitation.__dict__)
         self.client.force_login(self.other)
         self.assertEqual(self.post('/api/tenant/invite/accept/',{'token':token}).status_code,403)
         # A different tenant account cannot claim the code either.
@@ -76,6 +78,28 @@ class HousingTests(TransactionTestCase):
         self.assertEqual(self.post('/api/tenant/invite/accept/',{'token':token}).status_code,409)
         self.client.force_login(self.manager)
         self.assertEqual(self.client.get('/api/landlord/state/').json()['properties'][0]['units'][0]['tenant']['status'],'joined')
+
+    def test_invalid_code_does_not_consume_pending_invitation(self):
+        self.invite()
+        self.client.force_login(self.tenant)
+        malformed=self.post('/api/tenant/invite/accept/',{'token':'not-a-code'})
+        self.assertEqual(malformed.status_code,400)
+        invalid=self.post('/api/tenant/invite/accept/',{'token':'z'*43})
+        self.assertEqual(invalid.status_code,409)
+        self.assertTrue(TenantInvitation.objects.filter(status='pending').exists())
+        self.assertFalse(UnitAssignment.objects.exists())
+
+    def test_resend_replaces_old_code_without_duplicate_pending_invites(self):
+        first=self.invite()
+        response=self.client.delete(self.unit_url+'tenant/',json.dumps({'action':'revoke'}),content_type='application/json')
+        self.assertEqual(response.status_code,200)
+        second=self.invite_again()
+        self.assertNotEqual(first,second)
+        self.assertEqual(TenantInvitation.objects.filter(status='pending').count(),1)
+        self.assertEqual(TenantInvitation.objects.count(),2)
+        self.client.force_login(self.tenant)
+        self.assertEqual(self.post('/api/tenant/invite/accept/',{'token':first}).status_code,409)
+        self.assertEqual(self.post('/api/tenant/invite/accept/',{'token':second}).status_code,200)
 
     def test_expiry_decline_revocation_and_no_silent_replacement(self):
         token=self.invite()
@@ -110,11 +134,19 @@ class HousingTests(TransactionTestCase):
         self.assertEqual(response.json()['properties'][0]['units'][0]['tenant']['delivery'],'unconfigured')
 
     def test_email_failure_does_not_claim_delivery(self):
-        with patch('maintenance.housing.send_mail',side_effect=RuntimeError('provider-secret')):
-            response=self.post(self.unit_url+'tenant/',{'email':self.tenant.email})
+        with self.assertLogs('maintenance.housing',level='WARNING') as captured:
+            with patch('maintenance.housing.send_mail',side_effect=RuntimeError('provider-secret')) as send:
+                response=self.post(self.unit_url+'tenant/',{'email':self.tenant.email})
+        raw=send.call_args.args[1].split('invitation code: ')[1].split('\n')[0]
         self.assertEqual(response.status_code,200)
         self.assertEqual(response.json()['properties'][0]['units'][0]['tenant']['delivery'],'failed')
         self.assertNotIn('provider-secret',response.content.decode())
+        self.assertNotIn('provider-secret',' '.join(captured.output))
+        self.assertNotIn(raw,' '.join(captured.output))
+        self.assertNotIn(raw,response.content.decode())
+        record=TenantInvitation.objects.get()
+        self.assertEqual(record.token_hash,hashlib.sha256(raw.encode()).hexdigest())
+        self.assertNotIn('token',record.__dict__)
 
     def test_consent_version_idempotency_and_server_gate(self):
         PolicyConsent.objects.filter(user=self.manager).delete()

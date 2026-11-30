@@ -4,6 +4,7 @@ Invites and assignment changes use replica-set transactions, including a write t
 Unit to serialize concurrent tenant changes. SMTP is never emulated by console logs.
 """
 import hashlib
+import logging
 import re
 import secrets
 from datetime import timedelta, timezone as datetime_timezone
@@ -28,6 +29,7 @@ from .store import Conflict
 
 POLICY_VERSION = '2026-11-21'
 DEFAULT_AREAS = ['Entry', 'Living room', 'Kitchen', 'Bathroom', 'Bedroom']
+logger = logging.getLogger(__name__)
 
 
 def coll(model):
@@ -248,9 +250,15 @@ def issue_invite(request, unit, email):
                 f'Enter this single-use invitation code: {raw}\nExpires in 7 days. Ignore this message if unexpected.',
                 settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
             delivery = 'email-accepted' if sent else 'failed'
-        except Exception:
-            # Provider exceptions can include server details. Do not leak them or the token.
+            if not sent:
+                logger.warning('Tenant invitation email was not accepted by the configured mail backend.')
+        except Exception as error:
+            # Provider exception messages can contain details; never log the code or raw exception.
+            logger.warning('Tenant invitation email delivery failed (%s).', type(error).__name__)
             delivery = 'failed'
+    else:
+        # The development console backend does not deliver email and must never print codes.
+        logger.warning('Tenant invitation created without email delivery: SMTP is not configured.')
     coll(TenantInvitation).update_one({'_id': invite_id}, {'$set': {'delivery': delivery}})
 
 
