@@ -17,7 +17,9 @@ services:
       - key: DJANGO_DEBUG
         value: "false"
       - key: DJANGO_SECRET_KEY
-        generateValue: true
+        # Render's generated 256-bit value is 44 characters; Django's deploy
+        # check requires at least 50. Supply a longer private random key.
+        sync: false
       - key: MONGODB_DB_NAME
         value: leaseguard_deployment
       - key: DEPLOYMENT_DATABASE_ACK

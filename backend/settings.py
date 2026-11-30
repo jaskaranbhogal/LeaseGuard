@@ -157,6 +157,11 @@ DATABASES = {
         'ENGINE': 'django_mongodb_backend',
         'HOST': MONGODB_URI,
         'NAME': MONGODB_DB_NAME,
+        'OPTIONS': {
+            'serverSelectionTimeoutMS': 5000,
+            'connectTimeoutMS': 5000,
+            'socketTimeoutMS': 20000,
+        },
         'TEST': {'NAME': f'test_{MONGODB_DB_NAME}'},
     }
 }

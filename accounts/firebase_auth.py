@@ -33,7 +33,7 @@ def get_firebase_app():
             return firebase_admin.get_app()
         except ValueError:
             return firebase_admin.initialize_app(
-                options={"projectId": settings.FIREBASE_PROJECT_ID}
+                options={"projectId": settings.FIREBASE_PROJECT_ID, "httpTimeout": 10}
             )
 
 
