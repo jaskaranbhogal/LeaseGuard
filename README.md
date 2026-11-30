@@ -67,7 +67,7 @@ LeaseGuard uses a **client–server architecture**:
 
 - **Frontend:** React Native and TypeScript for iOS/Android screens, navigation, forms, and HTTP/JSON requests.
 - **Backend:** Python 3.12 and Django 5.2 for authentication, sessions, API logic, and data access.
-- **Database:** MongoDB using the official Django MongoDB Backend. Automated CI tests use an isolated replica set; the team's hosted Atlas connection still needs verification.
+- **Database:** MongoDB using the official Django MongoDB Backend. Automated tests use an isolated local replica set. Atlas read-only connectivity is verified; a scoped deployment database still needs configuration.
 - **Integrations:** Authenticated Cloudinary storage and explicit Gemini comparisons between approved baseline and later inspection images, with findings reviewed by landlords.
 
 ```mermaid
@@ -114,7 +114,7 @@ npm start
 
 In another terminal inside `frontend/`, use `npm run ios` or `npm run android`. For a new iOS environment, install CocoaPods from `frontend/` with `bundle install`, then `cd ios && bundle exec pod install` before launching. See [React Native setup](https://reactnative.dev/docs/set-up-your-environment) for platform requirements.
 
-**Authentication:** Registration and login use Django sessions with CSRF protection. For local password-reset testing, run `python manage.py send_password_resets` in a separate configured backend terminal; console email mode does not send real messages. See [authentication details](docs/AUTHENTICATION.md) and [tenant/landlord integration](docs/TENANT_INTEGRATION.md).
+**Authentication:** Native registration and login use Firebase and exchange verified ID tokens for CSRF-protected Django sessions. Hosted direct Django password login/registration are disabled; explicit verified Firebase linking preserves legacy accounts. Firebase password reset is separate from the legacy Django reset queue. See [Firebase authentication](docs/FIREBASE_AUTH.md) and [deployment setup](docs/DEPLOYMENT.md).
 
 **Security:** Never commit `.env`, secret keys, API credentials, or MongoDB connection strings.
 
@@ -153,14 +153,14 @@ The [main GitHub Actions workflow](.github/workflows/ci.yml) implements the requ
 
 | Stage | Purpose |
 | --- | --- |
-| **Setup** | Configure Python and Node.js |
-| **Dependencies** | Install/cache backend and mobile dependencies |
-| **Test** | Run Django and Jest tests after Django and React Native checks |
-| **Deploy** | Package a versioned backend artifact; optionally deploy to Render after configuration |
+| **Setup** | Detect changed paths and validate selection/status logic |
+| **Dependencies** | Compatibility marker; relevant runners install once using download caches |
+| **Test** | Always verify selected backend, frontend and evaluation results; reject failures/cancellations |
+| **Deploy** | Report feature-branch deployment policy; Render waits for all CI checks |
 
-**Deployment status:** The current Deploy job prepares an **artifact only**; it is **not proof of a live Render deployment**. Production Atlas connectivity remains unverified. The separate [mobile build workflow](.github/workflows/mobile-build.yml) checks iOS/Android builds.
+**Deployment status:** Stage 1 production configuration is on `feature/production-deployment`; public Render deployment remains pending GitHub connection, scoped Atlas credentials and Firebase Admin setup. Read-only Atlas connectivity and synthetic private Cloudinary/Gemini checks passed locally. CI conditionally runs backend, frontend and native checks. The `Deploy` job reports deployment policy and never proves a live service. See the [deployment guide and verification record](docs/DEPLOYMENT.md).
 
-**Team Git workflow:** Work is tracked as user stories/tasks on the [Kanban board](https://github.com/users/jaskaranbhogal/projects/1/views/1), implemented in feature branches, submitted as pull requests, and reviewed before merge. The active [`main` ruleset](https://github.com/jaskaranbhogal/LeaseGuard/rules/24912861) requires a teammate approval, up-to-date branches, and passing **Django Checks**, **React Native Checks**, and **Test** jobs.
+**Team Git workflow:** Work is tracked as user stories/tasks on the [Kanban board](https://github.com/users/jaskaranbhogal/projects/1/views/1), implemented in feature branches, submitted as pull requests, and reviewed before merge. The active [`main` ruleset](https://github.com/jaskaranbhogal/LeaseGuard/rules/24912861) requires teammate review, up-to-date branches, and **Django Checks**, **React Native Checks**, **Test**, and **Eval**. This implementation preserves the check names and does not modify branch protection.
 
 **Assignment evidence:** [CI/CD PR #62](https://github.com/jaskaranbhogal/LeaseGuard/pull/62) · [MongoDB PR #63](https://github.com/jaskaranbhogal/LeaseGuard/pull/63) · [passing post-merge CI run](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/42539454212) · [completed task #64](https://github.com/jaskaranbhogal/LeaseGuard/issues/64) · [completed task #65](https://github.com/jaskaranbhogal/LeaseGuard/issues/65). The broader application user stories remain open until their acceptance criteria are met.
 

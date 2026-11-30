@@ -51,18 +51,16 @@ The checked-in `google-services.json` contains mobile client configuration; it
 does not contain Firebase Admin private credentials. Never place a Firebase
 Admin service-account key in the mobile app or repository.
 
-## Legacy Django password-login limitation
+## Legacy Django password-login security
 
-The Django route `/api/auth/login/` is intentionally retained unchanged for
-legacy compatibility. It checks a Django email/password and creates a Django
-session directly. Although the route is CSRF-protected and rate-limited, it
-does not verify a Firebase ID token or require Firebase email verification, so
-it can bypass the Firebase-authentication checks if a caller uses it. The
-current React Native login and account-linking screens use Firebase; repository
-search found no screen calling this legacy route. The route remains covered by
-backend compatibility tests. Before removing or restricting it, check for
-external clients that still depend on it and migrate them to Firebase sign-in
-or the explicit legacy-account linking flow.
+Hosted environments disable direct Django password login and registration.
+The local legacy login remains available for unlinked development accounts;
+accounts linked to Firebase must always use Firebase authentication. This closes
+the previous linked-account verification bypass. The explicit account-linking
+endpoint still requires both a verified Firebase token and the old Django
+password, preserving existing records and roles. Legacy password reset remains
+separate from Firebase's native email reset and requires a configured delivery
+backend and queue processor. See [deployment setup](DEPLOYMENT.md).
 
 Firebase backend tests use the existing disposable MongoDB CI replica set and
 mock Firebase token verification. Jest mocks the native SDK. Before merging,
