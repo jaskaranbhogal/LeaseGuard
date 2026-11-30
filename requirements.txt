@@ -12,3 +12,5 @@ cloudinary==1.47.0
 requests==2.34.2
 python-dotenv==1.2.2
 firebase-admin==7.1.0
+gunicorn==27.0.1
+whitenoise==6.12.0

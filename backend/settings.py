@@ -23,7 +23,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Local development configuration only. Exported process values (including blank
 # provider keys in CI/tests) always win; interpolation cannot expand other secrets.
 from dotenv import load_dotenv
-load_dotenv(BASE_DIR / '.env', override=False, interpolate=False)
+if not os.environ.get('RENDER'):
+    load_dotenv(BASE_DIR / '.env', override=False, interpolate=False)
 
 
 
@@ -33,7 +34,7 @@ load_dotenv(BASE_DIR / '.env', override=False, interpolate=False)
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
 if not SECRET_KEY:
-    if os.environ.get('DJANGO_DEBUG', 'true').lower() != 'true':
+    if os.environ.get('DJANGO_DEBUG', 'false' if os.environ.get('RENDER') else 'true').lower() != 'true':
         raise RuntimeError('DJANGO_SECRET_KEY is required in production')
     # Local-only key survives reloads without committing a credential.
     from django.core.management.utils import get_random_secret_key
@@ -46,9 +47,38 @@ if not SECRET_KEY:
     SECRET_KEY = _key_path.read_text().strip()
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
+DEBUG = os.environ.get('DJANGO_DEBUG', 'false' if os.environ.get('RENDER') else 'true').lower() == 'true'
+if os.environ.get('RENDER') and DEBUG:
+    raise ImproperlyConfigured('DEBUG must be disabled on Render.')
 
-ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',')
+ALLOWED_HOSTS = [host.strip() for host in os.environ.get(
+    'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]' if DEBUG else '',
+).split(',') if host.strip()]
+_render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if _render_host:
+    ALLOWED_HOSTS.append(_render_host)
+if not DEBUG and (not ALLOWED_HOSTS or any('*' in host or host.startswith('.') for host in ALLOWED_HOSTS)):
+    raise ImproperlyConfigured('Production requires explicit DJANGO_ALLOWED_HOSTS.')
+if not DEBUG and (len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5 or SECRET_KEY.startswith('django-insecure-')):
+    raise ImproperlyConfigured('Production requires a strong DJANGO_SECRET_KEY of at least 50 characters.')
+
+# Render terminates TLS and overwrites X-Forwarded-Proto at its trusted proxy.
+# Enable this only behind that proxy; local development ignores caller headers.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https') if os.environ.get('RENDER') else None
+SECURE_SSL_REDIRECT = not DEBUG
+SECURE_REDIRECT_EXEMPT = [r'^api/health/$']
+SECURE_HSTS_SECONDS = 31536000 if not DEBUG else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
+SECURE_HSTS_PRELOAD = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.environ.get(
+    'DJANGO_CSRF_TRUSTED_ORIGINS', '',
+).split(',') if origin.strip()]
+if not DEBUG and any(not origin.startswith('https://') or '*' in origin for origin in CSRF_TRUSTED_ORIGINS):
+    raise ImproperlyConfigured('Production CSRF origins must be explicit HTTPS origins.')
+# Native HTTP clients do not need CORS. Stage 2 must select its web auth model.
 
 
 # Application definition
@@ -69,6 +99,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -181,6 +212,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -219,6 +255,12 @@ PASSWORD_RESET_DELIVERY = (
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+CSRF_FAILURE_VIEW = 'backend.health.csrf_failure'
+# Retain local legacy workflows. Hosted login/registration must use Firebase;
+# the explicit verified-token + legacy-password linking endpoint remains usable.
+LEGACY_PASSWORD_AUTH_ENABLED = DEBUG
 # Firebase cookie sessions are renewed only when the backend re-verifies a
 # Firebase ID token. A short idle limit bounds server-side access if logout
 # cannot reach Django or the native Firebase session is revoked while offline.
@@ -237,3 +279,22 @@ FILE_UPLOAD_HANDLERS = [
     'django.core.files.uploadhandler.MemoryFileUploadHandler',
     'django.core.files.uploadhandler.TemporaryFileUploadHandler',
 ]
+
+# Provider exceptions can contain private URLs, tokens, or connection strings.
+# Production log records contain event names/status only, without tracebacks.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {'safe': {'()': 'backend.logging.SafeProductionFormatter'}},
+    'handlers': {'console': {
+        'class': 'logging.StreamHandler',
+        **({'formatter': 'safe'} if not DEBUG else {}),
+    }},
+    'root': {'handlers': ['console'], 'level': 'INFO'},
+    'loggers': {
+        'django': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+        'pymongo': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+        'google': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+        'httpx': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+    },
+}

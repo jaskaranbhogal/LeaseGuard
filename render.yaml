@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: leaseguard-api
+    runtime: python
+    repo: https://github.com/jaskaranbhogal/LeaseGuard
+    branch: feature/production-deployment
+    region: virginia
+    plan: free
+    numInstances: 1
+    autoDeployTrigger: checksPass
+    buildCommand: bash scripts/render-build.sh
+    startCommand: bash scripts/render-start.sh
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.16
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: MONGODB_DB_NAME
+        value: leaseguard_deployment
+      - key: DEPLOYMENT_DATABASE_ACK
+        value: leaseguard_deployment
+      - key: MONGODB_URI
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        value: leaseguard-9141a
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/firebase-admin.json
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: PASSWORD_RESET_BASE_URL
+        sync: false
+      - key: EMAIL_BACKEND
+        value: django.core.mail.backends.dummy.EmailBackend

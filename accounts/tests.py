@@ -35,6 +35,18 @@ class AuthenticationTests(TestCase):
         self.assertEqual(self.post('logout', {}).status_code, 200)
         self.assertNotIn('_auth_user_id', self.client.session)
 
+    @override_settings(LEGACY_PASSWORD_AUTH_ENABLED=False)
+    def test_hosted_legacy_login_cannot_create_a_session(self):
+        response = self.post('login', {'email': self.user.email, 'password': self.password})
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_linked_firebase_account_cannot_bypass_verification_with_legacy_password(self):
+        FirebaseIdentity.objects.create(user=self.user, uid='linked-synthetic-uid', email=self.user.email)
+        response = self.post('login', {'email': self.user.email, 'password': self.password})
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
     def test_invalid_unknown_inactive_and_ambiguous_login(self):
         responses = [self.post('login', {'email': 'unknown@example.com', 'password': self.password}),
                      self.post('login', {'email': self.user.email, 'password': 'wrong'})]

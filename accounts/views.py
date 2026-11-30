@@ -303,6 +303,8 @@ def csrf_token(request):
 @rate_limit('register', 5)
 @sensitive_post_parameters()
 def register(request):
+    if not settings.LEGACY_PASSWORD_AUTH_ENABLED:
+        return JsonResponse({'detail': 'Register through Firebase in the LeaseGuard app.'}, status=403)
     try:
         data, email = read_body(request)
     except ValidationError:
@@ -350,6 +352,8 @@ def register(request):
 @rate_limit('login', 10)
 @sensitive_post_parameters()
 def sign_in(request):
+    if not settings.LEGACY_PASSWORD_AUTH_ENABLED:
+        return JsonResponse({'detail': 'Sign in through Firebase in the LeaseGuard app.'}, status=403)
     try:
         data, email = read_body(request)
     except ValidationError:
@@ -368,6 +372,8 @@ def sign_in(request):
         make_password(password)  # Match the password-hashing cost of a failed login.
     if user is None:
         return JsonResponse({'detail': 'Email or password is incorrect.'}, status=401)
+    if FirebaseIdentity.objects.filter(user=user).exists():
+        return JsonResponse({'detail': 'Sign in through Firebase in the LeaseGuard app.'}, status=403)
     login(request, user)
     request.session.pop('firebase_session', None)
     return JsonResponse({'user': user_data(user)})

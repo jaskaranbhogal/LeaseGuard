@@ -21,8 +21,16 @@ from inspections import views as inspection_views
 from django.urls import path, include
 from maintenance import views as maintenance_views
 from maintenance import housing
+from . import health
+
+handler400 = health.bad_request
+handler403 = health.permission_denied
+handler404 = health.not_found
+handler500 = health.server_error
 
 urlpatterns = [
+    path('api/health/', health.health, name='health'),
+    path('api/ready/', health.ready, name='ready'),
     path('api/housing/consent/', housing.consent),
     path('api/landlord/state/', housing.state, {'actor': 'landlord'}),
     path('api/tenant/state/', housing.state, {'actor': 'tenant'}),
