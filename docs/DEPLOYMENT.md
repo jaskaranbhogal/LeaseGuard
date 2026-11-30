@@ -36,6 +36,7 @@ Implementation commits:
 | `8b0d7d8` | Initial Stage 1 deployment and CI documentation |
 | `0ab52d2` | Private Firebase JSON import preserving local ADC credentials |
 | `a934f58` | Verified Render URL for native release builds |
+| `c6c2e24` | Live deployment, integration and native verification report |
 
 Documentation commits and final push verification are listed in the handoff
 report and `git log 1daf9d0..feature/production-deployment`.
@@ -361,9 +362,9 @@ builds must be explicit Stage 3 jobs independent of changed-file detection.
 Local CI validation covers every table category and real temporary Git histories
 for multiple commits, PRs, merge queues, cross-platform renames and deletions.
 It also verifies missing history/manual full runs and failure/cancellation gates.
-No application files are changed merely to trigger builds. Hosted execution and
-measured timing results must be recorded after pushing; no performance saving is
-claimed from local selection alone.
+No application files were changed merely to trigger builds. Hosted execution and
+measured timing evidence follows; no performance saving is claimed from local
+selection alone.
 
 Hosted execution provides these measured results:
 
@@ -373,13 +374,14 @@ Hosted execution provides these measured results:
 | `8b0d7d8`, accumulated combined changes | [46464052518](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46464052518), success | [46464052981](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46464052981), success | Android 411 s, iOS 757 s; both native builds and status gate passed |
 | `0ab52d2`, backend only | [46468723175](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46468723175), success | [46468723235](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46468723235), success | Django 82 s, Eval 28 s, Test 6 s; RN, iOS and Android intentionally skipped; native detection 6 s/status 5 s |
 | `a934f58`, shared native API configuration | [46469749211](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46469749211), success | [46469749158](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46469749158), success | RN 44 s, Test 6 s; Django/Eval intentionally skipped; Android 427 s, iOS 1020 s, native status 9 s |
+| `c6c2e24`, documentation only | [46512752958](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46512752958), success | [46512752897](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46512752897), success | Django, RN, Eval, iOS and Android intentionally skipped; Setup, Dependencies, Test, native detection and Mobile Build Status passed |
 
 These are measured job durations of the optimized pipeline, not an apples-to-apples
 speedup against the old workflow. Backend-only changes avoided both native jobs;
 shared frontend changes selected both. The eight requested change categories,
 including manual full-build selection, were tested locally. No manual hosted
 workflow dispatch or artificial iOS/Android-only application change was needed.
-The final documentation-only push is checked separately at handoff.
+The final documentation-only push is checked again at handoff.
 
 ## Verification record — November 30, 2026
 
@@ -407,6 +409,13 @@ The final documentation-only push is checked separately at handoff.
 | iOS local | Locked Firebase pods restored; Xcode 27 arm64 simulator compile succeeded with signing disabled; debug app installed/launched on booted iPhone 18 Pro / iOS 27.0 and login screen rendered in Device Hub; native login/session workflows and physical camera unverified |
 | Physical devices / two-client deployment synchronization | Physical workflows untested; independent hosted API clients verified shared state |
 | Render public URL and hosted integrations | Health/readiness 200; all 10 synthetic live workflow groups passed and existing evidence retrieved again after redeploy |
+| Credential hygiene | Exact private credential / PEM scan of all 326 tracked files returned zero matches; local environment and supplied Admin JSON are owner-readable only |
+
+Live production checks also verified secure CSRF cookies, HSTS and nosniff,
+anonymous session HTTP 401, sanitized JSON 404, disabled direct legacy password
+login HTTP 403, invalid Firebase token HTTP 401 and hostile-Origin HTTP 403.
+DEBUG was false; CSRF, private storage authorization and human-review requirements
+remained active. No production secret was added to GitHub Actions or mobile code.
 
 Backend regression coverage includes Firebase token failures/revocation, CSRF,
 legacy linking and roles; landlord/tenant permissions and cross-property isolation;
@@ -544,7 +553,7 @@ Remaining operator actions:
 The comprehensive report is this guide: it records implementation, PR/base,
 41 changed paths, commits, deployment URL/health, integration and native results,
 counts, security, CI behavior/timings, required-check handling and remaining work.
-All implementation changes through `a934f58` were pushed to
+All implementation and report changes through `c6c2e24` were pushed to
 `feature/production-deployment`; the final documentation commit and push/status
 are reported in the handoff. Remote main was not modified. Preserved local work
 remains in the named stash.
