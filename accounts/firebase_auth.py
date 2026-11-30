@@ -53,6 +53,9 @@ def verify_firebase_id_token(id_token):
             id_token,
             app=_firebase_app(),
             check_revoked=True,
+            # Allow a small bounded issuer/server clock difference. Signature,
+            # project, expiry and revocation verification remain mandatory.
+            clock_skew_seconds=5,
         )
     except (
         FirebaseError,
@@ -65,6 +68,11 @@ def verify_firebase_id_token(id_token):
             'firebase_id_token_verification_failed exception_type=%s provider_code=%s',
             type(error).__name__,
             _safe_firebase_code(error),
+            extra={
+                'safe_event': 'firebase_id_token_verification_failed',
+                'safe_error_type': type(error).__name__,
+                'safe_provider_code': _safe_firebase_code(error),
+            },
         )
         raise FirebaseAuthenticationError(
             "Firebase ID token could not be verified."

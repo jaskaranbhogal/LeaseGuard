@@ -182,7 +182,7 @@ class FirebaseSessionTests(TestCase):
         with self.assertRaises(FirebaseAuthenticationError):
             verify_firebase_id_token('signed-token')
         verify.assert_called_once_with(
-            'signed-token', app=app.return_value, check_revoked=True,
+            'signed-token', app=app.return_value, check_revoked=True, clock_skew_seconds=5,
         )
 
     @patch('accounts.views.verify_firebase_id_token')
