@@ -42,12 +42,16 @@ jest.mock('../src/services/leaseService', () => ({
 jest.mock('../src/services/authService');
 jest.mock('../src/services/firebaseAuthService', () => ({
   ...jest.requireActual('../src/services/firebaseAuthService'),
+  currentFirebaseUser: jest.fn(),
   signInWithEmail: jest.fn(),
+  signInWithGoogle: jest.fn(),
   registerWithEmail: jest.fn(),
   sendPasswordReset: jest.fn(),
+  resendVerificationEmail: jest.fn(),
   refreshEmailVerification: jest.fn(),
 }));
 const login = jest.mocked(firebase.signInWithEmail);
+const googleLogin = jest.mocked(firebase.signInWithGoogle);
 const register = jest.mocked(firebase.registerWithEmail);
 const verifiedUser = { emailVerified: true, getIdToken: jest.fn().mockResolvedValue('firebase-token') } as unknown as Awaited<ReturnType<typeof firebase.signInWithEmail>>;
 const registrationResult = { user: verifiedUser, profileUpdated: true, verificationSent: true };
@@ -84,6 +88,7 @@ afterEach(async () => {
   await act(async () => {
     app.unmount();
   });
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 function screen() {
@@ -154,6 +159,67 @@ it('acknowledges a legacy account without granting access to a role dashboard', 
   expect(app.root.findAllByType(LoginScreen)).toHaveLength(0);
   expect(JSON.stringify(app.toJSON())).toContain('Account type not assigned');
   expect(JSON.stringify(app.toJSON())).not.toContain('Start inspection');
+});
+it('links an existing account after Firebase verifies its email and password', async () => {
+  login.mockResolvedValue(verifiedUser);
+  jest.mocked(auth.synchronizeFirebaseUser).mockRejectedValueOnce(
+    new ApiError('Link your previous LeaseGuard account.', 409, 'account_link_required'),
+  );
+  jest.mocked(auth.linkLegacyAccount).mockResolvedValue({
+    id: '000000000000000000000002',
+    email: 'resident@example.com',
+    name: 'Resident',
+    role: 'tenant',
+  });
+  await typeLogin('resident@example.com', 'legacy-password');
+
+  await act(async () => {
+    screen().findByType(Button).props.onPress();
+  });
+
+  expect(auth.linkLegacyAccount).toHaveBeenCalledWith(
+    'firebase-token',
+    'legacy-password',
+  );
+  expect(app.root.findAllByType(LoginScreen)).toHaveLength(0);
+});
+it('shows the secure legacy password link flow after Google receives account_link_required', async () => {
+  googleLogin.mockResolvedValue(verifiedUser);
+  jest.mocked(firebase.currentFirebaseUser).mockReturnValue(verifiedUser);
+  jest.mocked(auth.synchronizeFirebaseUser).mockRejectedValue(
+    new ApiError(
+      'An existing LeaseGuard account uses this email. Link it with your previous LeaseGuard password.',
+      409,
+      'account_link_required',
+    ),
+  );
+  jest.mocked(auth.linkLegacyAccount).mockResolvedValue({
+    id: '000000000000000000000003',
+    email: 'resident@example.com',
+    name: 'Resident',
+    role: 'landlord',
+  });
+
+  await act(async () => {
+    screen().findByProps({ accessibilityLabel: 'Continue with Google' }).props.onPress();
+  });
+
+  expect(JSON.stringify(app.toJSON())).toContain('Confirm your existing LeaseGuard password');
+  expect(JSON.stringify(app.toJSON())).not.toContain('Unable to sign in. Please try again.');
+
+  await act(async () => {
+    const fields = screen().findAllByType(TextInput);
+    fields[2].props.onChangeText('previous-leaseguard-password');
+  });
+  await act(async () => {
+    screen().findByProps({ title: 'Link existing account' }).props.onPress();
+  });
+
+  expect(auth.linkLegacyAccount).toHaveBeenCalledWith(
+    'firebase-token',
+    'previous-leaseguard-password',
+  );
+  expect(app.root.findAllByType(LoginScreen)).toHaveLength(0);
 });
 it('validates reset input and preserves request failures on the form', async () => {
   await forgot(true);

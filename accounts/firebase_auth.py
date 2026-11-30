@@ -1,5 +1,7 @@
 """Verify Firebase ID tokens for Django."""
 
+import logging
+import re
 from threading import Lock
 
 import firebase_admin
@@ -14,6 +16,15 @@ class FirebaseAuthenticationError(Exception):
 
 
 _app_lock = Lock()
+logger = logging.getLogger(__name__)
+
+
+def _safe_firebase_code(error):
+    """Return a provider code only when it contains no free-form text."""
+    code = getattr(error, 'code', None)
+    if isinstance(code, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', code):
+        return code
+    return 'unavailable'
 
 
 def get_firebase_app():
@@ -49,6 +60,12 @@ def verify_firebase_id_token(id_token):
         ValueError,
         TypeError,
     ) as error:
+        # Never log the token, exception message, or credential contents.
+        logger.warning(
+            'firebase_id_token_verification_failed exception_type=%s provider_code=%s',
+            type(error).__name__,
+            _safe_firebase_code(error),
+        )
         raise FirebaseAuthenticationError(
             "Firebase ID token could not be verified."
         ) from error

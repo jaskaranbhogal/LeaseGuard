@@ -28,6 +28,20 @@ type AuthState = {
 };
 const AuthContext = createContext<AuthState | null>(null);
 
+function logSessionFailure(error: unknown) {
+  if (!__DEV__) return;
+  const details =
+    typeof error === 'object' && error !== null
+      ? (error as Record<string, unknown>)
+      : {};
+  console.warn('[LeaseGuard auth diagnostic]', {
+    stage: 'django-session-restoration',
+    errorName: error instanceof Error ? error.name : typeof error,
+    errorCode: typeof details.code === 'string' ? details.code : undefined,
+    httpStatus: typeof details.status === 'number' ? details.status : undefined,
+  });
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const currentUser = useRef<User | null>(null);
@@ -114,6 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         (currentFirebaseUser()?.uid ?? null) === expectedUid
       ) {
         if (error instanceof ApiError && error.code === 'account_link_required') {
+          logSessionFailure(error);
           updateUser(null);
           setSessionError('');
         } else if (
