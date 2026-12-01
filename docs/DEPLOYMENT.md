@@ -1,5 +1,9 @@
 # Stage 1 deployment and verification
 
+> Stage 2 adds the [React Native Web application](WEB.md). The owner upgraded the
+> existing Render service to 0.5 CPU / 512 MB (`0.5c-512mb`). Free-tier observations
+> below are historical Stage 1 measurements.
+
 Stage 1 prepares the existing native apps and Django backend for Render. It does
 not add React Native Web, Vercel, PWA support, release signing, or a final release.
 **Django is live at https://leaseguard-api-dyrb.onrender.com.** Public liveness

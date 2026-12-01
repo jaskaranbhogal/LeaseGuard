@@ -488,7 +488,10 @@ test.afterEach(async ({ page }, info) => {
 });
 
 test.beforeEach(async ({ page }) => {
-  page.on('pageerror', error =>
-    console.log('Synthetic page error:', error.message),
-  );
+  const errors: string[] = [];
+  pageErrors.set(page, errors);
+  page.on('pageerror', error => {
+    errors.push(error.message);
+    console.log('Synthetic page error:', error.message);
+  });
 });
