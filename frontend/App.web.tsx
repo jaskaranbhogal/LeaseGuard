@@ -10,6 +10,7 @@ import RootNavigator from './src/navigation/RootNavigator';
 const tenant = {
   TenantTabs: {
     path: 'tenant',
+    initialRouteName: 'Home',
     screens: { Home: '', Inspections: 'inspections', Settings: 'settings' },
   },
   GuidedInspection: 'tenant/inspection/:inspectionId',
@@ -29,6 +30,7 @@ const tenant = {
 const landlord = {
   HomeStack: {
     path: 'landlord',
+    initialRouteName: 'Dashboard',
     screens: {
       Dashboard: '',
       AddProperty: 'property/new',
@@ -46,6 +48,7 @@ const landlord = {
   History: 'landlord/history',
   Settings: {
     path: 'landlord/settings',
+    initialRouteName: 'SettingsHome',
     screens: {
       SettingsHome: '',
       Profile: 'profile',
@@ -73,7 +76,17 @@ function BrowserNavigation() {
         };
   const linking: LinkingOptions<ParamListBase> = {
     prefixes: [window.location.origin],
-    config: { screens },
+    config: {
+      screens,
+      initialRouteName:
+        user?.role === 'tenant'
+          ? 'TenantTabs'
+          : user?.role === 'landlord'
+          ? 'HomeStack'
+          : user
+          ? undefined
+          : 'Login',
+    },
   };
   return (
     <NavigationContainer linking={linking}>

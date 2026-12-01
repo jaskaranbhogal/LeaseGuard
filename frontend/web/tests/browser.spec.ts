@@ -141,7 +141,7 @@ test('landlord bearer transport, navigation, refresh and logout', async ({
   await expect(page.getByText('Log out', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText('Log out', { exact: true })).toBeVisible();
-  await page.getByText('Log out', { exact: true }).click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
   expect(requests.some(u => u.includes('/landlord/state/'))).toBe(true);
 });
@@ -358,7 +358,7 @@ test('private baseline image retries with bearer auth and is revoked on logout',
   const blobUrl = await image.getAttribute('src');
   expect(attempts).toBe(2);
   await page.goto('/tenant/settings');
-  await page.getByText('Log out', { exact: true }).click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
   expect(
     await page.evaluate(async uri => {
