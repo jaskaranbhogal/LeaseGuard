@@ -5,7 +5,7 @@ services:
     repo: https://github.com/jaskaranbhogal/LeaseGuard
     branch: feature/production-deployment
     region: virginia
-    plan: free
+    plan: 0.5c-512mb
     numInstances: 1
     autoDeployTrigger: checksPass
     buildCommand: bash scripts/render-build.sh
