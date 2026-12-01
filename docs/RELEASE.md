@@ -67,6 +67,14 @@ insets during the offscreen slide left its scroll viewport at zero height; the
 new browser test captures a synthetic photo, opens review in the viewport and
 saves it. Native slide animation and the existing visual design are preserved.
 
+Mixed iPhone Safari selection now decodes files sequentially and releases decoded
+image memory between files. JPEG/PNG MIME types are normalized only after checking
+the file's byte signature, accommodating empty/nonstandard types from mobile photo
+export. Other formats (including HEIC/HEIF), oversized and undecodable files still
+fail validation with a specific filename/reason; no image limits are weakened.
+Mixed JPEG/PNG selection and interrupted-upload/retry tests passed in all three
+browser engines. Physical retesting remains necessary for the owner's files.
+
 Native guided inspections are now camera-only, matching web. Maintenance and
 baseline galleries remain available. Existing five-to-twenty-photo constraints,
 room coverage, revisions, locking and server image validation remain unchanged.
@@ -128,6 +136,9 @@ remains an owner action.
   multi-photo/retry cases passed across Chromium, Firefox and WebKit; four
   intentional non-Chromium synthetic-camera skips. Final CI runs all 35 cases.
 - New production PWA/cache/offline checks: two passed (Chromium and WebKit).
+  Actual public-host checks passed in both engines too. Firefox public manifest/
+  cache setup completed, but its offline-navigation assertion timed out; that
+  offline path is not counted as verified.
 - Production-CSP upload regression: passed in Chromium, Firefox and WebKit locally.
 - CI selection/release gates: nine tests passed locally; workflow lint passed.
 - AI replay evaluation passed without provider requests; live acceptance is recorded separately.
@@ -151,8 +162,8 @@ The Resend sending setup remains restricted to its test sender/account owner.
 No owned verified domain was established or purchased. Existing normal-role,
 verified synthetic test accounts and associated records are reused for the
 professor; Stage 3 does not alter verification flags or weaken authorization.
-An authorized account-management credential for domain inventory was not available
-locally. Arbitrary-recipient invitations are not a release-tested capability.
+The authenticated Resend Domains dashboard was checked and showed **No domains yet**.
+Arbitrary-recipient invitations are not a release-tested capability.
 
 The commands `process_guided_inspections`, `send_password_resets --once`, and
 `cleanup_inspection_media --dry-run` were reviewed. A trusted always-on scheduler

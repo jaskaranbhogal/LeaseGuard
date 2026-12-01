@@ -647,11 +647,25 @@ test('multiple maintenance photos remain reviewable after an upload failure and 
     }),
     'base64',
   );
+  const screenshot = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 390;
+      canvas.height = 844;
+      canvas.getContext('2d')!.fillRect(0, 0, 390, 844);
+      return canvas.toDataURL('image/png').split(',')[1];
+    }),
+    'base64',
+  );
   await page
     .getByLabel('Select JPEG or PNG photos', { exact: true })
     .setInputFiles([
       { name: 'one.jpg', mimeType: 'image/jpeg', buffer: jpeg },
-      { name: 'two.jpg', mimeType: 'image/jpeg', buffer: jpeg },
+      {
+        name: 'screenshot.png',
+        mimeType: 'application/octet-stream',
+        buffer: screenshot,
+      },
     ]);
   await expect(
     page.getByRole('heading', { name: 'Review photo', exact: true }),

@@ -218,7 +218,8 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
         throw new Error(
           result.errorCode === 'permission'
             ? 'Allow camera or photo access in device Settings.'
-            : 'Camera or gallery unavailable. Try the other source.',
+            : result.errorMessage ||
+              'Camera or gallery unavailable. Try the other source.',
         );
       const assets = (result.assets || [])
         .filter(a => a.uri)

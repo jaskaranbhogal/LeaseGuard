@@ -12,10 +12,16 @@ export async function validatePhoto(blob: Blob) {
   )
     throw new Error('Use a JPEG or PNG photo up to 8 MB.');
   const uri = URL.createObjectURL(blob);
+  const image = new Image();
   try {
-    const image = new Image();
     image.src = uri;
-    await image.decode();
+    try {
+      await image.decode();
+    } catch {
+      throw new Error(
+        'This photo could not be decoded. Export it as JPEG or PNG and retry.',
+      );
+    }
     if (
       !image.naturalWidth ||
       image.naturalWidth * image.naturalHeight > 20000000
@@ -23,6 +29,7 @@ export async function validatePhoto(blob: Blob) {
       throw new Error('Photos must be no larger than 20 megapixels.');
     return { width: image.naturalWidth, height: image.naturalHeight };
   } finally {
+    image.src = '';
     URL.revokeObjectURL(uri);
   }
 }
@@ -65,13 +72,37 @@ export function launchImageLibrary(
       if (!input.files?.length) return;
       input.disabled = true;
       try {
-        finish({
-          assets: await Promise.all(
-            Array.from(input.files)
-              .slice(0, options.selectionLimit || 1)
-              .map(f => assetFrom(f, f.name)),
-          ),
-        });
+        const assets: Asset[] = [];
+        // Decode one file at a time; parallel full-resolution decodes can exhaust
+        // mobile Safari's image memory when a photo and screenshot are selected.
+        for (const file of Array.from(input.files).slice(
+          0,
+          options.selectionLimit || 1,
+        )) {
+          try {
+            const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+            const jpeg =
+              bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+            const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every(
+              (value, index) => bytes[index] === value,
+            );
+            if (!jpeg && !png)
+              throw new Error(
+                'Use a JPEG or PNG photo. Export HEIC/HEIF photos as JPEG, or use Take Photo.',
+              );
+            // iOS can report an empty/nonstandard MIME type after photo export.
+            // Canonicalize only formats verified by their bytes, then decode.
+            assets.push(
+              await assetFrom(
+                file.slice(0, file.size, jpeg ? 'image/jpeg' : 'image/png'),
+                file.name,
+              ),
+            );
+          } catch (error) {
+            throw new Error(`${file.name}: ${(error as Error).message}`);
+          }
+        }
+        finish({ assets });
       } catch (e) {
         finish({ errorCode: 'others', errorMessage: (e as Error).message });
       }
