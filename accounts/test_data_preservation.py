@@ -221,3 +221,25 @@ class TransactionSafetyTests(SimpleTestCase):
                 raise RuntimeError('synthetic failure')
         self.assertEqual(self.db.auth_user.count_documents({}), 0)
         self.assertEqual(self.db.leaseguard_identity_aliases.count_documents({}), 0)
+
+
+class BSONReviewTypeTests(unittest.TestCase):
+    def test_equal_numeric_values_with_different_bson_types_invalidate_review(self):
+        from bson import Int64
+        self.assertNotEqual(m.fingerprint({'value': 1}), m.fingerprint({'value': Int64(1)}))
+        pk = ObjectId()
+        src = {'auth_user': [user(pk)]}
+        target = copy.deepcopy(src)
+        src['auth_user'][0]['audit_number'] = Int64(1)
+        target['auth_user'][0]['audit_number'] = 1
+        report = m.plan(src, target, 's', 'd', {})
+        self.assertIn('different_document_same_id', [c['reason'] for c in report['conflicts']])
+
+    def test_private_plan_roundtrip_preserves_int64_bson_type(self):
+        import tempfile
+        from bson import Int64, json_util
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'plan.json'
+            m.private_json(path, {'value': Int64(1)}, canonical=True)
+            self.assertIsInstance(json_util.loads(path.read_text())['value'], Int64)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)

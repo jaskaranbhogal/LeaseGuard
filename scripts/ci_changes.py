@@ -19,6 +19,7 @@ def classify(paths):
             return all_checks()
         if path.startswith(('backend/', 'accounts/', 'inspections/', 'guided_inspections/', 'maintenance/', 'mongo_migrations/', 'scripts/render-')) or path in {
             'requirements.txt', 'manage.py', 'render.yaml', 'gunicorn.conf.py', '.python-version',
+            'scripts/data_preservation.py',
             'Dockerfile', '.dockerignore', 'docker-compose.yml', 'compose.yaml',
         }:
             selected['backend'] = True

@@ -147,3 +147,12 @@ local ignored `.env` now targets `leaseguard_deployment`. Original writers must
 remain stopped or be reconfigured to the canonical database/backend before reuse;
 independent writes to the archived original would diverge. Teammates retain their
 existing access; no network entry or credential was removed or rotated.
+
+Post-cutover review hardening now uses canonical Extended JSON for fingerprints
+and private plans/manifests, distinguishing equal-valued BSON int32/int64 records.
+Human summaries remain ordinary JSON. Existing identity-alias audit hash strings
+retain their original encoding so they are never rewritten; current full-record,
+schema and approval fingerprints use the strict format. A new read-only live
+repeat plan under `stage4a-cutover/strict-repeat/` still has zero inserts/conflicts.
+This format change does not rerun the completed migration or retroactively change
+its recorded approved digest. Any future migration needs a newly generated review.

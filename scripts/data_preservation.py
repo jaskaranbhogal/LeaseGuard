@@ -34,8 +34,15 @@ DURABLE = set(MODELS) - TEMPORARY - METADATA | {'inspection_comparisons', 'lease
 
 
 def fingerprint(value):
-    return hashlib.sha256(json_util.dumps(value, sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(json_util.dumps(value, sort_keys=True, json_options=json_util.CANONICAL_JSON_OPTIONS).encode()).hexdigest()
 
+
+
+def legacy_audit_fingerprint(value):
+    # Existing alias ledgers use the original JSON hash encoding. Retain that
+    # audit format so an upgrade never rewrites a previously inserted ledger.
+    # All current application/schema/approval comparisons use strict fingerprint.
+    return hashlib.sha256(json_util.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
 def application_snapshot(data):
@@ -68,11 +75,12 @@ def review_digest(report):
     return fingerprint(reviewed)
 
 
-def private_json(path, value):
+def private_json(path, value, canonical=False):
     path = Path(path)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as f:
-        f.write(json_util.dumps(value, indent=2, sort_keys=True))
+        f.write(json_util.dumps(value, indent=2, sort_keys=True,
+                                json_options=json_util.CANONICAL_JSON_OPTIONS if canonical else json_util.RELAXED_JSON_OPTIONS))
 
 
 def snapshot(db, session=None, names=None):
@@ -92,7 +100,7 @@ def backup(db, root, session, catalog):
             f.write(raw)
         manifest['collections'][n] = {'count': len(decode_all(raw)), 'sha256': hashlib.sha256(raw).hexdigest(),
                                       'indexes': catalog[n]}
-    private_json(folder / 'manifest.json', manifest)
+    private_json(folder / 'manifest.json', manifest, canonical=True)
     return manifest
 
 
@@ -163,8 +171,8 @@ def remap_accounts(source, destination, mapping):
         ledger = {'_id': old, 'canonical_user_id': new, 'source_database': mapping['source_database'],
                   'firebase_uid_sha256': alias['firebase_uid_sha256'],
                   'source_identity_id': a['_id'], 'source_profile_id': profiles[0][0]['_id'],
-                  'source_user_hash': fingerprint(users[0]), 'source_identity_hash': fingerprint(a),
-                  'source_profile_hash': fingerprint(profiles[0][0]), 'mapping_approved_at': mapping['approved_at']}
+                  'source_user_hash': legacy_audit_fingerprint(users[0]), 'source_identity_hash': legacy_audit_fingerprint(a),
+                  'source_profile_hash': legacy_audit_fingerprint(profiles[0][0]), 'mapping_approved_at': mapping['approved_at']}
         source['auth_user'] = [d for d in source['auth_user'] if d['_id'] != old]
         source['accounts_firebaseidentity'] = [d for d in source['accounts_firebaseidentity'] if d['_id'] != a['_id']]
         source['accounts_accountprofile'] = [d for d in source['accounts_accountprofile'] if d['user_id'] != old]
@@ -353,7 +361,7 @@ def main():
                 report.pop('digest')
                 report['digest'] = review_digest(report)
             if args.command == 'plan':
-                private_json(args.directory / 'plan.json', report)
+                private_json(args.directory / 'plan.json', report, canonical=True)
                 private_json(args.directory / 'summary.json', summary(report))
             else:
                 if not args.reviewed_digest or report['digest'] != args.reviewed_digest:

@@ -27,6 +27,7 @@ class SelectionTests(unittest.TestCase):
             ('frontend/package-lock.json', {'frontend', 'ios', 'android', 'web'}),
             ('frontend/Gemfile.lock', {'frontend', 'ios'}),
             ('requirements.txt', {'backend'}),
+            ('scripts/data_preservation.py', {'backend'}),
             ('docs/DEPLOYMENT.md', set()),
             ('README.md', set()),
             ('frontend/README.md', set()),
