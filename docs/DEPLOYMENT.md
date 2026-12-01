@@ -786,3 +786,32 @@ secure session/CSRF behavior. Both require explicit origin, authorization and
 logout testing. Do not enable permissive CORS or register a Firebase web app yet.
 Resolve the Stage 1 device/delivery/network gates and dependency findings before beginning
 React Native Web. Keep all stages on this feature branch until an approved final PR.
+
+### Supervised background jobs (Stage 4)
+
+The existing Render start command now supervises Gunicorn and an optional bounded
+background worker in the same paid instance. Set `BACKGROUND_JOBS_ENABLED=true`
+to enable it; false/absent preserves web-only operation. No extra service or public
+scheduler endpoint is required. An unexpected child exit terminates the companion
+process so Render can restart the whole instance. SIGTERM drains/kills worker
+children; due times and renewable majority-written Mongo leases survive restarts.
+
+Jobs run serially: guided notification/recurrence reconciliation every five minutes
+(200-record persisted cursor batches), queued legacy password resets every minute
+(100 requests; existing three-attempt policy), and retention **dry-run** audit daily
+(100 records). Failures retry after at least 60 seconds; leases expire after 180
+seconds, renew every two seconds, and children are killed at 90 seconds or on lost
+lease. Output logs contain only job names/results and exception class names, never
+mail recipients, tokens, URLs or provider bodies. Long jobs retry idempotent batches;
+SMTP/provider acceptance followed by failure can still cause a duplicate reset
+email (at-least-once delivery). No exactly-once external delivery is claimed.
+
+`DATA_MIGRATION_WRITE_PAUSED=true` disables scheduling as well as HTTP mutations.
+Before cutover, drain running jobs and both database writers, including old service
+instances; this environment switch is not a distributed barrier against external
+clients. Durable jobs live in `leaseguard_background_jobs` and are backed up but
+excluded from account consolidation. Reset processing is skipped when delivery is
+unconfigured. Production photo deletion remains disabled pending retention approval.
+Monitor memory on the existing 512 MB instance; the worker runs only one subprocess
+at a time and performs no Gemini calls. No compute upgrade is authorized or needed
+merely to enable the implementation; measure live resource headroom before enabling.

@@ -8,9 +8,11 @@ from .views import notify, notify_high_severity
 from . import store
 
 
-def reconcile(limit=200):
+def reconcile(limit=200, after=None, on_progress=None):
     processed = 0
-    for record in store.collection().find({}).sort('_id', 1).batch_size(limit):
+    for record in store.collection().find({'_id': {'$gt': after}} if after is not None else {}).sort('_id', 1).limit(limit).batch_size(limit):
+        if on_progress is not None:
+            on_progress(record['_id'])
         notify(record, 'A photo inspection has been assigned.', record['tenant_id'], 'assigned')
         for event in record['history']:
             if event['action'] == 'submitted':

@@ -1,9 +1,20 @@
 from django.core.management.base import BaseCommand
 from guided_inspections.operations import reconcile
+from guided_inspections import store
+
 
 class Command(BaseCommand):
-    help = 'Reconcile persisted in-app notifications and create due recurring assignments; never calls Gemini.'
+    help = 'Reconcile bounded batches of persisted notifications and recurring assignments; never calls Gemini.'
+
     def add_arguments(self, parser):
         parser.add_argument('--limit', type=int, default=200)
+
     def handle(self, *args, **options):
-        self.stdout.write(f"Processed {reconcile(max(1, min(options['limit'], 10000)))} inspections.")
+        state = store.collection().database['leaseguard_background_jobs']
+        bookmark = state.find_one({'_id': 'guided-cursor'}) or {}
+        progress = []
+        count = reconcile(max(1, min(options['limit'], 10000)), bookmark.get('cursor'), progress.append)
+        # Only checkpoint after a whole successful batch; failures retry the
+        # previous batch. Notifications/recurrences use their existing unique keys.
+        state.update_one({'_id': 'guided-cursor'}, {'$set': {'cursor': progress[-1] if progress else None}}, upsert=True)
+        self.stdout.write(f'Processed {count} inspections.')
