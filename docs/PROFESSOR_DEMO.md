@@ -19,7 +19,9 @@ All demonstration photos and AI results are synthetic housing examples.
 5. Save progress while connected before switching devices.
 
 Native TestFlight/App Store distribution is not included; the existing simulator
-app is retained. A physical iPhone camera/install check requires the owner.
+app is retained. The owner verified Google sign-in, camera and single-photo upload on a physical
+phone browser; the specific OS was not recorded. iPhone home-screen installation
+and the corrected multi-photo flow still need a physical-device check.
 
 ## Android browser or desktop
 

@@ -571,3 +571,98 @@ test('guided camera review stays onscreen and saves the accepted photo', async (
   ).toBeVisible();
   expect(saved).toBe(true);
 });
+
+test('multiple maintenance photos remain reviewable after an upload failure and retry', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureLogin(page, 'tenant');
+  await expect(
+    page.getByRole('tab', { name: 'Settings', exact: true }),
+  ).toBeVisible();
+  let attempts = 0;
+  const draft = {
+    id: 'multi-draft',
+    unit_id: 'unit',
+    property: 'Synthetic property',
+    unit: '1',
+    area: 'Kitchen',
+    description: 'Synthetic issue',
+    urgency: 'normal',
+    status: 'draft',
+    photos: [] as object[],
+    history: [],
+  };
+  await page.route('**/api/auth/csrf/', route =>
+    route.fulfill({ json: { csrfToken: 'synthetic-csrf' } }),
+  );
+  await page.route('**/api/maintenance/**', async route => {
+    const r = route.request(),
+      path = new URL(r.url()).pathname;
+    if (path.endsWith('/units/'))
+      return route.fulfill({
+        json: {
+          units: [{ id: 'unit', label: '1', property: 'Synthetic property' }],
+        },
+      });
+    if (path === '/api/maintenance/' && r.method() === 'GET')
+      return route.fulfill({ json: { requests: [], next: null } });
+    if (path.endsWith('/photos/') && r.method() === 'POST') {
+      attempts++;
+      if (attempts === 1)
+        return route.fulfill({
+          status: 503,
+          json: { detail: 'Synthetic upload interrupted. Retry.' },
+        });
+      draft.photos.push({
+        id: 'photo-' + attempts,
+        state: 'ready',
+        available: true,
+      });
+    }
+    if (/\/photos\/photo-/.test(path))
+      return route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1ioAAAAASUVORK5CYII=',
+          'base64',
+        ),
+      });
+    return route.fulfill({ json: { request: draft } });
+  });
+  await page.goto('/tenant/maintenance/new');
+  await page.getByLabel('Area', { exact: true }).fill('Kitchen');
+  await page.getByLabel('Description', { exact: true }).fill('Synthetic issue');
+  await page.getByRole('button', { name: 'Add photos', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Choose from Library', exact: true })
+    .click();
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1ioAAAAASUVORK5CYII=',
+    'base64',
+  );
+  await page
+    .getByLabel('Select JPEG or PNG photos', { exact: true })
+    .setInputFiles([
+      { name: 'one.png', mimeType: 'image/png', buffer: png },
+      { name: 'two.png', mimeType: 'image/png', buffer: png },
+    ]);
+  await expect(
+    page.getByRole('heading', { name: 'Review photo', exact: true }),
+  ).toBeInViewport();
+  await page.getByRole('button', { name: 'Accept photo', exact: true }).click();
+  await expect(
+    page.getByText('Synthetic upload interrupted. Retry.', { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Retry accepted photo', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Review photo', exact: true }),
+  ).toBeInViewport();
+  await page.getByRole('button', { name: 'Accept photo', exact: true }).click();
+  await expect(
+    page.getByText('2 of 20 photos saved • minimum 5', { exact: true }),
+  ).toBeVisible();
+  expect(attempts).toBe(3);
+});

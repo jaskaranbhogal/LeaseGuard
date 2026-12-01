@@ -124,7 +124,9 @@ remains an owner action.
 ## Verification and remaining operational limits
 
 - Backend regression: 196 passed in hosted CI; existing frontend: 162 passed.
-- Browser regression: 32 passed, four intentional non-Chromium synthetic-camera skips.
+- Browser regression: 32 passed in the complete local run, plus three newly added
+  multi-photo/retry cases passed across Chromium, Firefox and WebKit; four
+  intentional non-Chromium synthetic-camera skips. Final CI runs all 35 cases.
 - New production PWA/cache/offline checks: two passed (Chromium and WebKit).
 - Production-CSP upload regression: passed in Chromium, Firefox and WebKit locally.
 - CI selection/release gates: nine tests passed locally; workflow lint passed.
@@ -134,8 +136,11 @@ remains an owner action.
   existing non-fatal chunk-size warning.
 
 Browser Google sign-in, desktop uploads and webcam access were personally verified
-by the owner on localhost at the end of Stage 2. Production physical-device and
-Google checks must be reported separately. Automated camera streams are synthetic,
+by the owner on localhost at the end of Stage 2. The owner subsequently confirmed production Google sign-in, camera capture and
+single-photo upload on a physical phone browser (OS/browser not specified). They
+reported missing review controls after selecting multiple photos. The web modal
+fix and new three-engine review/failure/retry tests address that workflow; the
+physical multi-photo retest and PWA installation remain pending. Automated camera streams are synthetic,
 not evidence of physical iPhone/Android camera operation.
 
 Atlas still uses `leaseguard_render`, restricted to `readWrite` on
