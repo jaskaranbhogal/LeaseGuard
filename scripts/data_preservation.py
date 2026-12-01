@@ -37,6 +37,20 @@ def fingerprint(value):
     return hashlib.sha256(json_util.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
+
+def application_snapshot(data):
+    # Live GET requests and TTL cleanup change counters/sessions even during a
+    # mutation pause. They are never migrated or overwritten by this utility.
+    return {name: rows for name, rows in data.items() if name not in TEMPORARY}
+
+
+def review_digest(report):
+    reviewed = {key: value for key, value in report.items() if key != 'digest'}
+    reviewed['collections'] = {name: info for name, info in report['collections'].items()
+                               if info['classification'] != 'temporary'}
+    return fingerprint(reviewed)
+
+
 def private_json(path, value):
     path = Path(path)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -152,7 +166,7 @@ def remap_accounts(source, destination, mapping):
 def plan(source, destination, source_name, destination_name, indexes):
     proposed = {n: list(rows) for n, rows in destination.items()}
     report = {'source': source_name, 'destination': destination_name, 'collections': {}, 'conflicts': [],
-              'insertions': {}, 'source_fingerprint': fingerprint(source), 'destination_fingerprint': fingerprint(destination)}
+              'insertions': {}, 'source_fingerprint': fingerprint(application_snapshot(source)), 'destination_fingerprint': fingerprint(application_snapshot(destination))}
     for name in sorted(source.keys() | destination.keys()):
         rows = source.get(name, [])
         dest = {fingerprint(d['_id']): d for d in destination.get(name, [])}
@@ -231,7 +245,7 @@ def plan(source, destination, source_name, destination_name, indexes):
         if value and value in emails and emails[value] != doc['_id']:
             report['conflicts'].append({'collection': 'auth_user', 'id': doc['_id'], 'other_id': emails[value], 'reason': 'account_email_conflict'})
         if value: emails[value] = doc['_id']
-    report['digest'] = fingerprint(report)
+    report['digest'] = review_digest(report)
     return report
 
 
@@ -244,7 +258,7 @@ def summary(report):
 
 def apply(db, report, session, names):
     if report['conflicts']: raise ValueError('Conflicts require explicit review; apply is blocked.')
-    if fingerprint(snapshot(db, session, names)) != report['destination_fingerprint']:
+    if fingerprint(application_snapshot(snapshot(db, session, names))) != report['destination_fingerprint']:
         raise ValueError('Destination changed; take fresh backups and regenerate the reviewed plan.')
     for name, rows in report['insertions'].items():
         if rows: db[name].insert_many(rows, ordered=True, session=session)
@@ -301,7 +315,7 @@ def main():
         with client.start_session() as session, session.start_transaction(read_concern=ReadConcern('snapshot'), write_concern=WriteConcern('majority')):
             src, dest = snapshot(client[args.source], session, catalogs[args.source]), snapshot(client[args.destination], session, catalogs[args.destination])
             indexes = catalogs[args.destination]
-            original_source_fingerprint = fingerprint(src)
+            original_source_fingerprint = fingerprint(application_snapshot(src))
             mapping = json_util.loads(args.identity_map.read_text()) if args.identity_map else None
             if mapping:
                 dest.setdefault('leaseguard_identity_aliases', [])
@@ -311,7 +325,7 @@ def main():
                 report['original_source_fingerprint'] = original_source_fingerprint
                 report['mapping_digest'] = fingerprint(mapping)
                 report.pop('digest')
-                report['digest'] = fingerprint(report)
+                report['digest'] = review_digest(report)
             if args.command == 'plan':
                 private_json(args.directory / 'plan.json', report)
                 private_json(args.directory / 'summary.json', summary(report))

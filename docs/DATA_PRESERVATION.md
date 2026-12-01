@@ -78,7 +78,7 @@ venv/bin/python scripts/data_preservation.py plan \
   --directory secrets/data-preservation/new-review
 ```
 
-Sixteen migration/cutover safety tests cover BSON/ID/hash preservation, repeatability, destination protection, identity/email collisions, foreign keys, temporary records, actual partial uniqueness unknown collections, approved canonical mapping, embedded reference classification, password/permission preservation and the disabled-by-default write pause. Both real backup restores and isolated-copy dry runs were also performed. Conflict refusal is a successful safety check; it is not a successful migration.
+Eighteen migration/cutover safety tests cover BSON/ID/hash preservation, repeatability, destination protection, identity/email collisions, foreign keys, temporary records, actual partial uniqueness unknown collections, approved canonical mapping, embedded reference classification, password/permission preservation and the disabled-by-default write pause. Both real backup restores and isolated-copy dry runs were also performed. Conflict refusal is a successful safety check; it is not a successful migration.
 
 ## Required owner decision and cutover procedure
 
@@ -90,3 +90,7 @@ Sixteen migration/cutover safety tests cover BSON/ID/hash preservation, repeatab
 6. Verify BSON data, role-scoped records, UID mappings, private references and historical decisions. Set the hosted pause back to false and coordinate resuming original writers, then test representative supported sign-ins. Record pause state even on failure; do not leave the application paused accidentally. Keep the original database intact.
 
 Before commit, aborting the transaction is rollback. After commit, do not blindly restore an old database over newer writes. Keep writes paused, preserve a post-cutover snapshot, and restore backups to another isolated database for recovery. Any removal of inserted records or replacement of the live database requires a separately reviewed recovery plan and owner approval. There is no automatic destructive rollback command.
+
+Application approval fingerprints exclude the explicitly classified sessions, usage counters and operational locks. Safe GET requests and MongoDB TTL cleanup may change these while mutations are paused; those changes do not alter the insert-only application plan. Their inventory counts and complete BSON remain in private backups. Any durable application, identity, schema/catalog or planned-insert change still invalidates the reviewed digest. These operational collections are never updated by migration.
+
+If a network/commit result is uncertain, do not assume rollback or retry blindly. Verify the target audit/inserted IDs and current plan first; an already completed insert-only migration must produce a zero-insert repeat plan.

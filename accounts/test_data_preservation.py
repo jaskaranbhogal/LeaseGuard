@@ -139,3 +139,24 @@ class CutoverPauseTests(SimpleTestCase):
         with override_settings(DATA_MIGRATION_WRITE_PAUSED=True):
             response=MigrationWritePause(lambda r:HttpResponse(status=204))(RequestFactory().get('/api/health/'))
         self.assertEqual(response.status_code,204)
+
+
+class OperationalDriftTests(unittest.TestCase):
+    def test_sessions_and_ttl_counters_do_not_change_approved_application_plan(self):
+        source = {'auth_user': [user(ObjectId())]}
+        destination = {'auth_user': []}
+        before = m.plan(source, destination, 'source', 'target', {})
+        source['django_session'] = [{'_id': ObjectId(), 'session_data': 'synthetic-session'}]
+        destination['maintenance_api_usage'] = [{'_id': 'synthetic-counter', 'calls': 3}]
+        after = m.plan(source, destination, 'source', 'target', {})
+        self.assertEqual(before['digest'], after['digest'])
+        self.assertEqual(before['insertions'], after['insertions'])
+        self.assertEqual(set(after['insertions']), {'auth_user'})
+        self.assertIn('maintenance_api_usage', after['collections'])
+
+    def test_durable_destination_changes_still_invalidate_review(self):
+        source = {'auth_user': [user(ObjectId())]}
+        before = m.plan(source, {'auth_user': []}, 'source', 'target', {})
+        after = m.plan(source, {'auth_user': [user(ObjectId(), 'other@example.invalid')]}, 'source', 'target', {})
+        self.assertNotEqual(before['digest'], after['digest'])
+        self.assertNotEqual(before['destination_fingerprint'], after['destination_fingerprint'])

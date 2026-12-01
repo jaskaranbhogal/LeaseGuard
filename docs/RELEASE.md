@@ -177,3 +177,18 @@ own reset delivery remains separate from the legacy Django reset queue.
 
 Vercel Hobby adds no subscription; the existing Render paid compute plan is retained.
 No domain purchase, billing upgrade, Apple enrollment or stable publication occurred.
+
+## Stage 3B release evidence
+
+Firebase invitation delivery and real tenant acceptance are verified; see
+[FIREBASE_INVITATIONS.md](FIREBASE_INVITATIONS.md). Original-data consolidation
+is validated on isolated copies, with 16 insertions and zero conflicts in the
+live preview; it still requires separate owner approval before execution.
+
+The updated signed APK is available from [Actions run 46719978742](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46719978742),
+artifact `LeaseGuard-v1.0.0-android` (GitHub sign-in required, 30-day retention).
+SHA-256: `3f4e98af5c26fccfe5b1ac4cd7a2616345570346db4cba14adaa0c89414c7185`.
+Its signature and four supported ABIs were verified; this exact APK launched and
+restored the tenant dashboard on an Android emulator. Physical Android installation
+is not claimed. Later Stage 3B changes affect the backend and migration tooling
+only. Final stable publication remains unapproved.
