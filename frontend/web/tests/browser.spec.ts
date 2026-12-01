@@ -637,15 +637,21 @@ test('multiple maintenance photos remain reviewable after an upload failure and 
   await page
     .getByRole('button', { name: 'Choose from Library', exact: true })
     .click();
-  const png = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1ioAAAAASUVORK5CYII=',
+  const jpeg = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 48;
+      canvas.getContext('2d')!.fillRect(0, 0, 64, 48);
+      return canvas.toDataURL('image/jpeg').split(',')[1];
+    }),
     'base64',
   );
   await page
     .getByLabel('Select JPEG or PNG photos', { exact: true })
     .setInputFiles([
-      { name: 'one.png', mimeType: 'image/png', buffer: png },
-      { name: 'two.png', mimeType: 'image/png', buffer: png },
+      { name: 'one.jpg', mimeType: 'image/jpeg', buffer: jpeg },
+      { name: 'two.jpg', mimeType: 'image/jpeg', buffer: jpeg },
     ]);
   await expect(
     page.getByRole('heading', { name: 'Review photo', exact: true }),
