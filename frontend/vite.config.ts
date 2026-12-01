@@ -30,6 +30,7 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   define: {
+    global: 'globalThis',
     __DEV__: JSON.stringify(process.env.NODE_ENV !== 'production'),
     'process.env.NODE_ENV': JSON.stringify(
       process.env.NODE_ENV || 'development',

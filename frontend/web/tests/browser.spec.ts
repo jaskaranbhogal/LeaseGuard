@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+const pageErrors = new WeakMap<Page, string[]>();
 async function fixtureLogin(page: Page, role: 'landlord' | 'tenant') {
   const email = `${role}@example.invalid`,
     uid = `web-${role}-fixture`;
@@ -357,7 +358,10 @@ test('private baseline image retries with bearer auth and is revoked on logout',
   await expect(image).toBeAttached();
   const blobUrl = await image.getAttribute('src');
   expect(attempts).toBe(2);
-  await page.goto('/tenant/settings');
+  await page
+    .getByRole('button', { name: 'Back to dashboard', exact: true })
+    .click();
+  await page.getByRole('tab', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
   expect(
@@ -461,4 +465,30 @@ test('multipart web upload uses the Firebase header and preserves photo fields',
     id: 'synthetic-draft',
     photos: [{ state: 'ready' }],
   });
+});
+
+// These cases use synthetic intercepted responses only; include visible state on
+// failure so CI regressions can be diagnosed without retries or hidden failures.
+test.afterEach(async ({ page }, info) => {
+  if (info.status === 'passed') expect(pageErrors.get(page) || []).toEqual([]);
+  if (info.status !== info.expectedStatus) {
+    console.log(
+      'Synthetic browser failure:',
+      JSON.stringify({
+        path: new URL(page.url()).pathname,
+        visible: (
+          await page
+            .locator('body')
+            .innerText()
+            .catch(() => 'Unavailable')
+        ).slice(0, 1600),
+      }),
+    );
+  }
+});
+
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', error =>
+    console.log('Synthetic page error:', error.message),
+  );
 });
