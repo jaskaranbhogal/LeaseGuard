@@ -1,4 +1,4 @@
-> Current public website and final release status: [RELEASE.md](RELEASE.md). Historical Stage 1 restrictions below do not override later Stage 2/3 implementation.
+> Current Stage 4 outcome, public website and final release status: [RELEASE.md](RELEASE.md). Historical Stage 1 restrictions below do not override later Stage 2/3 implementation.
 
 # Stage 1 deployment and verification
 
@@ -649,17 +649,13 @@ requires explicit --execute for deletion; it enforces retention/holds.
 attempts and a one-hour queue retention. Independent workers can currently contend
 for queued mail, so do not run concurrent queue processors.
 
-Recommended reliable scheduling is an existing trusted always-on runner with fixed
-egress, a private deployment-only environment, an atomic durable MongoDB job lock
-(owner token; no unsafe expiring lease), bounded commands and sanitized alerts.
-Run reconciliation periodically and reset --once every minute. Run media cleanup
-in dry-run first; activate --execute only after reviewing the candidate retention
-scope and granting explicit operator approval. Use a single job coordinator and
-release only its own lock after success; investigate a crashed job before clearing
-its lock. Never expose a public job URL or reuse an Admin account for the scheduler.
-A sleeping Mac or best-effort free scheduled runner cannot guarantee prompt mail.
-If no trusted always-on runner is available, an approved paid worker/cron is the
-reliable option; none was purchased or provisioned. Scheduler activation remains open.
+Stage 4 replaces the earlier scheduler proposal with a supervised coordinator on
+the existing Render instance, durable renewable job leases, bounded subprocesses
+and persisted due times/cursors. No external runner, public scheduling endpoint or
+new subscription is needed. See **Supervised background jobs (Stage 4)** below for
+configuration and current operational status. Retention automation stays dry-run;
+actual deletion still requires approval. The separate schema-migration deployment
+lock remains conservative and is never automatically expired.
 
 Atlas's pre-existing `0.0.0.0/0` must not be removed until every teammate and
 integration supplies its required egress. The intended replacement is the union
@@ -745,59 +741,34 @@ destructively reversing migrations or restoring over team data. A Git revert on
 this feature branch is the repeatable code rollback; never force-push or merge main
 as a shortcut. See [Render deploy behavior](https://render.com/docs/deploys).
 
-## Stage 1 completion and Stage 2 prerequisites
+## Current cross-platform status
 
-Stage 1 acceptance is **not fully satisfied**. The deployed backend, scoped
-namespace, migration/index inspection, hosted provider paths, native sessions on
-both platforms, restart persistence, private image rendering, representative UI
-workflows, actual invitation receipt, dependency security fixes and conditional
-CI are verified. The owner also confirmed email/password sign-in and actual
-Firebase email verification. iOS interactive Google sign-in and actual emailed
-invitation acceptance subsequently reached the tenant dashboard. Android Google
-sign-in and reset-link completion,
-physical camera validation, reliable background scheduling and coordinated shared
-network tightening remain separate gates. The continuation record distinguishes
-native integration calls, accessibility tests, builds and physical-device tests.
+Stage 2/3 supersede the historical browser prerequisites: React Native Web, exact
+production bearer-token CORS, Firebase authorized domains, Vercel deployment,
+PWA support and signed Android artifact generation are implemented. Native
+cookie/CSRF authentication remains intact. Browser phone Google sign-in, camera
+capture and upload were owner-verified. Real Firebase invitation verification and
+acceptance reached the tenant dashboard. Stage 4 live data consolidation completed
+and preserved both databases; see [DATA_PRESERVATION.md](DATA_PRESERVATION.md).
 
-Remaining operator actions:
-
-- Complete Android interactive Google and Firebase reset-link/password-change checks with
-  the authorized test account; keep passwords and action links out of chat/logs.
-- Complete camera-only guided capture on physical hardware after valid existing
-  device signing is available. Simulator camera limitations were not bypassed.
-- Verify an owned sending domain before inviting addresses beyond the Resend
-  account owner. No subscription/domain purchase or DNS change was made.
-- Approve a trusted always-on, fixed-egress scheduler and durable job locking
-  before enabling recurring processing; the current proposal is not an active cron.
-- Supply teammate/integration egress addresses and approve replacement of Atlas's
-  existing 0.0.0.0/0. No shared connection was removed during testing.
-- Mobile Build Status is now required in Protect main; no further operator
-  action is needed for this approved protection change.
-
-The complete change inventory is above, and current commits/push/CI evidence is
-recorded at handoff. All changes remain on feature/production-deployment. Main is
-unchanged by this implementation; the named stash preserves earlier local work.
-
-Stage 2 requires a reviewed browser-auth design. Vercel and Render default domains
-are different sites, so browsers can block third-party session cookies despite
-`SameSite=None; Secure`. Prefer evaluating Firebase bearer tokens verified on every
-web API request, or a carefully designed same-origin Vercel API proxy preserving
-secure session/CSRF behavior. Both require explicit origin, authorization and
-logout testing. Do not enable permissive CORS or register a Firebase web app yet.
-Resolve the Stage 1 device/delivery/network gates and dependency findings before beginning
-React Native Web. Keep all stages on this feature branch until an approved final PR.
+The owner confirmed iPhone Safari uploads, camera access, saved drafts and home-screen
+installation. Remaining manual boundaries include explicit per-photo review controls and physical Android acceptance,
+secure off-device signing/database backups, and any coordinated network allowlist
+tightening. No Apple enrollment, domain purchase, shared network removal, merge or
+stable release publication was performed. Existing stashes and main are preserved.
+Current tests/artifacts and PR evidence are in [RELEASE.md](RELEASE.md).
 
 ### Supervised background jobs (Stage 4)
 
 The existing Render start command now supervises Gunicorn and an optional bounded
 background worker in the same paid instance. Set `BACKGROUND_JOBS_ENABLED=true`
 to enable it; false/absent preserves web-only operation. No extra service or public
-scheduler endpoint is required. An unexpected child exit terminates the companion
+scheduler endpoint is required. Deployment checks continue to gate code promotion. An unexpected child exit terminates the companion
 process so Render can restart the whole instance. SIGTERM drains/kills worker
 children; due times and renewable majority-written Mongo leases survive restarts.
 
-Jobs run serially: guided notification/recurrence reconciliation every five minutes
-(200-record persisted cursor batches), queued legacy password resets every minute
+Jobs run serially: guided assignment/due notification and recurrence reconciliation every five minutes
+(200-record persisted cursor batches), plus missed maintenance-submission alerts (100 records), queued legacy password resets every minute
 (100 requests; existing three-attempt policy), and retention **dry-run** audit daily
 (100 records). Failures retry after at least 60 seconds; leases expire after 180
 seconds, renew every two seconds, and children are killed at 90 seconds or on lost
@@ -815,3 +786,17 @@ unconfigured. Production photo deletion remains disabled pending retention appro
 Monitor memory on the existing 512 MB instance; the worker runs only one subprocess
 at a time and performs no Gemini calls. No compute upgrade is authorized or needed
 merely to enable the implementation; measure live resource headroom before enabling.
+
+The idle coordinator skips repeated HTTP-stack system checks; deployment already
+runs them. Each bounded child uses `--skip-checks`. An empty local synthetic guided
+job completed in 1.31 seconds, with approximately 97 MB maximum RSS on macOS; this
+is a local measurement, not a guarantee of live Linux peak memory with photos.
+
+Legacy account recovery retains Django's single-use expiring reset tokens and
+original usable hashes. Firebase resets remain independent. Normal new invitations
+use Firebase delivery. The restricted Resend sender can deliver legacy reset mail
+only to its authorized owner until an owned sending domain or compatible trusted
+SMTP transport is configured. No such domain was purchased. An unmapped account
+with an unusable Django hash cannot be activated by matching a verified mailbox;
+owner-reviewed identity proof and a separately authorized recovery action are
+required. Existing verified Firebase/Google providers and UIDs remain unchanged.

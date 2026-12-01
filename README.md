@@ -218,3 +218,21 @@ days; cleanup is dry-run unless `--execute` is specified. Configure
 `CLOUDINARY_URL` in the local Django process or hosting environment, separately
 from GitHub Secrets. See [storage configuration, failure recovery, cleanup,
 GridFS transition and manual verification](docs/CLOUDINARY_STORAGE.md).
+
+## Production access and readiness
+
+- Website/PWA: [leaseguard-five.vercel.app](https://leaseguard-five.vercel.app).
+- Hosted API: [leaseguard-api-dyrb.onrender.com/api](https://leaseguard-api-dyrb.onrender.com/api).
+- The approved original-data consolidation completed with 16 insertions, zero
+  repeat insertions/conflicts and both original/existing hosted records preserved.
+- Normal tenant invitations use Firebase email-link delivery; real verified tenant
+  acceptance passed. Private photos remain behind application authorization.
+- Background jobs have durable scheduling, distributed leases, bounded execution
+  and restart supervision on existing infrastructure; retention automation is dry-run.
+- Signed APK access, physical-device checklist, private demo handoff and current
+  CI/deployment evidence are in [release details](docs/RELEASE.md),
+  [professor walkthrough](docs/PROFESSOR_DEMO.md) and
+  [data-preservation results](docs/DATA_PRESERVATION.md).
+
+Final merge and stable publication require owner approval in Stage 5. Do not treat
+emulator/browser automation as physical camera or home-screen installation acceptance.

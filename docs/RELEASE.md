@@ -1,6 +1,11 @@
 # Production release handoff
 
-Stage 3B: [original data preservation and live-cutover approval](DATA_PRESERVATION.md) and [Firebase tenant invitations](FIREBASE_INVITATIONS.md). The approved canonical mapping passed isolated migration validation; live consolidation still requires owner cutover approval. Normal tenant invitations now use Firebase email-link delivery; the older APK predates this change and a fresh signed artifact is required.
+Stage 4: the approved live [data consolidation](DATA_PRESERVATION.md) completed
+with 16 verified insertions, no existing hosted record changes, an unchanged
+original database and zero repeat inserts/conflicts. [Firebase tenant invitations](FIREBASE_INVITATIONS.md)
+passed real delivery and verified tenant acceptance. Background scheduling and
+maintenance notifications are implemented; deployment/CI evidence is recorded below.
+Final merge and stable publication remain Stage 5 owner decisions.
 
 ## Public services and scope
 
@@ -150,10 +155,10 @@ remains an owner action.
 
 Browser Google sign-in, desktop uploads and webcam access were personally verified
 by the owner on localhost at the end of Stage 2. The owner subsequently confirmed production Google sign-in, camera capture and
-single-photo upload on a physical phone browser (OS/browser not specified). They
+single-photo upload on a physical phone browser (iPhone Safari). They
 reported missing review controls after selecting multiple photos. The web modal
 fix and new three-engine review/failure/retry tests address that workflow; the
-physical multi-photo retest and PWA installation remain pending. Automated camera streams are synthetic,
+owner also confirmed phone camera access, uploads, saved drafts and home-screen installation. Per-photo review controls still need explicit physical confirmation. Automated camera streams are synthetic,
 not evidence of physical iPhone/Android camera operation.
 
 Atlas still uses `leaseguard_render`, restricted to `readWrite` on
@@ -165,13 +170,10 @@ No owned verified domain was established or purchased. Existing normal-role,
 verified synthetic test accounts and associated records are reused for the
 professor; Stage 3 does not alter verification flags or weaken authorization.
 The authenticated Resend Domains dashboard was checked and showed **No domains yet**.
-Arbitrary-recipient invitations are not a release-tested capability.
+New invitations now use Firebase email-link delivery within Spark quotas; real new-tenant acceptance passed in Stage 3B. Legacy Resend recovery delivery remains restricted.
 
 The commands `process_guided_inspections`, `send_password_resets --once`, and
-`cleanup_inspection_media --dry-run` were reviewed. A trusted always-on scheduler
-with durable concurrency protection is still required. Running a duplicate web
-process or copying broad database/mail credentials to a new runner was not used
-as a substitute. No paid worker/cron was purchased, no unauthenticated scheduling
+`cleanup_inspection_media --dry-run` were reviewed. Stage 4 implements supervised, durable, bounded scheduling on the existing Render instance; see the current deployment status in DEPLOYMENT.md. No credentials are copied to an external scheduler, and no additional web process is created. No paid worker/cron was purchased, no unauthenticated scheduling
 endpoint was exposed and no destructive photo cleanup was executed. Firebase's
 own reset delivery remains separate from the legacy Django reset queue.
 
@@ -183,7 +185,7 @@ No domain purchase, billing upgrade, Apple enrollment or stable publication occu
 Firebase invitation delivery and real tenant acceptance are verified; see
 [FIREBASE_INVITATIONS.md](FIREBASE_INVITATIONS.md). Original-data consolidation
 is validated on isolated copies, with 16 insertions and zero conflicts in the
-live preview; it still requires separate owner approval before execution.
+live preview; the owner subsequently approved the refreshed paused-state digest and the 16-insert live consolidation completed; the original database and existing hosted records were verified preserved.
 
 The updated signed APK is available from [Actions run 46719978742](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46719978742),
 artifact `LeaseGuard-v1.0.0-android` (GitHub sign-in required, 30-day retention).
@@ -192,3 +194,69 @@ Its signature and four supported ABIs were verified; this exact APK launched and
 restored the tenant dashboard on an Android emulator. Physical Android installation
 is not claimed. Later Stage 3B changes affect the backend and migration tooling
 only. Final stable publication remains unapproved.
+
+## Stage 4 verification and operations
+
+- Live consolidation: 16 inserts, zero conflicts; original and existing hosted BSON
+  documents preserved exactly; UID/role/assignment/password checks passed; hosted
+  writes and health restored. The unusable unmapped legacy account is preserved
+  without inventing credentials or email-only linking.
+- Full local backend regression: 240 passed at maintenance-alert completion; eight
+  affected scheduler/due-reminder tests passed after the final worker optimization.
+- Native JavaScript: 163 passed; browser: 50 passed / four intentional skips;
+  production PWA checks: two passed; CI-selection/release tests: nine passed;
+  AI golden replay: 21 synthetic cases passed without provider requests.
+- Native/web TypeScript, ESLint, production web build and local iOS Simulator
+  compilation passed. Hardware acceptance is reported separately from these checks.
+- Fresh npm auditing discovered websocket/minifier advisories. Compatible patches
+  (ws 6.2.7/7.5.14, websocket-driver 0.8.3, terser 5.51.4) restored zero findings.
+  Pinned Python dependency audit found no known vulnerabilities. Existing gRPC and
+  cross-spawn fixes remain. Tracked credential-pattern scanning found zero hits.
+- Eight bounded production health/readiness requests at concurrency two all returned
+  200 (0.070–0.340 seconds). This is a small connectivity sample, not load-test proof.
+  Render's pre-worker chart showed roughly 180–200 MB / 512 MB; a local empty
+  guided job used roughly 97 MB maximum RSS. No uncontrolled uploads/AI load ran.
+- Production nested routes, manifest and service-worker assets returned correct
+  content types. Callback no-store/no-referrer and service-worker no-store headers
+  were verified. Existing private-media/PWA authorization tests remain in regression.
+- New maintenance-submission alerts have normal recipient/property authorization,
+  unique event keys, scheduled recovery and links to the saved request. Due-inspection
+  reminders also deduplicate. No new visual design was introduced.
+
+### Backups and remaining owner actions
+
+Keep the same Android signing key. Copy `secrets/android-release/leaseguard-release.jks`
+and its private `signing.json` into an owner-controlled encrypted vault/offline
+backup separate from this Mac; never attach either to a public release or PR.
+GitHub secrets cannot be recovered as a backup. Verify the restored certificate
+against the public fingerprint before a future build. This external backup requires
+an owner-chosen destination and has not been claimed complete.
+
+Private BSON backups/plans are under ignored `secrets/data-preservation/`, with
+0700 directories/0600 files and checksummed manifests. Transfer them only to an
+encrypted owner-controlled backup, retaining access restrictions. Restore first to
+a new isolated database and verify BSON/index fingerprints; never overwrite newer
+live data or delete originals as a casual rollback.
+
+Render's current outbound candidates were rechecked in its authenticated dashboard:
+`74.220.49.0/24` and `74.220.57.0/24` (regional shared ranges). The broad existing
+Atlas allowlist remains unchanged. Safe restriction also needs approved teammate/
+integration egress or VPN addresses and a coordinated change window; these were not
+provided, so no shared access was removed. Production uses the previously verified
+restricted `leaseguard_render` account; its credential/configuration was not changed.
+Legacy Resend reset delivery remains limited without an owned verified sending domain;
+normal Firebase invitations are independent and remain quota-limited. No domain,
+extra worker, subscription or compute upgrade was purchased.
+
+### Project board review
+
+[LeaseGuard board](https://github.com/users/jaskaranbhogal/projects/1) has 38 Done
+items and five In progress items. No issue was falsely closed or moved to Done:
+
+| Issue | Evidence and remaining acceptance |
+|---|---|
+| #16 Maintenance notification | Implemented/tested in `f83042e`, PR #75; deployment acceptance tracked with final rollout. |
+| #53 Event notifications | Persisted guided/AI alerts, due reminders and maintenance recovery implemented; in-app scope only, no email/push claim. Final operational review remains. |
+| #54 Production database/deployment | Website/backend, signed artifact and approved live consolidation implemented; final deployment/backup/network handoff remains reviewable in PR #75. |
+| #50 End-to-end workflows | Automated cross-role lifecycles and hosted evidence exist; physical Android and explicit per-photo review acceptance remain. |
+| #55 Security/release testing | Compatible security patches, authorization regression and signing checks implemented; final CI, device acceptance and Stage 5 approval remain. |

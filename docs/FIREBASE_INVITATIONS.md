@@ -44,3 +44,14 @@ Targeted backend tests mock Firebase sends and cover real-send request construct
 Real inbox receipt and deployed link acceptance must be reported separately from automated provider mocks. Reserve at most one authorized new-user test and one existing-user test if needed and the quota permits. Keep email links private. No repeated real authentication attempts are required for unaffected Stage 1–3 functionality.
 
 Stage 3B local results: 53 targeted backend/data/auth tests passed; 98 affected native frontend tests passed; 15 email-link browser checks passed across Chromium, Firefox and WebKit; nine CI/release selection tests passed. TypeScript (native/web), ESLint and production web build passed. Browser recovery also verifies that a temporary backend failure does not consume the Firebase email link twice. In the deployed production flow, the owner confirmed inbox delivery and completed verification, explicit acceptance and arrival at the tenant dashboard. Read-only server checks confirmed the intended verified Firebase identity, normal tenant role and correct unit association. Two explicitly authorized sends were used: the first expired after an account-selection mistake, and one deliberate resend completed successfully. No additional live authentication attempt is needed.
+
+## Stage 4 preservation and recovery
+
+Live original-data consolidation is complete, preserving UID mappings and role
+associations. The new invitation recipient remains a normal tenant with the
+accepted unit assignment. No real invitation email was resent in Stage 4. Firebase
+verification and reset delivery remain independent of the supervised legacy Django
+reset queue. Existing unverified-provider, quota, replay and account-switch guards
+are unchanged. Legacy usable-password recovery/linking is covered by backend tests;
+an unusable unmapped account requires owner-reviewed identity recovery rather than
+a mailbox-only association. See [data outcome](DATA_PRESERVATION.md).

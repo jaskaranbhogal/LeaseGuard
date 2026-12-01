@@ -206,12 +206,9 @@ commit adds strict page-error collection to every browser case.
 All remain on feature/production-deployment. Main and the saved native-work stash
 are preserved. Earlier failed/superseded CI attempts are not counted as passes.
 
-Browser Google popup completion and actual physical phone cameras remain manual
-acceptance items, not reasons to stop independent implementation. No repeated
-interactive Google/email/reset attempts were made. Legacy reset requests can be
-queued from an exact-origin, cookie-free browser endpoint; actual queued delivery
-still depends on the separately proposed worker. No global CSRF exception was
-introduced. Stage 3 must finish the real domain/CORS/CSP/Google acceptance and
-physical browser camera checks before a public release. This stage delivers the
-working implementation and local production build; it does not certify every
-physical browser/OS combination or resolve unrelated Stage 1 operations.
+Stage 3 subsequently deployed the website and the owner verified production phone
+Google sign-in, camera capture and uploads. Physical multi-photo review and installed
+PWA camera behavior remain separate manual checks. Stage 4 implements supervised
+legacy reset scheduling; actual legacy email delivery still depends on the configured
+transport restrictions. Native cookie/CSRF and exact-origin bearer behavior remain
+unchanged. See [release status](RELEASE.md) and [deployment operations](DEPLOYMENT.md).

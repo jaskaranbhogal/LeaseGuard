@@ -63,10 +63,31 @@ debug data before choosing to uninstall it, or use a separate test device.
 7. Open the maintenance record as landlord and demonstrate its status workflow.
 
 AI does not determine liability or automatically approve findings. Camera source
-labels do not guarantee provenance. Invitation delivery to arbitrary addresses,
-legacy queued reset scheduling and physical-device installation/cameras have
+labels do not guarantee provenance. Firebase invitation quotas, restricted legacy reset email delivery and physical-device installation/cameras have
 separate operational acceptance limits; see [release details](RELEASE.md).
 
 After the owner reviews and merges the final PR, switch hosting branch tracking
 to main, run the explicit signed release workflow and publish the stable release
 only with the owner's approval. Do not include signing material in the handoff.
+
+## Owner physical-device acceptance checklist
+
+Use synthetic records. Keep passwords and email action links private.
+
+- iPhone Safari: select one regular JPEG/PNG photo and one screenshot in maintenance;
+  confirm each has an independent review/accept/discard control, then save and refresh.
+- Simulate an interrupted upload, reconnect and retry; confirm accepted images remain
+  associated with the same draft without duplicate evidence.
+- Safari: Share → Add to Home Screen; open the installed app and sign in if needed.
+  Grant camera permission, capture/accept a photo, save and reopen the draft.
+- If a physical Android device is available: verify the supplied APK checksum,
+  install that signed APK, launch, sign in using the existing account, and open the
+  same synthetic draft. Emulator tests do not certify physical camera operation.
+- One account on two devices: save an assigned inspection, resume it on the second
+  device, retrieve the private photographs and submit. Landlord review should retain
+  its decision after refresh. Avoid repeated Gemini requests; a stored synthetic
+  comparison is available for demonstration.
+
+The owner already confirmed production Google sign-in, single camera capture and
+photo upload on iPhone Safari. The owner also confirmed camera access and home-screen installation. Per-photo
+review controls and physical Android remain separate acceptance checks; do not mark them passed from browser tests.

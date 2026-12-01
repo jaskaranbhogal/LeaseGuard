@@ -9,6 +9,9 @@ from backend.background_jobs import JOBS, run_job
 
 class Command(BaseCommand):
     help = 'Run bounded jobs with durable due times and renewable distributed leases.'
+    # Deployment already runs checks; avoid importing the whole HTTP/AI stack in
+    # the idle coordinator on the existing memory-constrained web instance.
+    requires_system_checks = []
 
     def handle(self, *args, **options):
         def shutdown(signum, frame):

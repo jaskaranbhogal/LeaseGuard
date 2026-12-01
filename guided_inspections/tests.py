@@ -302,6 +302,16 @@ class GuidedTests(TransactionTestCase):
             self.assertEqual(self.action('compare', photo_id=self.record['photos'][0]['id']).status_code, 409)
             ai.assert_not_called()
 
+    def test_due_inspection_alert_is_recipient_scoped_and_deduplicated(self):
+        from .operations import reconcile
+        GuidedInspection.objects.filter(public_id=self.record['id']).update(due_at=timezone.now()-timedelta(hours=1))
+        reconcile(); reconcile()
+        due = InspectionNotification.objects.filter(message__startswith='Your photo inspection is due.')
+        self.assertEqual(due.count(), 1)
+        self.assertEqual(due.get().recipient_id, self.tenant.pk)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(self.base+'notifications/').json()['notifications'], [])
+
     def test_scheduler_and_notifications_are_idempotent(self):
         from .operations import reconcile
         GuidedInspection.objects.filter(public_id=self.record['id']).update(recurrence_days=30)

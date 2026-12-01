@@ -46,7 +46,7 @@ def run_job(collection, name, command, interval):
     process = None
     succeeded = False
     try:
-        process = subprocess.Popen([sys.executable, 'manage.py', *command],
+        process = subprocess.Popen([sys.executable, 'manage.py', *command, '--skip-checks'],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                    start_new_session=True)
         deadline = monotonic() + TIMEOUT_SECONDS

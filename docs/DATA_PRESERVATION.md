@@ -2,11 +2,11 @@
 
 ## Current status
 
-Original database **leaseguard** was identified from existing configuration and a read-only cluster inventory, not assumed. Destination is **leaseguard_deployment** in the same existing Atlas cluster. Neither live database has been migrated, reset, replaced or deleted. Shared networking and deployment credentials were not changed.
+Original database **leaseguard** was identified from existing configuration and a read-only cluster inventory, not assumed. Destination is **leaseguard_deployment** in the same existing Atlas cluster. The approved live insert-only consolidation completed: 16 inserts, zero conflicts, all pre-existing hosted documents preserved, original database unchanged. Neither database was reset, replaced or deleted. Shared networking and deployment credentials were not changed.
 
 Private snapshot BSON backups of both databases are under ignored `secrets/data-preservation/stage3b-initial/`. Directories are restricted; backup and manifest files are mode 0600. Manifests include collection counts, SHA-256 checksums and index definitions. Backups include all BSON types, IDs, password hashes, UID mappings, embedded photo references/histories and original timestamps. Do not upload this folder or private plans to GitHub. Copy it to an encrypted owner-controlled backup before cutover.
 
-Both backups restored into new isolated databases `leaseguard_validation_src_261201` and `leaseguard_validation_dst_261201`. Document fingerprints matched exactly. Original/deployment collections and index definitions were retained. Isolated validation detected the same identity conflict as the live read-only plan; live writes are blocked.
+Both backups restored into new isolated databases `leaseguard_validation_src_261201` and `leaseguard_validation_dst_261201`. Document fingerprints matched exactly. Original/deployment collections and index definitions were retained. Isolated validation detected the same identity conflict as the initial live read-only plan. The explicit canonical mapping was validated before live approval.
 
 ## Approved isolated canonical mapping
 
@@ -14,7 +14,7 @@ The owner approved retaining the hosted same-UID landlord as canonical **for iso
 
 The mapped isolated plan applied **16 inserts: 15 application documents and one identity-alias audit document**, with zero conflicts. The three duplicate user/profile/identity documents are represented by the canonical hosted identity and an audit record retaining their original IDs and hashes; the untouched source and BSON backups retain their complete original documents. All other source document IDs remain unchanged. No existing destination document is updated. The audit collection is `leaseguard_identity_aliases`.
 
-Every existing restored destination document and every mapped application document was verified byte-for-byte by canonical BSON-aware fingerprint. Embedded Cloudinary references and histories were preserved; this does not claim a new live photo-download test. A repeat plan reports zero inserts and zero conflicts. Django role/ownership and existing UID lookups are checked against the isolated result; actual original-user production login awaits approved live cutover. **Live consolidation remains unapproved and unexecuted.**
+Every existing restored destination document and every mapped application document was verified byte-for-byte by canonical BSON-aware fingerprint. Embedded Cloudinary references and histories were preserved; this does not claim a new live photo-download test. A repeat plan reports zero inserts and zero conflicts. Django role/ownership and existing UID lookups are checked against the isolated result; actual original-user production login awaits approved live cutover. **The same mapped consolidation is now approved and verified live; see Stage 4A outcome below.**
 
 ## Inventory at initial audit
 
@@ -114,5 +114,36 @@ concurrency/failure tests. Fresh private backups and a new isolated restore are
 under `secrets/data-preservation/stage4a-fresh/`. Read-only Firebase checks matched
 two original and five hosted UID/email mappings. The current live preview has
 16 inserts and zero conflicts; its private final review includes the exact new
-digest. Live execution still requires approval of that digest and coordinated
-stopping/draining of both application writers. Earlier Stage 3B digests are obsolete.
+digest. That initial Stage 4A digest was superseded after one hosted login timestamp
+changed before the write pause. The owner approved the refreshed paused-state plan
+before execution. Earlier Stage 3B and initial Stage 4A digests are obsolete.
+
+## Stage 4A live outcome
+
+The owner confirmed all original writers stopped and explicitly approved the
+paused-state digest `f99cd60418c0fbd63192a153be52962eb41fff0ca7fdc239ac72337f5017f492`.
+The hosted mutation pause was verified with 503 responses and health 200; in-flight
+requests drained for 120 seconds. Fresh private checksummed snapshots, exact plan,
+repeat plan and verified result are in ignored `secrets/data-preservation/stage4a-cutover/`.
+
+The insert transaction committed **16 documents**. Post-commit BSON fingerprints
+confirmed every existing destination document unchanged, every insertion exact,
+the original database and schema unchanged, and the destination schema matching
+its reviewed definitions plus the alias collection. Repeat planning returned
+**zero inserts and zero conflicts**. Django model queries verified the original
+UID mappings, roles, units/assignments and nonaliased password hashes. No real-user
+password was changed, Firebase identity replaced or photo deleted. Original-user
+interactive sign-in was not repeated; read-only identity/relationship checks are
+reported separately from interactive acceptance.
+
+One original account has no Firebase mapping and an unusable legacy Django hash.
+It is preserved as-is, not activated by matching an email address. That account
+requires owner-reviewed identity proof and an explicitly authorized recovery action;
+neither Firebase nor Django can recover a usable credential that was never present.
+The two original Google identities retain their existing Firebase UIDs.
+
+Hosted writes were restored and verified (invalid preflight 400; health 200). The
+local ignored `.env` now targets `leaseguard_deployment`. Original writers must
+remain stopped or be reconfigured to the canonical database/backend before reuse;
+independent writes to the archived original would diverge. Teammates retain their
+existing access; no network entry or credential was removed or rotated.

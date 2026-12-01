@@ -23,6 +23,8 @@ def reconcile(limit=200, after=None, on_progress=None):
         due = record['due_at']
         if timezone.is_naive(due):
             due = timezone.make_aware(due)
+        if due <= timezone.now() and record['status'] in {'assigned', 'draft', 'retake'}:
+            notify(record, 'Your photo inspection is due. Open it to complete the required photos.', record['tenant_id'], 'due:' + due.isoformat())
         days = record.get('recurrence_days', 0)
         if record['status'] == 'reviewed' and days and UnitAssignment.objects.filter(unit_id=record['unit_id'], tenant_id=record['tenant_id'], active=True).exists():
             # Reverify manager access before creating another assignment.
