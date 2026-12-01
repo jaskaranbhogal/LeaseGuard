@@ -21,10 +21,10 @@ class SelectionTests(unittest.TestCase):
     def test_change_categories(self):
         cases = [
             ('backend/settings.py', {'backend'}),
-            ('frontend/src/components/Card.tsx', {'frontend', 'ios', 'android'}),
+            ('frontend/src/components/Card.tsx', {'frontend', 'ios', 'android', 'web'}),
             ('frontend/ios/frontend/Info.plist', {'frontend', 'ios'}),
             ('frontend/android/app/build.gradle', {'frontend', 'android'}),
-            ('frontend/package-lock.json', {'frontend', 'ios', 'android'}),
+            ('frontend/package-lock.json', {'frontend', 'ios', 'android', 'web'}),
             ('frontend/Gemfile.lock', {'frontend', 'ios'}),
             ('requirements.txt', {'backend'}),
             ('docs/DEPLOYMENT.md', set()),
@@ -32,6 +32,9 @@ class SelectionTests(unittest.TestCase):
             ('frontend/README.md', set()),
             ('.github/workflows/ci.yml', set(changes.CATEGORIES)),
             ('frontend/web/index.tsx', {'web'}),
+            ('frontend/src/services/api.web.ts', {'web'}),
+            ('frontend/vite.config.ts', {'web'}),
+            ('frontend/tsconfig.web.json', {'web'}),
             ('new-build-configuration', set(changes.CATEGORIES)),
         ]
         for path, expected in cases:

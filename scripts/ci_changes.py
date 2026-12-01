@@ -28,11 +28,10 @@ def classify(paths):
             selected.update(frontend=True, ios=True)
         elif path.startswith('frontend/android/'):
             selected.update(frontend=True, android=True)
-        elif path.startswith('frontend/web/'):
-            # Reserved for Stage 2; no web build exists yet.
+        elif path.startswith('frontend/web/') or path.endswith(('.web.ts', '.web.tsx')) or path in {'frontend/vite.config.ts', 'frontend/tsconfig.web.json', 'frontend/App.web.tsx', 'frontend/vercel.json'}:
             selected['web'] = True
         elif path.startswith('frontend/'):
-            selected.update(frontend=True, ios=True, android=True)
+            selected.update(frontend=True, ios=True, android=True, web=True)
         else:
             # New root configuration/dependencies must never silently miss CI.
             return all_checks()

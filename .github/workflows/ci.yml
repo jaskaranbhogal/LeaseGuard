@@ -160,6 +160,30 @@ jobs:
       - name: Run frontend regression tests
         run: npm test -- --ci --runInBand
 
+  web:
+    name: Web Checks
+    needs: setup
+    if: needs.setup.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit -p tsconfig.web.json
+      - run: npm run build:web
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:web
+
   eval:
     name: Eval
     needs: setup
@@ -189,7 +213,7 @@ jobs:
   test:
     name: Test
     if: always()
-    needs: [setup, dependencies, django, react-native, eval]
+    needs: [setup, dependencies, django, react-native, eval, web]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -203,7 +227,8 @@ jobs:
             {"setup":"true","dependencies":"true",
             "django":"${{ needs.setup.outputs.backend }}",
             "react-native":"${{ needs.setup.outputs.frontend }}",
-            "eval":"${{ needs.setup.outputs.backend }}"}
+            "eval":"${{ needs.setup.outputs.backend }}",
+            "web":"${{ needs.setup.outputs.web }}"}
         run: python3 scripts/ci_status.py
 
   deploy:
