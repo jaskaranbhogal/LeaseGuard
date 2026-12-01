@@ -1,2 +1,2 @@
-// Preserve the established native picker behavior during the web port.
-export const allowGuidedGallery = true;
+// Guided inspection evidence must use capture; maintenance galleries are unchanged.
+export const allowGuidedGallery = false;
