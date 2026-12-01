@@ -71,3 +71,20 @@ class JobLockTests(SimpleTestCase):
         kill.assert_called_once()
         final_filter = collection.update_one.call_args.args[0]
         self.assertIn('owner', final_filter)
+
+
+class JobLoggingTests(SimpleTestCase):
+    def test_job_status_is_useful_without_free_form_secrets(self):
+        import logging
+        from backend.logging import SafeProductionFormatter
+        record = logging.LogRecord('scheduler', logging.INFO, '', 0,
+                                   'private@example.invalid token=synthetic-private', (), None)
+        record.safe_event = 'background_job'
+        record.safe_job = 'guided'
+        record.safe_result = 'success'
+        formatter = SafeProductionFormatter()
+        self.assertIn('job=guided result=success', formatter.format(record))
+        self.assertNotIn('private', formatter.format(record))
+        record.safe_job = 'private@example.invalid'
+        record.safe_result = 'synthetic-private'
+        self.assertNotIn('private', formatter.format(record))

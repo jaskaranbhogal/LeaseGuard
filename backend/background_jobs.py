@@ -69,5 +69,7 @@ def run_job(collection, name, command, interval):
             '$set': {'next_run': now() + timedelta(seconds=interval if succeeded else 60),
                      'finished_at': now(), 'succeeded': succeeded},
             '$unset': {'owner': '', 'lease_until': ''}})
-        log.warning('Background job=%s result=%s', name, 'success' if succeeded else 'retry')
+        log.log(logging.INFO if succeeded else logging.WARNING, 'Background job finished',
+                extra={'safe_event': 'background_job', 'safe_job': name,
+                       'safe_result': 'success' if succeeded else 'retry'})
     return True

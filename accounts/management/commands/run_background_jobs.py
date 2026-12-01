@@ -1,3 +1,4 @@
+import logging
 import signal
 import time
 from django.conf import settings
@@ -30,5 +31,7 @@ class Command(BaseCommand):
                         run_job(jobs, name, command, interval)
                     except Exception as exc:
                         # Never print provider messages, URLs, records or secrets.
-                        self.stderr.write('Background job %s failed: %s' % (name, type(exc).__name__))
+                        logging.getLogger(__name__).warning('Background job failed', extra={
+                            'safe_event': 'background_job', 'safe_job': name,
+                            'safe_result': 'retry', 'safe_error_type': type(exc).__name__})
             time.sleep(10)

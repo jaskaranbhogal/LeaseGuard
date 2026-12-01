@@ -800,3 +800,10 @@ SMTP transport is configured. No such domain was purchased. An unmapped account
 with an unusable Django hash cannot be activated by matching a verified mailbox;
 owner-reviewed identity proof and a separately authorized recovery action are
 required. Existing verified Firebase/Google providers and UIDs remain unchanged.
+
+Production scheduling was enabled and all three jobs completed successfully. A
+controlled same-revision restart preserved due times and did not duplicate the daily
+retention audit; health/readiness stayed healthy afterward. Production logs now
+allowlist job names/results and exception class names explicitly, while rejecting
+free-form messages and unexpected field values. Durable job status remains in the
+private operational collection. No production photographs were deleted.

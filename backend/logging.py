@@ -16,4 +16,13 @@ class SafeProductionFormatter(logging.Formatter):
                 value = getattr(record, attribute, '')
                 if isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', value):
                     message += f' {attribute}={value}'
+        if getattr(record, 'safe_event', None) == 'background_job':
+            message += ' event=background_job'
+            if getattr(record, 'safe_job', None) in {'guided', 'reset', 'retention-audit'}:
+                message += ' job=' + record.safe_job
+            if getattr(record, 'safe_result', None) in {'success', 'retry'}:
+                message += ' result=' + record.safe_result
+            value = getattr(record, 'safe_error_type', '')
+            if isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', value):
+                message += ' safe_error_type=' + value
         return message
