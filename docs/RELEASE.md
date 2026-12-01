@@ -260,3 +260,8 @@ items and five In progress items. No issue was falsely closed or moved to Done:
 | #54 Production database/deployment | Website/backend, signed artifact and approved live consolidation implemented; final deployment/backup/network handoff remains reviewable in PR #75. |
 | #50 End-to-end workflows | Automated cross-role lifecycles and hosted evidence exist; physical Android and explicit per-photo review acceptance remain. |
 | #55 Security/release testing | Compatible security patches, authorization regression and signing checks implemented; final CI, device acceptance and Stage 5 approval remain. |
+
+Updated clients opt into maintenance notification links with
+`include_maintenance=1`. Older native APKs retain the inspection-only notification
+protocol, preventing an unsupported maintenance alert from opening an invalid
+inspection link. The same recipient/property checks protect both protocols.

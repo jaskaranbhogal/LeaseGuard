@@ -324,7 +324,9 @@ def notifications(request):
     if role(request) == 'tenant':
         guided_scope &= Q(inspection__tenant=request.user)
     allowed = guided_scope
-    if role(request) == 'landlord':
+    # Older native clients only understand inspection links. New clients opt in
+    # explicitly; never give an old APK an empty inspection target.
+    if role(request) == 'landlord' and request.GET.get('include_maintenance') == '1':
         allowed |= Q(maintenance_request__unit_id__in=allowed_units)
     authorized = InspectionNotification.objects.filter(recipient=request.user).filter(allowed)
     if request.method == 'POST':

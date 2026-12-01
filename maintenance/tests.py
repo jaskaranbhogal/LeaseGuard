@@ -77,10 +77,12 @@ class MaintenanceTests(TransactionTestCase):
         self.assertEqual(self.post(self.url + 'submit/').status_code, 200)
         self.assertEqual(InspectionNotification.objects.count(), 1)
         self.client.force_login(self.landlord)
-        endpoint = '/api/guided-inspections/notifications/'
+        endpoint = '/api/guided-inspections/notifications/?include_maintenance=1'
         response = self.client.get(endpoint)
         self.assertEqual(response.status_code, 200, response.content)
         alerts = response.json()['notifications']
+        # Older APKs keep their inspection-only protocol and valid deep links.
+        self.assertEqual(self.client.get('/api/guided-inspections/notifications/').json()['notifications'], [])
         self.assertEqual(alerts[0]['maintenance_request_id'], self.draft['id'])
         self.assertEqual(alerts[0]['inspection_id'], '')
         self.assertEqual(self.post(endpoint, {'id': alerts[0]['id']}).status_code, 200)
@@ -105,7 +107,7 @@ class MaintenanceTests(TransactionTestCase):
         self.assertEqual(self.post(self.url + 'submit/').status_code, 200)
         self.prop.managers.remove(self.landlord)
         self.client.force_login(self.landlord)
-        self.assertEqual(self.client.get('/api/guided-inspections/notifications/').json()['notifications'], [])
+        self.assertEqual(self.client.get('/api/guided-inspections/notifications/?include_maintenance=1').json()['notifications'], [])
 
     def test_four_rejected_five_submitted_and_idempotent_persistent_history(self):
         self.add_count(4)

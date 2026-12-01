@@ -110,9 +110,9 @@ export const guidedNotifications = () =>
       read: boolean;
       created_at: string;
     }[];
-  }>(root + 'notifications/');
+  }>(root + 'notifications/?include_maintenance=1');
 export const readNotification = (id: string) =>
-  authPost(root + 'notifications/', { id });
+  authPost(root + 'notifications/?include_maintenance=1', { id });
 export function uploadGuided(
   record: GuidedInspection,
   step: string,
