@@ -40,3 +40,5 @@ services:
         sync: false
       - key: EMAIL_BACKEND
         value: django.core.mail.backends.dummy.EmailBackend
+      - key: WEB_ALLOWED_ORIGINS
+        value: https://leaseguard-five.vercel.app

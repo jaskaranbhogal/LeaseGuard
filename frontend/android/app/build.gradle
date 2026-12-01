@@ -80,6 +80,22 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// Local secret file or CI environment; signing material never belongs in Git.
+def signingValues = [:]
+def signingConfigPath = System.getenv("LEASEGUARD_SIGNING_CONFIG")
+if (signingConfigPath) {
+    signingValues = new groovy.json.JsonSlurper().parse(new File(signingConfigPath))
+}
+def signingValue = { name -> System.getenv(name) ?: signingValues[name] }
+def signingNames = ["LEASEGUARD_KEYSTORE_PATH", "LEASEGUARD_STORE_PASSWORD", "LEASEGUARD_KEY_ALIAS", "LEASEGUARD_KEY_PASSWORD"]
+def hasReleaseSigning = signingNames.every { signingValue(it) }
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.path.startsWith(":app:") && it.name.toLowerCase().contains("release") }) {
+        if (!hasReleaseSigning) throw new GradleException("Release signing is required; use LEASEGUARD_SIGNING_CONFIG or dedicated CI secrets.")
+        if (!file("google-services.json").exists()) throw new GradleException("Firebase Android configuration is required for release.")
+    }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -91,9 +107,17 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
     }
     signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile new File(signingValue("LEASEGUARD_KEYSTORE_PATH"))
+                storePassword signingValue("LEASEGUARD_STORE_PASSWORD")
+                keyAlias signingValue("LEASEGUARD_KEY_ALIAS")
+                keyPassword signingValue("LEASEGUARD_KEY_PASSWORD")
+            }
+        }
         debug {
             storeFile file('debug.keystore')
             storePassword 'android'
@@ -106,9 +130,8 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
+            debuggable false
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
