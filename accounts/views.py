@@ -114,7 +114,7 @@ def _firebase_identity(request):
     if not isinstance(data, dict):
         raise ValidationError('Sign in again and retry.')
     try:
-        decoded = verify_firebase_id_token(data.get('idToken'))
+        decoded = getattr(request, 'firebase_claims', None) or verify_firebase_id_token(data.get('idToken'))
     except FirebaseAuthenticationError:
         raise ValidationError('Your sign-in could not be verified. Please try again.')
     email = decoded.get('email')
@@ -126,6 +126,11 @@ def _firebase_identity(request):
 
 
 def _sign_in_django_session(request, user, firebase_uid):
+    if getattr(request, 'firebase_claims', None):
+        data = user_data(user)
+        if data['role'] is None:
+            data['canChooseRole'] = True
+        return JsonResponse({'user': data})
     login(request, user, backend='django.contrib.auth.backends.ModelBackend')
     request.session['firebase_session'] = True
     request.session['firebase_session_uid'] = firebase_uid
@@ -169,6 +174,7 @@ def firebase_session(request):
     # different Firebase user's Django cookie active when this identity cannot
     # be resolved or linked below.
     if (
+        not getattr(request, 'firebase_claims', None) and
         request.user.is_authenticated and
         request.session.get('firebase_session_uid') != uid
     ):

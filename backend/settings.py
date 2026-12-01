@@ -102,8 +102,9 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accounts.web_auth.BrowserAPIMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -309,3 +310,8 @@ LOGGING = {
         'httpx': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
     },
 }
+
+# Exact browser origins; never a wildcard or native CSRF exception.
+WEB_ALLOWED_ORIGINS = tuple(v.strip() for v in os.environ.get(
+    "WEB_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"
+).split(",") if v.strip())
