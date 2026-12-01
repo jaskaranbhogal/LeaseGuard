@@ -160,3 +160,64 @@ class OperationalDriftTests(unittest.TestCase):
         after = m.plan(source, {'auth_user': [user(ObjectId(), 'other@example.invalid')]}, 'source', 'target', {})
         self.assertNotEqual(before['digest'], after['digest'])
         self.assertNotEqual(before['destination_fingerprint'], after['destination_fingerprint'])
+
+
+class CatalogReviewTests(unittest.TestCase):
+    def test_document_and_index_enumeration_order_is_deterministic(self):
+        rows = [user(ObjectId(), 'a@example.invalid'), user(ObjectId(), 'b@example.invalid')]
+        indexes = [{'name': 'a', 'key': {'email': 1}}, {'name': 'b', 'key': {'username': 1}}]
+        a = m.plan({'auth_user': rows}, {}, 's', 'd', {'auth_user': indexes})
+        b = m.plan({'auth_user': list(reversed(rows))}, {}, 's', 'd', {'auth_user': list(reversed(indexes))})
+        self.assertEqual(a['digest'], b['digest'])
+
+    def test_source_and_destination_index_or_validator_drift_invalidates_review(self):
+        rows = {'auth_user': [user(ObjectId())]}
+        indexes = {'auth_user': [{'name': 'compound', 'key': {'email': 1, 'username': 1}}]}
+        original = m.plan(rows, {}, 's', 'd', indexes, indexes)
+        reversed_keys = copy.deepcopy(indexes)
+        reversed_keys['auth_user'][0]['key'] = {'username': 1, 'email': 1}
+        self.assertNotEqual(original['digest'], m.plan(rows, {}, 's', 'd', reversed_keys, indexes)['digest'])
+        self.assertNotEqual(original['digest'], m.plan(rows, {}, 's', 'd', indexes, reversed_keys)['digest'])
+        self.assertNotEqual(original['digest'], m.plan(rows, {}, 's', 'd', indexes, indexes,
+            destination_options={'auth_user': {'validator': {'is_active': True}}})['digest'])
+
+    def test_alias_collection_creation_is_explicit_in_review(self):
+        report = m.plan({'leaseguard_identity_aliases': []}, {}, 's', 'd', {})
+        self.assertEqual(report['create_collections'], [])
+        report = m.plan({'leaseguard_identity_aliases': [{'_id': ObjectId(), 'canonical_user_id': ObjectId()}]}, {}, 's', 'd', {})
+        self.assertEqual(report['create_collections'], ['leaseguard_identity_aliases'])
+
+
+class TransactionSafetyTests(SimpleTestCase):
+    def setUp(self):
+        from pymongo import MongoClient
+        from django.conf import settings
+        self.client = MongoClient(settings.MONGODB_URI)
+        self.db = self.client['test_leaseguard_cutover_atomicity']
+        self.db.drop_collection('auth_user')
+        self.db.drop_collection('leaseguard_identity_aliases')
+        self.db.create_collection('auth_user')
+        self.pk = ObjectId()
+        self.report = m.plan({'auth_user': [user(self.pk)]}, {'auth_user': []}, 's', 'd', {})
+
+    def tearDown(self):
+        self.db.drop_collection('auth_user')
+        self.db.drop_collection('leaseguard_identity_aliases')
+        self.client.close()
+
+    def test_failure_after_first_insert_aborts_all_application_writes(self):
+        with self.assertRaisesRegex(RuntimeError, 'synthetic failure'):
+            with self.client.start_session() as session, session.start_transaction():
+                m.apply(self.db, self.report, session, ['auth_user'])
+                raise RuntimeError('synthetic failure')
+        self.assertEqual(self.db.auth_user.count_documents({}), 0)
+
+    def test_implicit_alias_creation_is_atomic_with_snapshot_transaction(self):
+        from pymongo.read_concern import ReadConcern
+        with self.assertRaises(RuntimeError):
+            with self.client.start_session() as session, session.start_transaction(read_concern=ReadConcern('snapshot')):
+                m.apply(self.db, self.report, session, ['auth_user'])
+                self.db.leaseguard_identity_aliases.insert_one({'_id': ObjectId()}, session=session)
+                raise RuntimeError('synthetic failure')
+        self.assertEqual(self.db.auth_user.count_documents({}), 0)
+        self.assertEqual(self.db.leaseguard_identity_aliases.count_documents({}), 0)

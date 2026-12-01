@@ -94,3 +94,25 @@ Before commit, aborting the transaction is rollback. After commit, do not blindl
 Application approval fingerprints exclude the explicitly classified sessions, usage counters and operational locks. Safe GET requests and MongoDB TTL cleanup may change these while mutations are paused; those changes do not alter the insert-only application plan. Their inventory counts and complete BSON remain in private backups. Any durable application, identity, schema/catalog or planned-insert change still invalidates the reviewed digest. These operational collections are never updated by migration.
 
 If a network/commit result is uncertain, do not assume rollback or retry blindly. Verify the target audit/inserted IDs and current plan first; an already completed insert-only migration must produce a zero-insert repeat plan.
+
+## Stage 4A refreshed safeguards
+
+The reviewed digest now covers both source and destination collection options and
+index definitions, preserving compound-index key order. Document and index
+enumeration order is normalized. Operational collections (including durable job
+leases/cursors) remain fully backed up but excluded from application fingerprints.
+Both catalogs are rechecked before applying. New collection creation is listed in
+the reviewed plan; only the known alias audit collection may be created implicitly
+inside the snapshot transaction, after exact digest verification. Other missing
+destination schemas block application for review. No pre-approval DDL is performed.
+[MongoDB documents implicit collection creation with snapshot transactions](https://www.mongodb.com/docs/manual/core/transactions/).
+
+Stage 4 local verification: the full backend suite passed **236 tests**, including
+transaction abort after application writes, implicit alias creation rollback,
+source/destination index and validator drift, deterministic ordering and scheduler
+concurrency/failure tests. Fresh private backups and a new isolated restore are
+under `secrets/data-preservation/stage4a-fresh/`. Read-only Firebase checks matched
+two original and five hosted UID/email mappings. The current live preview has
+16 inserts and zero conflicts; its private final review includes the exact new
+digest. Live execution still requires approval of that digest and coordinated
+stopping/draining of both application writers. Earlier Stage 3B digests are obsolete.

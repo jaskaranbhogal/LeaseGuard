@@ -27,7 +27,7 @@ from pymongo.read_concern import ReadConcern
 from pymongo.write_concern import WriteConcern
 
 TEMPORARY = {'django_session', 'accounts_passwordresetrequest', 'maintenance_api_usage',
-             'inspection_ai_usage', 'leaseguard_deployment_locks', 'invitation_email_usage'}
+             'inspection_ai_usage', 'leaseguard_deployment_locks', 'invitation_email_usage', 'leaseguard_background_jobs'}
 METADATA = {'django_migrations', 'django_content_type', 'auth_permission', 'django_admin_log'}
 MODELS = {m._meta.db_table: m for m in apps.get_models(include_auto_created=True)}
 DURABLE = set(MODELS) - TEMPORARY - METADATA | {'inspection_comparisons', 'leaseguard_identity_aliases'}
@@ -41,7 +41,24 @@ def fingerprint(value):
 def application_snapshot(data):
     # Live GET requests and TTL cleanup change counters/sessions even during a
     # mutation pause. They are never migrated or overwritten by this utility.
-    return {name: rows for name, rows in data.items() if name not in TEMPORARY}
+    return {name: sorted(rows, key=lambda row: fingerprint(row['_id']))
+            for name, rows in sorted(data.items()) if name not in TEMPORARY}
+
+
+def schema_snapshot(indexes, options=None):
+    """Canonical catalog; compound index key order is semantically significant."""
+    return {name: {
+        'options': (options or {}).get(name, {}),
+        'indexes': sorted([{**{k: v for k, v in item.items() if k not in {'key', 'ns', 'v'}},
+                            'key': list(item['key'].items())} for item in definitions],
+                          key=lambda item: item['name'])}
+        for name, definitions in sorted(indexes.items()) if name not in TEMPORARY}
+
+
+def catalog(db):
+    collections = list(db.list_collections())
+    return ({c['name']: list(db[c['name']].list_indexes()) for c in collections},
+            {c['name']: c.get('options', {}) for c in collections})
 
 
 def review_digest(report):
@@ -163,10 +180,24 @@ def remap_accounts(source, destination, mapping):
     return source
 
 
-def plan(source, destination, source_name, destination_name, indexes):
+def application_order(data):
+    return {name: sorted(rows, key=lambda row: fingerprint(row['_id']))
+            for name, rows in sorted(data.items())}
+
+
+def plan(source, destination, source_name, destination_name, indexes, source_indexes=None, source_options=None, destination_options=None):
+    source, destination = application_order(source), application_order(destination)
     proposed = {n: list(rows) for n, rows in destination.items()}
     report = {'source': source_name, 'destination': destination_name, 'collections': {}, 'conflicts': [],
+              'source_schema': schema_snapshot(source_indexes or {}, source_options),
+              'destination_schema': schema_snapshot(indexes, destination_options),
+              'create_collections': sorted(name for name, rows in source.items() if rows and name in DURABLE and name not in destination),
               'insertions': {}, 'source_fingerprint': fingerprint(application_snapshot(source)), 'destination_fingerprint': fingerprint(application_snapshot(destination))}
+    report['collection_creation_schema'] = {name: {'options': {}, 'indexes': [{'name': '_id_', 'key': [('_id', 1)]}]}
+                                            for name in report['create_collections']}
+    for name in report['create_collections']:
+        if name != 'leaseguard_identity_aliases' and source_indexes is not None:
+            report['conflicts'].append({'collection': name, 'reason': 'missing_destination_schema_requires_review'})
     for name in sorted(source.keys() | destination.keys()):
         rows = source.get(name, [])
         dest = {fingerprint(d['_id']): d for d in destination.get(name, [])}
@@ -284,12 +315,8 @@ def main():
         parser.error('Database artifacts inside this checkout must be under ignored secrets/.')
     if args.source == args.destination: parser.error('Source and destination must differ.')
     client = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=15000, connectTimeoutMS=10000, socketTimeoutMS=15000)
-    if args.command == 'apply' and args.identity_map:
-        if not args.reviewed_digest or (not args.destination.startswith('leaseguard_validation_') and not args.approved_live_cutover):
-            parser.error('Canonical live apply requires reviewed digest and owner-approved cutover.')
-        if 'leaseguard_identity_aliases' not in client[args.destination].list_collection_names():
-            client[args.destination].create_collection('leaseguard_identity_aliases')
-    catalogs = {n: {c: list(client[n][c].list_indexes()) for c in client[n].list_collection_names()} for n in [args.source, args.destination]}
+    schemas = {n: catalog(client[n]) for n in [args.source, args.destination]}
+    catalogs = {n: schema[0] for n, schema in schemas.items()}
     if args.command == 'backup':
         args.directory.mkdir(mode=0o700, parents=True, exist_ok=False)
         with client.start_session() as session, session.start_transaction(read_concern=ReadConcern('snapshot')):
@@ -318,9 +345,8 @@ def main():
             original_source_fingerprint = fingerprint(application_snapshot(src))
             mapping = json_util.loads(args.identity_map.read_text()) if args.identity_map else None
             if mapping:
-                dest.setdefault('leaseguard_identity_aliases', [])
                 src = remap_accounts(src, dest, mapping)
-            report = plan(src, dest, args.source, args.destination, indexes)
+            report = plan(src, dest, args.source, args.destination, indexes, catalogs[args.source], schemas[args.source][1], schemas[args.destination][1])
             if mapping:
                 report['original_source_fingerprint'] = original_source_fingerprint
                 report['mapping_digest'] = fingerprint(mapping)
@@ -335,6 +361,13 @@ def main():
                 if not args.destination.startswith('leaseguard_validation_') and not args.approved_live_cutover:
                     parser.error('Live apply requires owner approval and --approved-live-cutover.')
                 # Re-read-only source is fingerprinted in this same snapshot.
+                for database_name, expected in [(args.source, report['source_schema']), (args.destination, report['destination_schema'])]:
+                    current_indexes, current_options = catalog(client[database_name])
+                    if schema_snapshot(current_indexes, current_options) != expected:
+                        parser.error('Database schema changed during review; regenerate the plan.')
+                # insert_many implicitly creates reviewed missing collections
+                # within this snapshot transaction (explicit createCollection
+                # requires local read concern). No pre-approval DDL occurs.
                 apply(client[args.destination], report, session, catalogs[args.destination])
         print(json.dumps(summary(report)))
 
