@@ -22,6 +22,7 @@ from django.urls import path, include
 from maintenance import views as maintenance_views
 from maintenance import housing
 from . import health
+from accounts.invitation_links import preflight
 
 handler400 = health.bad_request
 handler403 = health.permission_denied
@@ -54,6 +55,7 @@ urlpatterns = [
     path('api/inspections/<str:comparison_id>/photos/<str:kind>/', inspection_views.read_comparison_photo),
     path('api/inspections/<str:comparison_id>/decision/', inspection_views.set_comparison_decision),
     path('admin/', admin.site.urls),
+    path('api/auth/invitation/preflight/', preflight),
     path('api/auth/csrf/', views.csrf_token),
     path('api/auth/firebase/session/', views.firebase_session),
     path('api/auth/firebase/link/', views.link_legacy_account),

@@ -15,6 +15,7 @@ function rooms(count: string, word: string) {
 export default function TenantInvitePromptScreen() {
   const {
     pendingInvite,
+    refresh,
     unit,
     acceptPendingInvite,
     declinePendingInvite,
@@ -25,6 +26,7 @@ export default function TenantInvitePromptScreen() {
   } = useTenantDemo();
   if (!pendingInvite) return null;
   const invite = pendingInvite;
+  const emailLink = invite.acceptanceMethod === 'firebase-link';
   const landlordFirst = invite.landlordName.split(' ')[0];
   const replacing = Boolean(unit);
 
@@ -67,7 +69,9 @@ export default function TenantInvitePromptScreen() {
         You've been invited
       </Text>
       <Text style={styles.intro}>
-        {invite.previewLocked
+        {emailLink
+          ? `Open the Firebase invitation email sent to ${invite.email} to verify and accept in your browser. Return here and refresh after joining. Property details stay private until acceptance.`
+          : invite.previewLocked
           ? `An invitation is waiting for ${invite.email}. Enter the code from your email to verify it. Property details stay private until the code is accepted.`
           : `${invite.landlordName} invited you to ${invite.street}, Unit ${invite.unit}.`}
       </Text>
@@ -90,6 +94,7 @@ export default function TenantInvitePromptScreen() {
           {replacing ? ' Existing unit assignments stay unchanged.' : ''}
         </Text>
       </View>
+      {!emailLink && <>
       <Field
         label="Invitation code"
         value={token}
@@ -115,6 +120,9 @@ export default function TenantInvitePromptScreen() {
         variant="dangerOutline"
         onPress={confirmDecline}
       />
+      </>}
+      {emailLink && !!error && <Text style={layout.error} accessibilityRole="alert">{error}</Text>}
+      {emailLink && <ActionButton title="Refresh invitation status" disabled={busy} onPress={refresh} />}
       <Text style={styles.fine}>
         Don't recognize this landlord? Decline and nothing is shared.
       </Text>

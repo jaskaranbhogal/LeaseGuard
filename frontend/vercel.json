@@ -71,6 +71,19 @@
           "value": "application/manifest+json"
         }
       ]
+    },
+    {
+      "source": "/invite/accept",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
     }
   ],
   "installCommand": "npm ci"

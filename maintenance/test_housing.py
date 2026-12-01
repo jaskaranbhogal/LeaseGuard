@@ -15,7 +15,7 @@ from .housing import POLICY_VERSION, issue_invite
 from inspections.storage import database
 
 
-@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', GEMINI_API_KEY='', CLOUDINARY_URL='')
+@override_settings(TENANT_INVITATION_DELIVERY='legacy', EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', GEMINI_API_KEY='', CLOUDINARY_URL='')
 class HousingTests(TransactionTestCase):
     def setUp(self):
         User = get_user_model()

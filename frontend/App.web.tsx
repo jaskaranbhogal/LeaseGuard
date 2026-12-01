@@ -7,6 +7,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import LoadingView from './src/components/LoadingView';
 import RootNavigator from './src/navigation/RootNavigator';
+import InvitationAcceptance from './web/InvitationAcceptance';
+const acceptingInvitation = window.location.pathname === '/invite/accept';
 const tenant = {
   TenantTabs: {
     path: 'tenant',
@@ -104,7 +106,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <BrowserNavigation />
+        {acceptingInvitation ? <InvitationAcceptance /> : <BrowserNavigation />}
       </AuthProvider>
     </SafeAreaProvider>
   );

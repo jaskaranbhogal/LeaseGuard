@@ -1,5 +1,7 @@
 # Production release handoff
 
+Stage 3B: [original data preservation and live-cutover approval](DATA_PRESERVATION.md) and [Firebase tenant invitations](FIREBASE_INVITATIONS.md). Original data has not been consolidated pending the reviewed identity-conflict decision. Normal tenant invitations now use Firebase email-link delivery; the older APK predates this change and a fresh signed artifact is required.
+
 ## Public services and scope
 
 - Web: **https://leaseguard-five.vercel.app** (Vercel Hobby, project `leaseguard`).

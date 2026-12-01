@@ -15,10 +15,10 @@ type Section = {
   bullets?: string[];
 };
 
-const INTRO =
+export const INTRO =
   'LeaseGuard helps landlords and tenants document the condition of rental units through photo inspections, maintenance reports, and AI-assisted comparisons. This policy explains what information we collect, how we use it, and the choices you have.';
 
-const SECTIONS: Section[] = [
+export const SECTIONS: Section[] = [
   {
     title: '1. Information we collect',
     bullets: [

@@ -128,6 +128,9 @@ export function firebaseErrorMessage(error: unknown): string {
   const e = error as { code?: string; status?: number; message?: string };
   if (typeof e?.status === 'number' && e.message) return e.message;
   const messages: Record<string, string> = {
+    'auth/expired-action-code': 'This email link expired. Ask the landlord for a new invitation.',
+    'auth/invalid-action-code': 'This email link is invalid or already used. Reopen the latest invitation email.',
+    'auth/operation-not-allowed': 'Email-link sign-in is not enabled for this project. Contact the LeaseGuard team.',
     'auth/invalid-email': 'Enter a valid email address.',
     'auth/invalid-credential': 'Email or password is incorrect.',
     'auth/email-already-in-use':
