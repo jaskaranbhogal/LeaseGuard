@@ -37,21 +37,27 @@ Implementation commits:
 | `0ab52d2` | Private Firebase JSON import preserving local ADC credentials |
 | `a934f58` | Verified Render URL for native release builds |
 | `c6c2e24` | Live deployment, integration and native verification report |
+| `527b3d7` | Documentation-only CI and initial security evidence |
+| `d3eb332` | Patched transitive gRPC and atomic counter insertion race |
+| `ed1864e` | Bounded HTTPS email backend with safe provider errors |
+| `998ae14` | Xcode own-app keychain entitlements for native Firebase |
 
 Documentation commits and final push verification are listed in the handoff
 report and `git log 1daf9d0..feature/production-deployment`.
 
-Files added/modified (41 paths including this guide):
+Files added/modified (48 paths including this guide):
 
 | Area | Files |
 | --- | --- |
 | Root | `.env.example`, `.gitignore`, `requirements.txt`, `render.yaml`, `gunicorn.conf.py` |
 | Django configuration / tests | `backend/settings.py`, `backend/urls.py`, `backend/health.py`, `backend/logging.py`, `backend/tests.py` |
-| Authentication / migrations | `accounts/views.py`, `accounts/tests.py`, `accounts/firebase_auth.py`, `accounts/test_firebase.py`, `accounts/management/commands/deploy_migrate.py` |
+| Authentication / migrations / HTTPS email | `accounts/views.py`, `accounts/tests.py`, `accounts/firebase_auth.py`, `accounts/test_firebase.py`, `accounts/email_backend.py`, `accounts/test_email_backend.py`, `accounts/management/commands/deploy_migrate.py` |
 | Image processing / storage | `inspections/services.py`, `inspections/storage.py` |
+| Housing and rate limits | `maintenance/housing.py`, `maintenance/limits.py` |
+| iOS own-app secure storage | `frontend/ios/frontend.xcodeproj/project.pbxproj`, `frontend/ios/frontend/frontend.entitlements` |
 | Deployment / CI scripts | `scripts/render-build.sh`, `scripts/render-start.sh`, `scripts/ci_changes.py`, `scripts/ci_status.py`, `scripts/tests/test_ci.py` |
 | Workflows | `.github/workflows/ci.yml`, `.github/workflows/mobile-build.yml`, `.github/actionlint.yaml` |
-| Native API configuration | `frontend/.gitignore`, `frontend/metro.config.js`, `frontend/package.json`, `frontend/scripts/configure-api.cjs`, `frontend/src/services/api.config.json`, `frontend/src/services/api.ts`, `frontend/src/services/privatePhotoUpload.ts`, `frontend/src/services/inspectionService.ts` |
+| Native API configuration | `frontend/.gitignore`, `frontend/metro.config.js`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/scripts/configure-api.cjs`, `frontend/src/services/api.config.json`, `frontend/src/services/api.ts`, `frontend/src/services/privatePhotoUpload.ts`, `frontend/src/services/inspectionService.ts` |
 | Frontend regression tests | `frontend/__tests__/apiBaseUrl.test.ts`, `frontend/__tests__/authService.test.ts`, `frontend/__tests__/firebaseSession.test.ts`, `frontend/__tests__/maintenanceService.test.ts` |
 | Documentation | `README.md`, `docs/FIREBASE_AUTH.md`, `docs/SPRINT2_CICD.md`, `docs/DEPLOYMENT.md` |
 
@@ -141,7 +147,9 @@ GitHub Secrets do not populate Render. Configure these directly in the service:
 | `GEMINI_API_KEY` | Existing Gemini key |
 | `GEMINI_MODEL` | Existing configured model; default `gemini-3.5-flash-lite` |
 | `PASSWORD_RESET_BASE_URL` | Actual assigned HTTPS service origin, without `/api` |
-| `EMAIL_BACKEND` | `django.core.mail.backends.dummy.EmailBackend` until supported delivery is configured |
+| `EMAIL_BACKEND` | `accounts.email_backend.ResendEmailBackend` on the current service; dummy remains the safe unconfigured option |
+| `RESEND_API_KEY` | Private send-only key; backend only |
+| `DEFAULT_FROM_EMAIL` | `LeaseGuard <onboarding@resend.dev>` for the authorized owner-only test sender |
 | `PYTHON_VERSION` | `3.12.16` |
 
 Render's `generateValue` produces a 44-character base64-encoded 256-bit value,
@@ -210,7 +218,7 @@ tests always use a loopback MongoDB replica set and `test_leaseguard_ci`; existi
 settings reject remote Atlas URIs for `manage.py test`. Do not run tests with the
 deployment URI or override this guard.
 
-### Live deployment evidence
+### Live deployment evidence (initial rollout; continuation below supersedes pending items)
 
 GitHub reauthentication and private environment import were completed with the
 user. The Free Virginia service was created from `0ab52d2`. Render automatically
@@ -355,7 +363,10 @@ fails its aggregate. A detection job failure also fails the gate.
 
 Native checks are not currently in the main ruleset. Adding **Mobile Build Status**
 as an additional required check is recommended after a successful run, subject to
-owner approval; do not remove any existing checks. Render's After CI Checks Pass
+owner approval; do not remove any existing checks. The owner subsequently approved
+this addition. It is selected in the GitHub editor, but Save requires GitHub
+Confirm access; the public API still returns only the four original checks.
+The update is pending authentication, not reported as saved. Render's After CI Checks Pass
 must wait for both workflows, not only the Deploy policy marker. Future release
 builds must be explicit Stage 3 jobs independent of changed-file detection.
 
@@ -383,7 +394,7 @@ including manual full-build selection, were tested locally. No manual hosted
 workflow dispatch or artificial iOS/Android-only application change was needed.
 The final documentation-only push is checked again at handoff.
 
-## Verification record — November 30, 2026
+## Initial verification record — November 30, 2026
 
 | Check | Actual result |
 | --- | --- |
@@ -434,11 +445,11 @@ the original identifier is recorded locally in `/private/tmp/leaseguard-firebase
 without a password or token. Private follow-up fixture state is owner-readable
 only and is never committed. No real tenant account was used for authentication.
 
-The existing npm audit reports six high-severity package findings along the
+The initial npm audit reported six high-severity package findings along the
 Firebase JavaScript/Firestore → `@grpc/grpc-js` dependency chain. Its suggested
 automatic fix downgrades React Native Firebase across major versions; no forced
-upgrade/downgrade was applied. Review the advisories and compatible upstream fix
-before final release. `pip check` reports no broken installed requirements. CocoaPods also warns that
+upgrade/downgrade was applied. These were subsequently resolved by the compatible same-major override described
+in the continuation record below. `pip check` reports no broken installed requirements. CocoaPods also warns that
 Firebase Apple SDK CocoaPods publishing is deprecated; the existing pinned pods
 installed and built successfully. Review a future supported migration separately
 instead of changing the existing native dependency architecture during Stage 1.
@@ -486,6 +497,199 @@ hardware for camera-only flows; do not enable gallery selection to bypass simula
 camera limits. Android local runtime requires installing the missing SDK, then an
 emulator or device. A hosted compile does not prove these functional paths.
 
+## Continuation verification — November 30, 2026
+
+The core rollout above is historical. The following checks and fixes were completed
+when resuming Stage 1 against the actual hosted service. This remains Stage 1 only.
+
+### Issues resolved
+
+- **Native iOS Firebase keychain failure:** both the fixture account and the user's
+  own attempted sign-in returned `auth/keychain-error` before Django. Xcode did not
+  embed an application keychain entitlement in the simulator build. The app now
+  supplies `$(AppIdentifierPrefix)$(CFBundleIdentifier)` as its own keychain group
+  through `CODE_SIGN_ENTITLEMENTS` in Debug and Release. Xcode's simulated xcent
+  was checked: its only group equals its generated application identifier. No team,
+  certificate, fixed personal identifier or replacement Firebase client was committed.
+  Native Firebase sign-in and the normal CSRF-protected hosted session exchange
+  then succeeded. The original UI is preserved.
+- **Concurrent request false rejection:** the full backend suite reproduced an
+  invitation concurrency failure (200/429 instead of 200/409). Two first requests
+  could race to insert one MongoDB usage bucket; the losing upsert was treated as
+  quota exhaustion. It now retries a non-upserting atomic increment against the
+  same maximum predicate. A full counter still rejects and cannot be reset.
+- **Six npm high findings:** these were production-transitive dependencies in
+  `npm ls --omit=dev`, not merely developer tooling: RN Firebase → Firebase JS →
+  Firestore → `@grpc/grpc-js` 1.9.16. A package-specific npm override pins 1.13.6, retaining
+  Firebase 26.2.0 and all direct versions. This is within gRPC major 1 but exceeds
+  Firestore's narrow `~1.9.0` declaration, so the override is explicit and must be
+  reviewed when upgrading Firestore. gRPC and Firestore module loading passed;
+  npm ci and npm audit report **zero vulnerabilities**. The underlying high
+  advisory concerns gRPC server certificate authorization through getAuthContext;
+  LeaseGuard contains no such server or Firestore integration. The installed
+  vulnerable dependency was still patched rather than dismissed as unreachable.
+  See the [upstream advisory](https://github.com/grpc/grpc-node/security/advisories/GHSA-m9gg-hp2v-232j).
+- **Android local availability:** installed Java 17.0.21.1, Android command-line
+  tools, API `android-37.0`, build tools 37.0.0, NDK 27.1.12297006, CMake 3.22.1,
+  emulator and Google APIs ARM64 image. The user reviewed/accepted SDK licenses.
+  The all-ABI debug build passed in 9m14s (289 executed tasks). A dedicated
+  `LeaseGuardStage1` emulator boots and runs the application. Metro uses adb reverse
+  and emulator-only `debug_http_host=localhost:8081`; RN 0.87's Change Bundle Location
+  setter is memory-only and had reverted on restart. Nearby-device permission was
+  declined. No office/home IP or SDK path was committed.
+- **HTTPS email:** added an optional Resend Django backend using the existing
+  pinned requests package, fixed HTTPS endpoint, 10-second timeout, no redirects,
+  private To/Cc/Bcc envelopes, per-message idempotency key and sanitized failures.
+  No automatic transport retry is made. The user created a free account and a
+  send-only API key; it was imported privately into Render and removed from the
+  clipboard. The backend remains usable with the previous SMTP configuration too.
+
+### Latest measured results
+
+| Check | Verified result |
+| --- | --- |
+| Backend after counter fix | 184 passed, 0 failed, 44.736 s |
+| Backend including HTTPS email tests | 187 passed, 0 failed, 151.364 s while native builds/emulators were active |
+| HTTPS email targeted validation after final response checks | 3 passed, 0 failed, 0.002 s |
+| Frontend after gRPC patch | 13 suites / 162 tests passed, 0 failed, 4.157 s; TypeScript and lint passed |
+| AI replay | 21 passed; hallucination 0, consistency 1, expected match 1; no provider calls |
+| iOS native integration | Verified synthetic landlord signed in through the native SDK and existing hosted session code; role landlord / email verified |
+| iOS XCUITest navigation / relaunch | 1 scenario passed in 15.330 s: hosted properties, History/Settings navigation, app termination/relaunch and restored landlord session |
+| iOS XCUITest evidence / review | 1 scenario passed in 22.413 s: hosted reviewed inspection, current private photo element, persisted dismissed pair decision, navigation and relaunch |
+| iOS XCUITest property/unit forms | 1 scenario passed in 45.737 s: required-field rejection, native creation of a synthetic property and unit, and hosted persistence |
+| Android native integration | Verified synthetic tenant signed in through native SDK and existing hosted session code; role tenant / email verified |
+| Android accessibility navigation | Four checks passed: five-photo approved baseline, notifications screen, reviewed inspection, shared maintenance history |
+| Android restart | Firebase/hosted tenant session restored; five private baseline photos still available after process restart |
+| Android UI logout | Settings Log out returned to Welcome back; native check confirmed Firebase signed out and hosted session absent; subsequent tenant reauthentication passed |
+| Android access isolation | Native request for an unrelated unit returned 404, matching the endpoint's deliberate concealment of inaccessible units |
+| Owner iOS authentication | User confirmed signing in with their own account and verifying their email; password and verification link remained private |
+| Firebase reset request | Existing Android native SDK accepted one reset request to the authorized address; user confirmed inbox receipt; reset link/password-change completion remains untested |
+| Actual email | One invitation created through the hosted landlord API was accepted by Resend; the user explicitly confirmed it reached the authorized inbox |
+| Hosted twenty-photo batch | 20 ready photos submitted; photo 21 rejected; landlord retrieved first/last private image; two simultaneous role clients read synchronized state; 16.436 s total; no Gemini calls |
+| Hosted pixel boundary | 20 MP synthetic photo accepted in 3.828 s; >20 MP rejected; <5-photo submit rejected; health remained 200; no Gemini calls |
+| Local image memory probe | Standalone macOS process peak 386.8 MiB, including Django imports and fixture generation; 20 MP normalization 0.156 s; this is not a Render RSS measurement |
+| Small public API concurrency probe | Initial health request 41.296 s; following 12 requests with at most four concurrent clients: median 0.1195 s, maximum 2.058 s; expected 200/401 statuses |
+
+The first request delay is consistent with free-instance wakeup, but it was not a
+controlled fifteen-minute-idle experiment and is not reported as a proven cold-start
+benchmark. Small warm probes and tiny JPEG batches are not a sustained load test.
+Render's dashboard exposes a 512 MB / 0.15 CPU limit but requires paid compute for
+measured CPU/RSS graphs. No paid upgrade or measurement workaround was attempted.
+A limited capstone demonstration is supported by these synthetic checks; warm the
+service before presenting, serialize comparisons and retain manual review. Capacity
+for many users or worst-case concurrent large images is not established.
+
+### Email configuration and remaining delivery scope
+
+`PASSWORD_RESET_BASE_URL` was finally read back from Render and verified as
+`https://leaseguard-api-dyrb.onrender.com`. The HTTPS backend code `ed1864e` was
+observed Live before activation. Environment-update deployment
+`dep-dc6v4vc0916s738ki56g` succeeded. Configure only server-side:
+
+```dotenv
+EMAIL_BACKEND=accounts.email_backend.ResendEmailBackend
+RESEND_API_KEY=<private send-only key; never commit>
+DEFAULT_FROM_EMAIL=LeaseGuard <onboarding@resend.dev>
+PASSWORD_RESET_BASE_URL=https://leaseguard-api-dyrb.onrender.com
+```
+
+Resend's free plan currently has a 100/day limit and its default test domain sends
+only to the account owner's address. [Pricing](https://resend.com/pricing) and
+[test-domain restriction](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain).
+The user-confirmed hosted invitation is real delivery, superseding the earlier
+simulated invitation fixture. Sending invitations to other recipients requires
+an existing owned domain with verified DNS and a sender on that domain. No domain,
+paid subscription or plan upgrade was purchased. General notification preferences
+remain the existing UI preview; this email change enables invitation and legacy
+reset transport, not new notification campaigns or push delivery.
+
+Firebase verification/reset emails remain Firebase-managed. The user confirmed
+actual verification and sign-in with their own account after the keychain fix.
+One reset request through the existing Android native service was accepted;
+the user confirmed its inbox receipt. Reset link/password-change completion
+remains untested. Google interactive sign-in
+and a full legacy queued-reset delivery still require separate end-to-end checks;
+the invitation receipt does not prove those paths.
+
+### Continuation hosted CI
+
+| Source | General CI | Mobile CI |
+| --- | --- | --- |
+| `d3eb332` dependency/counter fix | [46519784324](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46519784324), success | Android passed; iOS attempts were superseded/cancelled by subsequent pushes; aggregate correctly failed |
+| `ed1864e` backend email | [46522075061](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46522075061), success | [46522075206](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46522075206), success; native jobs correctly skipped |
+| `998ae14` iOS keychain fix | [46525756168](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46525756168), success | [46525756127](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46525756127), iOS and aggregate passed; Android correctly skipped |
+
+The successful local all-ABI Android build includes the dependency patch. The
+successful latest iOS CI includes the keychain fix. A cancelled superseded run
+is not counted as a successful native build. Final documentation-only CI is
+checked separately after push. A final hosted rerun passed all ten existing
+workflow groups, reusing the saved Gemini result instead of making a new
+comparison. A scan of all 329 tracked files found zero exact private-provider
+credential or private-key matches (public native Firebase configuration excluded).
+No main merge was performed.
+
+### Background operations and shared network approval
+
+No paid worker, cron resource or unauthenticated job endpoint was created.
+`process_guided_inspections` reconciles idempotent in-app notifications and recurring
+assignments without Gemini. `cleanup_inspection_media` defaults to dry-run and
+requires explicit --execute for deletion; it enforces retention/holds.
+`send_password_resets --once` is a bounded queue batch, with at most three delivery
+attempts and a one-hour queue retention. Independent workers can currently contend
+for queued mail, so do not run concurrent queue processors.
+
+Recommended reliable scheduling is an existing trusted always-on runner with fixed
+egress, a private deployment-only environment, an atomic durable MongoDB job lock
+(owner token; no unsafe expiring lease), bounded commands and sanitized alerts.
+Run reconciliation periodically and reset --once every minute. Run media cleanup
+in dry-run first; activate --execute only after reviewing the candidate retention
+scope and granting explicit operator approval. Use a single job coordinator and
+release only its own lock after success; investigate a crashed job before clearing
+its lock. Never expose a public job URL or reuse an Admin account for the scheduler.
+A sleeping Mac or best-effort free scheduled runner cannot guarantee prompt mail.
+If no trusted always-on runner is available, an approved paid worker/cron is the
+reliable option; none was purchased or provisioned. Scheduler activation remains open.
+
+Atlas's pre-existing `0.0.0.0/0` must not be removed until every teammate and
+integration supplies its required egress. The intended replacement is the union
+of approved developer static/VPN addresses, current Render ranges
+`74.220.49.0/24` and `74.220.57.0/24`, plus any approved fixed-egress scheduler.
+Dynamic residential addresses need a coordinated update process or fixed VPN;
+shared regional Render ranges are not per-service isolation. The deployed
+`leaseguard_render` user is limited to readWrite on leaseguard_deployment; the
+scoped credential was verified earlier and was not replaced with the broad team
+credential. No network entry or branch protection was changed.
+
+### Native test boundaries
+
+Only synthetic properties/photos were used. iOS runs as the landlord and Android
+as the assigned tenant against the same hosted data. Approved baseline images
+were visually verified on Android, and the iOS reviewed inspection displayed the
+persisted human dismissal. App restart persistence was checked on both.
+
+Early XCUITest login attempts failed from dropped input characters and the keychain
+error; a long-press attempt crashed the iOS 27 accessibility runner. Diagnostics
+contained a truncated synthetic credential fragment and were sanitized; subsequent
+checks avoid typing credentials into XCTest logs. Private fixture credentials are
+read by a local native integration helper and passed directly to the app's existing
+Firebase/session functions; only stage/status/role are returned. This is native SDK
+integration coverage, distinct from a successful automated password-field UI test.
+The final read-only XCUITest scenarios passed. No auth validation, CSRF, camera-only
+rule, image threshold, AI prompt or human decision safeguard was disabled.
+
+The Android APK's SHA-1 and SHA-256 exactly match the existing Firebase console
+certificates; no registration or native identifier changes were required. Physical
+camera/device validation and interactive Google/reset checks remain separate.
+The paired iPhone was detected. After explicit owner approval, a Debug build
+with development provisioning/device registration enabled failed: Apple reports
+`org.reactjs.native.example.frontend` is unavailable to the existing team, so no
+matching development profile could be created. This blocks physical installation
+under the unchanged identifier. No bundle-ID change, paid enrollment or release
+signing was performed. A team that owns this identifier or a separately approved
+identifier/Firebase configuration plan is needed before hardware camera tests.
+Prototype-only settings controls, help/theme availability and notification
+preference persistence were not silently converted into completed features.
+
 ## Free-tier limits, operations and rollback
 
 [Render Free](https://render.com/docs/free) sleeps after 15 idle minutes, can take
@@ -493,8 +697,10 @@ about a minute to wake, has ephemeral disk, limited memory and no production upt
 guarantee. Free instances block SMTP ports 25, 465 and 587. Firebase's own password
 reset uses Firebase delivery and remains independent of Django SMTP. Legacy Django
 reset and invitation email need a supported HTTPS email provider/backend and, for
-reset, a queue processor. They currently report unavailable/no delivery safely;
-the dummy backend must not be described as successful delivery. Do not buy an email
+reset, a queue processor. The initial dummy backend reported unavailable/no delivery safely; the current
+HTTPS transport delivers to the authorized owner inbox, while the queued legacy
+reset worker still needs deliberate processing. The dummy backend must never be
+described as successful delivery. Do not buy an email
 plan or claim SMTP works. `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
 `EMAIL_HOST_PASSWORD`, TLS/SSL flags and `DEFAULT_FROM_EMAIL` remain supported for
 other environments, but do not overcome Render Free port restrictions.
@@ -527,36 +733,35 @@ as a shortcut. See [Render deploy behavior](https://render.com/docs/deploys).
 
 ## Stage 1 completion and Stage 2 prerequisites
 
-Stage 1 acceptance is **not fully satisfied**. The public backend, isolated
-namespace, migration/index inspection, hosted provider paths, committed native URL,
-both hosted native compiles, conditional CI and automated regressions are verified.
-Real native login/capture/session workflows, Android runtime and physical devices
-remain unverified. Email invitation/reset delivery needs a supported provider and
-processor; Firebase email/Google UI flows need actual end-to-end testing.
+Stage 1 acceptance is **not fully satisfied**. The deployed backend, scoped
+namespace, migration/index inspection, hosted provider paths, native sessions on
+both platforms, restart persistence, private image rendering, representative UI
+workflows, actual invitation receipt, dependency security fixes and conditional
+CI are verified. The owner also confirmed email/password sign-in and actual
+Firebase email verification. Comprehensive interactive Google/reset checks,
+physical camera validation, reliable background scheduling and coordinated shared
+network tightening remain separate gates. The continuation record distinguishes
+native integration calls, accessibility tests, builds and physical-device tests.
 
 Remaining operator actions:
 
-- Verify `PASSWORD_RESET_BASE_URL` in Render Environment; its save was submitted,
-  but dashboard permission was later declined. Keep Free, the feature branch and
-  After CI Checks Pass selected. No payment or main deployment is authorized.
-- Coordinate the shared Atlas allowlist before replacing existing `0.0.0.0/0`
-  with approved developer/integration addresses plus current Render ranges.
-- Complete the native acceptance flows above, including cameras and two devices.
-  Preserve Android signing SHA registration in the existing Firebase project.
-- Configure a reviewed HTTPS email backend and reset processor if delivery is
-  required; schedule existing inspection/retention commands securely.
-- Review the six existing npm high-severity findings and Firebase CocoaPods
-  deprecation before release. Do not force a major dependency downgrade.
-- Optionally approve adding Mobile Build Status to required checks; existing
-  branch protection was retained and does not currently require that native gate.
+- Complete interactive Google and Firebase reset delivery/link checks with
+  the authorized test account; keep passwords and action links out of chat/logs.
+- Complete camera-only guided capture on physical hardware after valid existing
+  device signing is available. Simulator camera limitations were not bypassed.
+- Verify an owned sending domain before inviting addresses beyond the Resend
+  account owner. No subscription/domain purchase or DNS change was made.
+- Approve a trusted always-on, fixed-egress scheduler and durable job locking
+  before enabling recurring processing; the current proposal is not an active cron.
+- Supply teammate/integration egress addresses and approve replacement of Atlas's
+  existing 0.0.0.0/0. No shared connection was removed during testing.
+- Finish GitHub Confirm access to save the approved Mobile Build Status addition
+  to Protect main. All four original checks, reviews and other rules are retained
+  in the pending editor; the public ruleset still has the original four checks.
 
-The comprehensive report is this guide: it records implementation, PR/base,
-41 changed paths, commits, deployment URL/health, integration and native results,
-counts, security, CI behavior/timings, required-check handling and remaining work.
-All implementation and report changes through `c6c2e24` were pushed to
-`feature/production-deployment`; the final documentation commit and push/status
-are reported in the handoff. Remote main was not modified. Preserved local work
-remains in the named stash.
+The complete change inventory is above, and current commits/push/CI evidence is
+recorded at handoff. All changes remain on feature/production-deployment. Main is
+unchanged by this implementation; the named stash preserves earlier local work.
 
 Stage 2 requires a reviewed browser-auth design. Vercel and Render default domains
 are different sites, so browsers can block third-party session cookies despite
