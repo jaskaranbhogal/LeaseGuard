@@ -565,7 +565,8 @@ when resuming Stage 1 against the actual hosted service. This remains Stage 1 on
 | Android access isolation | Native request for an unrelated unit returned 404, matching the endpoint's deliberate concealment of inaccessible units |
 | Owner iOS authentication | User confirmed signing in with their own account and verifying their email; password and verification link remained private |
 | Firebase reset request | Existing Android native SDK accepted one reset request to the authorized address; user confirmed inbox receipt; reset link/password-change completion remains untested |
-| Actual email | One invitation created through the hosted landlord API was accepted by Resend; the user explicitly confirmed it reached the authorized inbox |
+| Actual email and acceptance | Hosted invitation reached the authorized inbox. User completed acceptance in the iOS app; the real tenant dashboard opened for the synthetic unit |
+| iOS interactive Google sign-in | User completed the native Google sheet and returned to the invitation flow; native SDK readback confirmed signed in, email verified, with google.com and password providers linked; no tokens/credentials were read |
 | Hosted twenty-photo batch | 20 ready photos submitted; photo 21 rejected; landlord retrieved first/last private image; two simultaneous role clients read synchronized state; 16.436 s total; no Gemini calls |
 | Hosted pixel boundary | 20 MP synthetic photo accepted in 3.828 s; >20 MP rejected; <5-photo submit rejected; health remained 200; no Gemini calls |
 | Local image memory probe | Standalone macOS process peak 386.8 MiB, including Django imports and fixture generation; 20 MP normalization 0.156 s; this is not a Render RSS measurement |
@@ -608,7 +609,7 @@ Firebase verification/reset emails remain Firebase-managed. The user confirmed
 actual verification and sign-in with their own account after the keychain fix.
 One reset request through the existing Android native service was accepted;
 the user confirmed its inbox receipt. Reset link/password-change completion
-remains untested. Google interactive sign-in
+remains untested. Android interactive Google sign-in
 and a full legacy queued-reset delivery still require separate end-to-end checks;
 the invitation receipt does not prove those paths.
 
@@ -684,7 +685,9 @@ rule, image threshold, AI prompt or human decision safeguard was disabled.
 
 The Android APK's SHA-1 and SHA-256 exactly match the existing Firebase console
 certificates; no registration or native identifier changes were required. Physical
-camera/device validation and interactive Google/reset checks remain separate.
+camera/device validation, Android interactive Google sign-in and reset-link
+completion remain separate. iOS interactive Google sign-in and real invitation
+acceptance are now verified.
 The paired iPhone was detected. After explicit owner approval, a Debug build
 with development provisioning/device registration enabled failed: Apple reports
 `org.reactjs.native.example.frontend` is unavailable to the existing team, so no
@@ -743,14 +746,16 @@ namespace, migration/index inspection, hosted provider paths, native sessions on
 both platforms, restart persistence, private image rendering, representative UI
 workflows, actual invitation receipt, dependency security fixes and conditional
 CI are verified. The owner also confirmed email/password sign-in and actual
-Firebase email verification. Comprehensive interactive Google/reset checks,
+Firebase email verification. iOS interactive Google sign-in and actual emailed
+invitation acceptance subsequently reached the tenant dashboard. Android Google
+sign-in and reset-link completion,
 physical camera validation, reliable background scheduling and coordinated shared
 network tightening remain separate gates. The continuation record distinguishes
 native integration calls, accessibility tests, builds and physical-device tests.
 
 Remaining operator actions:
 
-- Complete interactive Google and Firebase reset-link/password-change checks with
+- Complete Android interactive Google and Firebase reset-link/password-change checks with
   the authorized test account; keep passwords and action links out of chat/logs.
 - Complete camera-only guided capture on physical hardware after valid existing
   device signing is available. Simulator camera limitations were not bypassed.
