@@ -105,6 +105,7 @@ export const guidedNotifications = () =>
     notifications: {
       id: string;
       inspection_id: string;
+      maintenance_request_id?: string;
       message: string;
       read: boolean;
       created_at: string;

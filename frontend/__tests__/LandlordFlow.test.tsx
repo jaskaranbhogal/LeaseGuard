@@ -769,3 +769,21 @@ it('starts Jon’s move-in tour and resumes the canonical baseline workflow for 
   });
   expect(baselines.getBaselines).toHaveBeenCalledWith(guidedFixture.unit_id);
 });
+
+
+it('opens a maintenance alert in its saved request without fetching a guided inspection', async () => {
+  const maintenance = require('../src/services/maintenanceService');
+  jest.spyOn(maintenance, 'getMaintenance').mockRejectedValue(new Error('Synthetic unavailable request'));
+  jest.mocked(guided.guidedNotifications).mockResolvedValue({ notifications: [{
+    id: 'maintenance-alert', inspection_id: '', maintenance_request_id: 'synthetic-maintenance',
+    message: 'New maintenance request: Kitchen', read: false, created_at: '2026-12-01',
+  }] });
+  await mount();
+  await act(async () => app.root.findByType(NotificationBell).props.onPress());
+  const calls = jest.mocked(guided.getGuided).mock.calls.length;
+  await press('Open maintenance request', app.root.findByType(NotificationsScreen));
+  expect(navigation.getCurrentRoute()?.name).toBe('SavedMaintenanceDetail');
+  expect(navigation.getCurrentRoute()?.params).toEqual({ requestId: 'synthetic-maintenance' });
+  expect(maintenance.getMaintenance).toHaveBeenCalledWith('synthetic-maintenance');
+  expect(jest.mocked(guided.getGuided).mock.calls.length).toBe(calls);
+});

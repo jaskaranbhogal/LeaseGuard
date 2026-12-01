@@ -22,7 +22,7 @@ export default function NotificationsScreen() {
   const navigation =
     useNavigation<
       NativeStackNavigationProp<
-        Pick<LandlordStackParamList, 'AIInspectionReview'> &
+        Pick<LandlordStackParamList, 'AIInspectionReview' | 'SavedMaintenanceDetail'> &
           Pick<TenantStackParamList, 'GuidedInspection'>
       >
     >();
@@ -61,7 +61,13 @@ export default function NotificationsScreen() {
       setMarking(null);
     }
   }
-  function open(inspectionId: string) {
+  function open(inspectionId: string, maintenanceRequestId?: string) {
+    if (maintenanceRequestId && user?.role === 'landlord') {
+      (navigation as NativeStackNavigationProp<LandlordStackParamList>).navigate(
+        'SavedMaintenanceDetail', { requestId: maintenanceRequestId },
+      );
+      return;
+    }
     if (user?.role === 'landlord')
       (
         navigation as NativeStackNavigationProp<LandlordStackParamList>
@@ -91,7 +97,7 @@ export default function NotificationsScreen() {
     <ScreenContainer style={styles.content}>
       <ScreenTitle
         title="Notifications"
-        subtitle="Inspection updates and activity for your account."
+        subtitle="Inspection and maintenance updates for your account."
         onBack={() => navigation.goBack()}
         right={
           <Pressable
@@ -131,8 +137,8 @@ export default function NotificationsScreen() {
             <View key={n.id} style={[styles.card, !n.read && styles.unread]}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Open inspection"
-                onPress={() => open(n.inspection_id)}
+                accessibilityLabel={n.maintenance_request_id ? 'Open maintenance request' : 'Open inspection'}
+                onPress={() => open(n.inspection_id, n.maintenance_request_id)}
                 style={({ pressed }) => [styles.row, pressed && styles.dim]}
               >
                 <View style={[styles.dot, n.read && styles.dotRead]} />

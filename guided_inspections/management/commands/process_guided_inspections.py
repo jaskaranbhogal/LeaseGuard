@@ -17,4 +17,6 @@ class Command(BaseCommand):
         # Only checkpoint after a whole successful batch; failures retry the
         # previous batch. Notifications/recurrences use their existing unique keys.
         state.update_one({'_id': 'guided-cursor'}, {'$set': {'cursor': progress[-1] if progress else None}}, upsert=True)
-        self.stdout.write(f'Processed {count} inspections.')
+        from maintenance.notifications import reconcile_submitted
+        alerts = reconcile_submitted(100)
+        self.stdout.write(f'Processed {count} inspections and {alerts} maintenance records.')

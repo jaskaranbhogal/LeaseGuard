@@ -229,7 +229,10 @@ def submit(request, request_id):
     record = record_for(request, request_id)
     if not record or role(request) != 'tenant':
         return missing()
-    return JsonResponse({'request': serialize(store.submit(record, str(request.user.pk)))})
+    record = store.submit(record, str(request.user.pk))
+    from maintenance.notifications import notify_submitted
+    notify_submitted(record)
+    return JsonResponse({'request': serialize(record)})
 
 
 @endpoint(['POST'])
