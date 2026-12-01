@@ -114,11 +114,13 @@ class FirebaseInvitationTests(TransactionTestCase):
     def test_recipient_and_global_limits_persist(self):
         self.invite()
         TenantInvitation.objects.update(status='revoked')
+        self.invite()  # One deliberate resend is permitted; no automatic retry.
+        TenantInvitation.objects.update(status='revoked')
         self.assertEqual(self.post(self.url, {'email':self.tenant.email}).status_code,409)
-        self.assertEqual(self.send.call_count,1)
+        self.assertEqual(self.send.call_count,2)
         database().invitation_email_usage.update_one({'_id':f'global:{timezone.now():%Y-%m-%d}'},{'$set':{'count':5}})
         self.assertEqual(self.post(self.url, {'email':'other@example.com'}).status_code,409)
-        self.assertEqual(TenantInvitation.objects.count(),1)
+        self.assertEqual(TenantInvitation.objects.count(),2)
 
     def test_expired_revoked_wrong_email_and_manager_removal(self):
         raw = self.invite()

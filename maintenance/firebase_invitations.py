@@ -45,7 +45,7 @@ def reserve_attempt(landlord_id, email, now, session):
     day = now.strftime('%Y-%m-%d')
     recipient = hashlib.sha256(email.encode()).hexdigest()
     for key, limit in [(f'global:{day}', settings.FIREBASE_INVITATION_DAILY_LIMIT),
-                       (f'landlord:{landlord_id}:{day}', 3), (f'recipient:{recipient}:{day}', 1)]:
+                       (f'landlord:{landlord_id}:{day}', 3), (f'recipient:{recipient}:{day}', 2)]:
         record = counters.find_one({'_id': key}, session=session)
         if record and record['count'] >= limit:
             raise Conflict('Invitation email limit reached. Do not retry today; no additional email was requested.')
