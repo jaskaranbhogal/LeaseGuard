@@ -1,6 +1,7 @@
+import EvidenceImage from './EvidenceImage';
 import { colors } from '../theme/colors';
 import React, { useCallback, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as api from '../services/maintenanceService';
 import Button from './Button';
@@ -339,7 +340,7 @@ function PrivatePhoto({ uri, index }: { uri: string; index: number }) {
   const [attempt, setAttempt] = useState(0);
   return (
     <View>
-      <Image
+      <EvidenceImage
         key={attempt}
         source={{ uri }}
         resizeMode="contain"

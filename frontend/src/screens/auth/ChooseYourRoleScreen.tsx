@@ -143,7 +143,7 @@ export default function ChooseYourRoleScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingHorizontal: spacing.lg },
+  container: { maxWidth: 560, flex: 1, paddingHorizontal: spacing.lg },
   screen: {
     flex: 1,
     justifyContent: 'space-between',

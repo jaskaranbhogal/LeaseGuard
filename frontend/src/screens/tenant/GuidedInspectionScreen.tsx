@@ -1,3 +1,4 @@
+import { allowGuidedGallery } from '../../utils/guidedCapturePolicy';
 import EvidenceImage from '../../components/EvidenceImage';
 import { layout } from '../../theme/layout';
 import StatusBadge from '../../components/StatusBadge';
@@ -96,6 +97,7 @@ export default function GuidedInspectionScreen({
     : '';
 
   async function pick(camera: boolean) {
+    if (!camera && !allowGuidedGallery) return;
     try {
       const result = await (camera ? launchCamera : launchImageLibrary)({
         mediaType: 'photo',
@@ -304,12 +306,14 @@ export default function GuidedInspectionScreen({
                       disabled={busy}
                       onPress={() => pick(true)}
                     />
-                    <ActionButton
-                      title="Choose from gallery"
-                      variant="secondary"
-                      disabled={busy}
-                      onPress={() => pick(false)}
-                    />
+                    {allowGuidedGallery && (
+                      <ActionButton
+                        title="Choose from gallery"
+                        variant="secondary"
+                        disabled={busy}
+                        onPress={() => pick(false)}
+                      />
+                    )}
                     {retryAsset && (
                       <ActionButton
                         title="Retry same photo"

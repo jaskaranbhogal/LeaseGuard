@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { colors } from './colors';
 import { spacing } from './spacing';
 import { typography } from './typography';
@@ -7,7 +7,7 @@ import { typography } from './typography';
 export const layout = StyleSheet.create({
   content: {
     width: '100%',
-    maxWidth: 560,
+    maxWidth: Platform.OS === 'web' ? 960 : 560,
     alignSelf: 'center',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,

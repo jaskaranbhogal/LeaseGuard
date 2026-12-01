@@ -286,7 +286,7 @@ export default function RegisterScreen({ navigation }: Props) {
   );
 }
 const styles = StyleSheet.create({
-  container: { paddingTop: 36, paddingBottom: spacing.xl, gap: 0 },
+  container: { maxWidth: 560, paddingTop: 36, paddingBottom: spacing.xl, gap: 0 },
   brand: {
     marginBottom: 2,
     fontSize: 20,
