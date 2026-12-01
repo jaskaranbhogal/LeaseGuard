@@ -1,9 +1,10 @@
 import svgr from 'vite-plugin-svgr';
+import { publicShellWorker } from './web/pwaBuild';
 import { defineConfig } from 'vite';
 import path from 'node:path';
 export default defineConfig({
   root: 'web',
-  plugins: [svgr({ include: '**/*.svg' })],
+  plugins: [svgr({ include: '**/*.svg' }), publicShellWorker()],
   resolve: {
     alias: [
       { find: /^react-native$/, replacement: 'react-native-web' },

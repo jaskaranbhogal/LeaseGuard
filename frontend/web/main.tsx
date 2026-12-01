@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { Alert } from 'react-native';
 import App from '../App';
+import PwaControls from './PwaControls';
 import './styles.css';
 // RN Web has no native Alert presenter. Keep existing actions and explicit choices.
 Alert.alert = (title, message, buttons) => {
@@ -28,4 +29,9 @@ Alert.alert = (title, message, buttons) => {
   document.body.append(dialog);
   dialog.showModal();
 };
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <>
+    <App />
+    <PwaControls />
+  </>,
+);

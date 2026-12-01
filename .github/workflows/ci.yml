@@ -184,6 +184,7 @@ jobs:
       - run: npm run build:web
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:web
+      - run: npm run test:pwa
 
   eval:
     name: Eval

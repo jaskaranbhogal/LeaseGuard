@@ -15,7 +15,8 @@
     "build:web": "vite build --config vite.config.ts",
     "preview:web": "vite preview --config vite.config.ts",
     "test:web": "playwright test --config web/playwright.config.ts",
-    "typecheck:web": "tsc --noEmit -p tsconfig.web.json"
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
+    "test:pwa": "playwright test --config web/pwa.playwright.config.ts"
   },
   "dependencies": {
     "@react-native-firebase/app": "26.2.0",
@@ -62,7 +63,7 @@
     "vite-plugin-svgr": "5.2.0"
   },
   "engines": {
-    "node": ">= 22.12.0"
+    "node": "22.x"
   },
   "overrides": {
     "@grpc/grpc-js": "1.13.6"
