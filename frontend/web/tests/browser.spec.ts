@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { guidedFixture } from '../../testFixtures/guided';
 const pageErrors = new WeakMap<Page, string[]>();
 async function fixtureLogin(page: Page, role: 'landlord' | 'tenant') {
   const email = `${role}@example.invalid`,
@@ -501,4 +502,72 @@ test.beforeEach(async ({ page }) => {
     errors.push(error.message);
     console.log('Synthetic page error:', error.message);
   });
+});
+
+test('guided camera review stays onscreen and saves the accepted photo', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'Deterministic synthetic camera is Chromium-only.',
+  );
+  await page.setViewportSize({ width: 390, height: 900 });
+  await fixtureLogin(page, 'tenant');
+  await expect(
+    page.getByRole('tab', { name: 'Settings', exact: true }),
+  ).toBeVisible();
+  const record = {
+    ...guidedFixture,
+    baseline_available: true,
+    baseline_photos: [
+      { id: 'baseline', step_id: 'step-0', slot: 0, state: 'ready' },
+    ],
+  };
+  const api = '**/api/guided-inspections/' + record.id + '/';
+  await page.route(api, route =>
+    route.fulfill({ json: { inspection: record } }),
+  );
+  await page.route(api + 'photos/baseline/**', route =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1ioAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+  let saved = false;
+  await page.route(api + 'photos/', async route => {
+    if (route.request().method() === 'POST') saved = true;
+    await route.fulfill({
+      json: {
+        inspection: {
+          ...record,
+          progress: 1,
+          revision: 1,
+          photos: [{ id: 'photo', step_id: 'step-0', slot: 0, state: 'ready' }],
+        },
+      },
+    });
+  });
+  await page.goto('/tenant/inspection/' + record.id);
+  await page
+    .getByRole('button', { name: 'Capture photo', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Take inspection photo' })
+    .getByRole('button', { name: 'Capture photo', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Use photo', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Review photo', exact: true }),
+  ).toBeInViewport();
+  await page
+    .getByRole('button', { name: 'Use this photo', exact: true })
+    .click();
+  await expect(
+    page.getByText('1 of 5 photos securely saved', { exact: false }),
+  ).toBeVisible();
+  expect(saved).toBe(true);
 });

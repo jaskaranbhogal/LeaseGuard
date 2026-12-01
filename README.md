@@ -1,3 +1,7 @@
+# LeaseGuard production access
+
+Web: **https://leaseguard-five.vercel.app**. See the [release handoff](docs/RELEASE.md) and [professor walkthrough](docs/PROFESSOR_DEMO.md) for installation, verification and remaining acceptance items.
+
 # LeaseGuard
 
 **Software Engineering Capstone | Group 4 | Farmingdale State College**

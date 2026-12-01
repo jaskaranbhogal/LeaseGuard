@@ -1,3 +1,5 @@
+> Current public website and final release status: [RELEASE.md](RELEASE.md). Historical Stage 1 restrictions below do not override later Stage 2/3 implementation.
+
 # Stage 1 deployment and verification
 
 > Stage 2 adds the [React Native Web application](WEB.md). The owner upgraded the

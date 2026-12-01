@@ -1,0 +1,161 @@
+# Production release handoff
+
+## Public services and scope
+
+- Web: **https://leaseguard-five.vercel.app** (Vercel Hobby, project `leaseguard`).
+- API: **https://leaseguard-api-dyrb.onrender.com/api** (existing Render 0.5 CPU / 512 MB plan).
+- Source: `feature/production-deployment`; main is unchanged. No stable release is published automatically.
+- [Professor walkthrough](PROFESSOR_DEMO.md). Earlier implementation evidence: [Stage 1](DEPLOYMENT.md), [Stage 2](WEB.md).
+
+Vercel uses root `frontend`, preset Other, Node 22, `npm ci`, `npm run build:web`,
+output `dist`. Its initial import attempted main and failed because main does not
+contain the web build. Production branch tracking was then set to the deployment
+branch and the reviewed `00f2c77` deployment succeeded. The assigned hostname is
+`leaseguard-five.vercel.app`, not the unavailable preferred hostname.
+
+Firebase project `leaseguard-9141a` authorizes exactly that production hostname.
+Render's `WEB_ALLOWED_ORIGINS` is exactly `https://leaseguard-five.vercel.app`;
+local development origins are no longer allowed against the production backend.
+Existing Firebase defaults and debug signing fingerprints were preserved. Browser
+requests retain SDK-managed ID tokens, cookie-free bearer transport, resource
+ownership checks and private/no-store images. Native cookie/CSRF handling remains.
+No wildcard origins, replacement services, public photo URLs or verification
+bypasses were introduced.
+
+Vercel requires **Test** and **Mobile Build Status** before production promotion.
+Those existing aggregates cover selected web/backend/evaluation and native checks;
+skipped, unaffected component jobs are handled by the aggregates. Repository
+branch protection is unchanged. Render retains **After CI Checks Pass**. The
+existing integrations deploy changes; no conflicting frontend deploy workflow or
+additional deployment credential was created.
+
+After the owner approves and merges the final PR, explicitly change Vercel
+Production Branch Tracking and Render branch (plus `render.yaml`) to `main`.
+Do not change those ahead of the merge. Confirm required checks before promoting
+the first main deployment. Keep preview protections on unrelated deployments.
+
+## PWA and production compatibility
+
+The manifest, 192/512px icons, separate maskable icon and iOS touch icon reuse the
+existing LeaseGuard logo and colors. Standalone mode and a small installation
+control are included. Safari instructions are supplied when no browser install
+prompt is offered.
+
+The generated service worker caches only a build-versioned allowlist of public
+bundled assets, icons and the offline connection page. It never writes API/auth
+responses, private images, user records or tokens to Cache Storage. Firebase's
+normal SDK authentication persistence is separate from service-worker caching.
+Online navigations use the network; failed offline navigations show a connection
+message. This is **not offline inspection support**. Only server-saved progress
+synchronizes across devices.
+
+Service worker scripts are served no-store. New workers notify the user to save
+their draft before activating/reloading; old public caches are removed on
+activation. Online HTML is not cached by the worker, so an old worker does not
+force an indefinitely stale application shell. PWA files and icons are excluded
+from SPA rewrites. CSP, frame denial, nosniff, referrer policy and camera(self)
+remain configured; popup-compatible COOP is retained.
+
+A production-only upload incompatibility was found during acceptance: `fetch(data:)`
+was blocked by CSP. Photo previews now decode directly into Blobs. The only new
+connect-src scheme is `blob:` for component-owned local Blob URLs; data-network
+fetching is not enabled. A browser regression applies the production connection
+policy before testing multipart upload.
+
+The shared photo-review modal now uses no slide animation on web. Measuring safe-area
+insets during the offscreen slide left its scroll viewport at zero height; the
+new browser test captures a synthetic photo, opens review in the viewport and
+saves it. Native slide animation and the existing visual design are preserved.
+
+Native guided inspections are now camera-only, matching web. Maintenance and
+baseline galleries remain available. Existing five-to-twenty-photo constraints,
+room coverage, revisions, locking and server image validation remain unchanged.
+Client source labels and browser/virtual cameras do not prove fresh capture;
+human review remains mandatory. No application redesign or new UI library was added.
+
+## Signed Android APK
+
+The release preserves `com.leaseguard.app`, uses version `1.0.0` / code 1, the
+existing hosted API and existing Firebase Android app. It is non-debuggable and
+contains armeabi-v7a, arm64-v8a, x86 and x86_64 libraries (minimum API 24).
+Launcher branding now uses the existing LeaseGuard logo and name.
+
+A dedicated RSA-3072 signing key was generated because only a debug key existed.
+Local key/config files are under ignored `secrets/android-release`, with directory
+mode 0700 and files 0600. They are never included in APKs or repository artifacts.
+Four dedicated repository Actions secrets contain the key, alias and passwords.
+The CLI credential is held in the macOS keyring; no GitHub token is committed.
+
+Public certificate fingerprints registered with Firebase:
+
+- SHA-1: `AF:D0:5E:67:49:4B:8F:62:B0:68:10:50:09:56:9E:74:D2:5E:BE:C9`
+- SHA-256: `70:31:55:9E:E9:2E:D1:73:5E:9B:14:80:21:75:00:83:E7:6E:10:70:62:5D:BA:74:BF:7D:C6:53:51:20:66:2D`
+
+The updated public `google-services.json` includes release and debug OAuth clients.
+Local output is ignored `dist-release/LeaseGuard-v1.0.0-android.apk`, accompanied
+by a SHA-256 file. A separately installed release emulator preserves the existing
+debug emulator/data. Installation, cold launch, real Firebase sign-in and the
+hosted tenant dashboard were verified. No physical Android installation or
+release Google popup is claimed.
+
+`.github/workflows/android-release.yml` is an explicitly triggered/reusable workflow and
+builds a signed universal APK regardless of changed paths. It fails closed unless
+both existing push workflows passed for the exact source SHA, checks the expected
+signing certificate/package/debug flag, uploads APK + checksum for 30 days, and
+removes runner key material. Before merge, dispatch the existing **Mobile Builds** workflow with `release_apk=true`:
+GitHub does not directly dispatch a new workflow until it exists on the default
+branch. This entry point calls the same signed build and does not rely on path
+selection. Release runs have separate concurrency so ordinary pushes do not cancel them.
+The separate **Publish Approved Release** workflow additionally requires `main`,
+a successful signed-artifact run on the exact source commit and the owner's
+`APPROVED_AFTER_MERGE` acknowledgement. Only its publication job has contents-write
+permission; publication has not been invoked.
+Actions artifact downloads require GitHub sign-in; an approved public GitHub Release
+will provide the professor with a direct APK download later.
+
+**Backup/recovery:** the owner must copy both private signing files into an encrypted
+password-manager attachment or encrypted offline backup kept separately from this
+Mac. GitHub secret values cannot be downloaded as a recovery mechanism. Restore
+that same key and alias for future updates; do not regenerate or rotate it casually.
+Check the restored certificate against the public SHA-256 above before building.
+A separate external backup destination was not supplied, so off-machine backup
+remains an owner action.
+
+## Verification and remaining operational limits
+
+- Backend regression: 196 passed in hosted CI; existing frontend: 162 passed.
+- Browser regression: 32 passed, four intentional non-Chromium synthetic-camera skips.
+- New production PWA/cache/offline checks: two passed (Chromium and WebKit).
+- Production-CSP upload regression: passed in Chromium, Firefox and WebKit locally.
+- CI selection/release gates: nine tests passed locally; workflow lint passed.
+- AI replay evaluation passed without provider requests; live acceptance is recorded separately.
+- Dependency audit: zero vulnerabilities; gRPC and cross-spawn fixes preserved.
+- Production web build succeeds; approximately 923 KB JS / 281 KB gzip, with the
+  existing non-fatal chunk-size warning.
+
+Browser Google sign-in, desktop uploads and webcam access were personally verified
+by the owner on localhost at the end of Stage 2. Production physical-device and
+Google checks must be reported separately. Automated camera streams are synthetic,
+not evidence of physical iPhone/Android camera operation.
+
+Atlas still uses `leaseguard_render`, restricted to `readWrite` on
+`leaseguard_deployment`; a live connection-status check confirmed the role scope.
+The shared broad Atlas network allowlist was not removed or changed.
+
+The Resend sending setup remains restricted to its test sender/account owner.
+No owned verified domain was established or purchased. Existing normal-role,
+verified synthetic test accounts and associated records are reused for the
+professor; Stage 3 does not alter verification flags or weaken authorization.
+An authorized account-management credential for domain inventory was not available
+locally. Arbitrary-recipient invitations are not a release-tested capability.
+
+The commands `process_guided_inspections`, `send_password_resets --once`, and
+`cleanup_inspection_media --dry-run` were reviewed. A trusted always-on scheduler
+with durable concurrency protection is still required. Running a duplicate web
+process or copying broad database/mail credentials to a new runner was not used
+as a substitute. No paid worker/cron was purchased, no unauthenticated scheduling
+endpoint was exposed and no destructive photo cleanup was executed. Firebase's
+own reset delivery remains separate from the legacy Django reset queue.
+
+Vercel Hobby adds no subscription; the existing Render paid compute plan is retained.
+No domain purchase, billing upgrade, Apple enrollment or stable publication occurred.

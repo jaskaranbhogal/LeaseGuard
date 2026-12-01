@@ -1,3 +1,5 @@
+> Stage 3 production status and PWA/Android changes are recorded in [RELEASE.md](RELEASE.md). The Stage 2 results below are historical; the owner subsequently confirmed Chrome Google sign-in, webcam and uploads.
+
 # React Native Web — Stage 2
 
 LeaseGuard reuses its existing React Native screens, navigation, theme, records and
