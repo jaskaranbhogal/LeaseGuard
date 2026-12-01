@@ -89,7 +89,13 @@ function BrowserNavigation() {
     },
   };
   return (
-    <NavigationContainer linking={linking}>
+    <NavigationContainer
+      linking={linking}
+      documentTitle={{
+        formatter: options =>
+          options?.title ? `${options.title} · LeaseGuard` : 'LeaseGuard',
+      }}
+    >
       <RootNavigator />
     </NavigationContainer>
   );

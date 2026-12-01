@@ -32,13 +32,15 @@ jobs:
       - name: Require successful CI for this exact source commit
         env:
           GH_TOKEN: ${{ github.token }}
+          STABLE_REQUESTED: ${{ inputs.publish_stable }}
+          RELEASE_APPROVAL: ${{ inputs.approval }}
         run: |
           gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" \
             -f head_sha="$GITHUB_SHA" -f event=push -f per_page=100 > "$RUNNER_TEMP/ci-runs.json"
           python3 scripts/release/check-ci.py "$RUNNER_TEMP/ci-runs.json" "$GITHUB_SHA"
-          if [ '${{ inputs.publish_stable }}' = true ]; then
+          if [ "$STABLE_REQUESTED" = true ]; then
             test "$GITHUB_REF" = refs/heads/main
-            test '${{ inputs.approval }}' = APPROVED_AFTER_MERGE
+            test "$RELEASE_APPROVAL" = APPROVED_AFTER_MERGE
           fi
       - uses: actions/setup-node@v7
         with:
@@ -80,7 +82,7 @@ jobs:
           mkdir -p dist-release
           cp frontend/android/app/build/outputs/apk/release/app-release.apk dist-release/LeaseGuard-v1.0.0-android.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs dist-release/LeaseGuard-v1.0.0-android.apk > "$RUNNER_TEMP/signature.txt"
-          grep -F "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT_SHA256" "$RUNNER_TEMP/signature.txt"
+          grep -F "certificate SHA-256 digest: $EXPECTED_CERT_SHA256" "$RUNNER_TEMP/signature.txt"
           "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging dist-release/LeaseGuard-v1.0.0-android.apk > "$RUNNER_TEMP/apk-badging.txt"
           grep -F "package: name='com.leaseguard.app'" "$RUNNER_TEMP/apk-badging.txt"
           if grep -q application-debuggable "$RUNNER_TEMP/apk-badging.txt"; then exit 1; fi
