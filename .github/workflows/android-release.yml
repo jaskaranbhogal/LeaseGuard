@@ -2,15 +2,16 @@ name: Android Release
 
 on:
   workflow_dispatch:
-    inputs:
-      publish_stable:
-        description: Publish stable release only after owner approves and merges the final PR
-        type: boolean
-        default: false
-      approval:
-        description: For stable publication only, type APPROVED_AFTER_MERGE
-        type: string
-        default: ''
+  workflow_call:
+    secrets:
+      LEASEGUARD_ANDROID_KEYSTORE_BASE64:
+        required: true
+      LEASEGUARD_ANDROID_STORE_PASSWORD:
+        required: true
+      LEASEGUARD_ANDROID_KEY_ALIAS:
+        required: true
+      LEASEGUARD_ANDROID_KEY_PASSWORD:
+        required: true
 
 permissions:
   contents: read
@@ -32,16 +33,10 @@ jobs:
       - name: Require successful CI for this exact source commit
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE_REQUESTED: ${{ inputs.publish_stable }}
-          RELEASE_APPROVAL: ${{ inputs.approval }}
         run: |
           gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" \
             -f head_sha="$GITHUB_SHA" -f event=push -f per_page=100 > "$RUNNER_TEMP/ci-runs.json"
           python3 scripts/release/check-ci.py "$RUNNER_TEMP/ci-runs.json" "$GITHUB_SHA"
-          if [ "$STABLE_REQUESTED" = true ]; then
-            test "$GITHUB_REF" = refs/heads/main
-            test "$RELEASE_APPROVAL" = APPROVED_AFTER_MERGE
-          fi
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -97,22 +92,3 @@ jobs:
       - name: Remove runner signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/leaseguard-release.jks"
-  publish:
-    needs: signed-apk
-    if: inputs.publish_stable && inputs.approval == 'APPROVED_AFTER_MERGE' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: LeaseGuard-v1.0.0-android
-          path: release
-      - name: Publish owner-approved stable release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh release create v1.0.0 release/* --repo "$GITHUB_REPOSITORY"
-          --target "$GITHUB_SHA" --title "LeaseGuard v1.0.0"
-          --notes "Owner-approved production release. Verify the attached SHA-256 checksum before Android installation."

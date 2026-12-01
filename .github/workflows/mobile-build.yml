@@ -12,12 +12,17 @@ on:
         description: Run every native build regardless of changed paths
         type: boolean
         default: true
+      release_apk:
+        description: Build the signed universal release artifact (requires successful push CI)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: mobile-build-${{ github.workflow }}-${{ github.ref }}
+  group: mobile-build-${{ github.workflow }}-${{ github.ref }}-${{ inputs.release_apk && 'release' || 'checks' }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +39,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: changes
-        run: python3 scripts/ci_changes.py
+        env:
+          RELEASE_APK: ${{ inputs.release_apk }}
+        run: |
+          if [ "$RELEASE_APK" = true ]; then
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+            echo "android=false" >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/ci_changes.py
+          fi
 
   android:
     name: Android Build
@@ -140,10 +153,20 @@ jobs:
           CODE_SIGNING_ALLOWED=NO
           build
 
+  release:
+    name: Signed Android Release
+    if: github.event_name == 'workflow_dispatch' && inputs.release_apk
+    uses: ./.github/workflows/android-release.yml
+    secrets:
+      LEASEGUARD_ANDROID_KEYSTORE_BASE64: ${{ secrets.LEASEGUARD_ANDROID_KEYSTORE_BASE64 }}
+      LEASEGUARD_ANDROID_STORE_PASSWORD: ${{ secrets.LEASEGUARD_ANDROID_STORE_PASSWORD }}
+      LEASEGUARD_ANDROID_KEY_ALIAS: ${{ secrets.LEASEGUARD_ANDROID_KEY_ALIAS }}
+      LEASEGUARD_ANDROID_KEY_PASSWORD: ${{ secrets.LEASEGUARD_ANDROID_KEY_PASSWORD }}
+
   status:
     name: Mobile Build Status
     if: always()
-    needs: [changes, android, ios]
+    needs: [changes, android, ios, release]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -155,5 +178,5 @@ jobs:
           CI_NEEDS: ${{ toJSON(needs) }}
           CI_EXPECTED: >-
             {"changes":"true","android":"${{ needs.changes.outputs.android }}",
-            "ios":"${{ needs.changes.outputs.ios }}"}
+            "ios":"${{ needs.changes.outputs.ios }}","release":"${{ github.event_name == 'workflow_dispatch' && inputs.release_apk }}"}
         run: python3 scripts/ci_status.py
