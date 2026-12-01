@@ -355,18 +355,19 @@ checks. Web paths have a reserved output; there is no Stage 2 web implementation
 The inspected active [Protect main ruleset](https://github.com/jaskaranbhogal/LeaseGuard/settings/rules/24912861)
 requires **React Native Checks**, **Django Checks**, **Test**, and **Eval**, plus an
 up-to-date branch and pull-request rules. These required names remain unchanged;
-the ruleset was not edited. Conditional jobs may intentionally report skipped,
+the original rollout did not edit the ruleset. With subsequent owner approval,
+**Mobile Build Status** is now also required, with GitHub Actions as its source.
+The public API readback exactly matched the original configuration plus this
+one check: review rules, up-to-date requirement, targeting, enforcement and
+bypass actors were unchanged. Conditional jobs may intentionally report skipped,
 which GitHub accepts, while the always-running **Test** job checks actual selection
 against every dependent result. **Mobile Build Status** similarly checks both
 native jobs. A required job that fails, cancels, disappears or unexpectedly skips
 fails its aggregate. A detection job failure also fails the gate.
 
-Native checks are not currently in the main ruleset. Adding **Mobile Build Status**
-as an additional required check is recommended after a successful run, subject to
-owner approval; do not remove any existing checks. The owner subsequently approved
-this addition. It is selected in the GitHub editor, but Save requires GitHub
-Confirm access; the public API still returns only the four original checks.
-The update is pending authentication, not reported as saved. Render's After CI Checks Pass
+The owner approved and completed GitHub access confirmation for the additional
+native gate. The saved Protect main ruleset now requires all five checks.
+Render's After CI Checks Pass
 must wait for both workflows, not only the Deploy policy marker. Future release
 builds must be explicit Stage 3 jobs independent of changed-file detection.
 
@@ -621,8 +622,11 @@ the invitation receipt does not prove those paths.
 
 The successful local all-ABI Android build includes the dependency patch. The
 successful latest iOS CI includes the keychain fix. A cancelled superseded run
-is not counted as a successful native build. Final documentation-only CI is
-checked separately after push. A final hosted rerun passed all ten existing
+is not counted as a successful native build. The `32b1ecf` documentation-only push passed both
+[general CI](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46574584269)
+and [native aggregation](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/46574584188);
+all costly jobs correctly skipped. Render deployment `dep-dc74kh8ae00c73anqdfg`
+was observed Live on `32b1ecf`, with migrations verified. A final hosted rerun passed all ten existing
 workflow groups, reusing the saved Gemini result instead of making a new
 comparison. A scan of all 329 tracked files found zero exact private-provider
 credential or private-key matches (public native Firebase configuration excluded).
@@ -658,7 +662,8 @@ Dynamic residential addresses need a coordinated update process or fixed VPN;
 shared regional Render ranges are not per-service isolation. The deployed
 `leaseguard_render` user is limited to readWrite on leaseguard_deployment; the
 scoped credential was verified earlier and was not replaced with the broad team
-credential. No network entry or branch protection was changed.
+credential. No Atlas network entry was changed. The separately approved branch-protection
+addition is recorded above.
 
 ### Native test boundaries
 
@@ -745,7 +750,7 @@ native integration calls, accessibility tests, builds and physical-device tests.
 
 Remaining operator actions:
 
-- Complete interactive Google and Firebase reset delivery/link checks with
+- Complete interactive Google and Firebase reset-link/password-change checks with
   the authorized test account; keep passwords and action links out of chat/logs.
 - Complete camera-only guided capture on physical hardware after valid existing
   device signing is available. Simulator camera limitations were not bypassed.
@@ -755,9 +760,8 @@ Remaining operator actions:
   before enabling recurring processing; the current proposal is not an active cron.
 - Supply teammate/integration egress addresses and approve replacement of Atlas's
   existing 0.0.0.0/0. No shared connection was removed during testing.
-- Finish GitHub Confirm access to save the approved Mobile Build Status addition
-  to Protect main. All four original checks, reviews and other rules are retained
-  in the pending editor; the public ruleset still has the original four checks.
+- Mobile Build Status is now required in Protect main; no further operator
+  action is needed for this approved protection change.
 
 The complete change inventory is above, and current commits/push/CI evidence is
 recorded at handoff. All changes remain on feature/production-deployment. Main is
