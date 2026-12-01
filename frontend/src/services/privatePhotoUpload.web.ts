@@ -3,7 +3,20 @@ import { API_BASE_URL, ApiError, authorizationHeaders } from './api.web';
 export async function assetBlob(asset: Asset): Promise<Blob> {
   if (!asset.uri || !/^(blob:|data:image\/)/.test(asset.uri))
     throw new ApiError('Choose or capture a valid photo.');
-  const blob = await (await fetch(asset.uri)).blob();
+  // FileReader/camera assets are data URLs. Decode directly: fetch(data:) is
+  // blocked by the production connect-src policy and would never reach upload.
+  let blob: Blob;
+  if (asset.uri.startsWith('data:')) {
+    const match = /^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(
+      asset.uri,
+    );
+    if (!match || match[2].length > 12 * 1024 * 1024)
+      throw new ApiError('Use a JPEG or PNG photo up to 8 MB.');
+    const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
+    blob = new Blob([bytes], { type: match[1] });
+  } else {
+    blob = await (await fetch(asset.uri)).blob();
+  }
   if (
     !['image/jpeg', 'image/png'].includes(blob.type) ||
     !blob.size ||

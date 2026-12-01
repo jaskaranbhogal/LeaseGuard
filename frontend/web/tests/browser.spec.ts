@@ -417,6 +417,13 @@ test('multipart web upload uses the Firebase header and preserves photo fields',
   await expect(
     page.getByText('No assigned inspections yet', { exact: true }),
   ).toBeVisible();
+  await page.evaluate(() => {
+    const policy = document.createElement('meta');
+    policy.httpEquiv = 'Content-Security-Policy';
+    policy.content =
+      "connect-src 'self' blob: https://leaseguard-api-dyrb.onrender.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com";
+    document.head.append(policy);
+  });
   let uploaded = false;
   await page.route(
     '**/api/maintenance/synthetic-draft/photos/',
