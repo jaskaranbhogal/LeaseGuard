@@ -10,7 +10,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 from firebase_admin.exceptions import FirebaseError
 from accounts.views import rate_limit
-from maintenance.firebase_invitations import check_existing_provider
+from maintenance import firebase_invitations
 from maintenance.models import TenantInvitation, Property, UnitAssignment
 from maintenance.store import Conflict
 
@@ -30,7 +30,7 @@ def preflight(request):
             email=email.strip().lower(), status='pending', expires_at__gt=timezone.now()).select_related('unit').first()
         if not invite or not Property.objects.filter(pk=invite.unit.property_id, managers=invite.invited_by_id).exists() or UnitAssignment.objects.filter(unit=invite.unit, active=True).exists():
             return JsonResponse({'detail': 'Invitation is invalid, expired, unavailable or already used.'}, status=409)
-        uid = check_existing_provider(invite.email)
+        uid = firebase_invitations.check_existing_provider(invite.email)
         # Mongo raw metadata is intentionally additive; old invitations retain their code flow.
         from maintenance.housing import coll
         metadata = coll(TenantInvitation).find_one({'_id': invite.pk})

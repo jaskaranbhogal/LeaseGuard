@@ -8,6 +8,14 @@ Private snapshot BSON backups of both databases are under ignored `secrets/data-
 
 Both backups restored into new isolated databases `leaseguard_validation_src_261201` and `leaseguard_validation_dst_261201`. Document fingerprints matched exactly. Original/deployment collections and index definitions were retained. Isolated validation detected the same identity conflict as the live read-only plan; live writes are blocked.
 
+## Approved isolated canonical mapping
+
+The owner approved retaining the hosted same-UID landlord as canonical **for isolated validation only**. A private explicit mapping now validates equal UID/email and role, refuses privileged/inactive mappings, distinct usable source passwords and explicit source permission grants, and remaps only classified reference fields. Unclassified embedded references fail closed. The two duplicate accounts both had unusable Django passwords; the independent legacy account retains its hash unchanged.
+
+The mapped isolated plan applied **16 inserts: 15 application documents and one identity-alias audit document**, with zero conflicts. The three duplicate user/profile/identity documents are represented by the canonical hosted identity and an audit record retaining their original IDs and hashes; the untouched source and BSON backups retain their complete original documents. All other source document IDs remain unchanged. No existing destination document is updated. The audit collection is `leaseguard_identity_aliases`.
+
+Every existing restored destination document and every mapped application document was verified byte-for-byte by canonical BSON-aware fingerprint. Embedded Cloudinary references and histories were preserved; this does not claim a new live photo-download test. A repeat plan reports zero inserts and zero conflicts. Django role/ownership and existing UID lookups are checked against the isolated result; actual original-user production login awaits approved live cutover. **Live consolidation remains unapproved and unexecuted.**
+
 ## Inventory at initial audit
 
 | Collection | Original | Hosted | Proposed missing | Handling |
@@ -70,15 +78,15 @@ venv/bin/python scripts/data_preservation.py plan \
   --directory secrets/data-preservation/new-review
 ```
 
-Eight synthetic safety tests cover BSON/ID/hash preservation, repeatability, destination protection, identity/email collisions, foreign keys, temporary records, actual partial uniqueness and unknown collections. Both real backup restores and isolated-copy dry runs were also performed. Conflict refusal is a successful safety check; it is not a successful migration.
+Sixteen migration/cutover safety tests cover BSON/ID/hash preservation, repeatability, destination protection, identity/email collisions, foreign keys, temporary records, actual partial uniqueness unknown collections, approved canonical mapping, embedded reference classification, password/permission preservation and the disabled-by-default write pause. Both real backup restores and isolated-copy dry runs were also performed. Conflict refusal is a successful safety check; it is not a successful migration.
 
 ## Required owner decision and cutover procedure
 
-1. Review the private duplicate-identity details and approve a precise canonical-account/reference mapping. Resolving this conflict is not included in a generic approval to insert records.
-2. Implement and validate only the approved mapping on isolated copies, preserving hosted records and keeping an audit of any remapped identifiers. Recheck legacy password/provider preservation.
-3. Arrange a short write pause on **both** applications; stop background mutation tasks and coordinate teammates. Do not rely on a UI banner alone.
+1. The isolated canonical-account mapping is approved and validated. Review the final private plan, refreshed counts and digest; approval for the isolated copy does not authorize live application.
+2. Recheck live Firebase UID/email mappings read-only and preserve the approved mapping file. Do not broaden it to any other account.
+3. Coordinate a short write pause on **both** applications and stop background mutation tasks. Hosted `DATA_MIGRATION_WRITE_PAUSED=true` rejects unsafe HTTP methods, including admin/auth mutations, while health and safe reads remain available. It is **false by default and has not been enabled**. Wait for in-flight writes to drain; separately stop original-database writers/teammate clients. This middleware does not stop direct database scripts or old application versions. Do not rely on a UI banner alone.
 4. Take fresh consistent backups and verify source/target schema and plan fingerprints. Obtain owner approval for the exact final counts and plan digest.
 5. Apply the reviewed insert-only plan in one majority-write transaction while writes remain paused. Any error aborts the transaction.
-6. Verify original and hosted accounts, role-scoped records, existing UID login/linking, private image references and historical decisions before resuming writes. Keep the original database intact.
+6. Verify BSON data, role-scoped records, UID mappings, private references and historical decisions. Set the hosted pause back to false and coordinate resuming original writers, then test representative supported sign-ins. Record pause state even on failure; do not leave the application paused accidentally. Keep the original database intact.
 
 Before commit, aborting the transaction is rollback. After commit, do not blindly restore an old database over newer writes. Keep writes paused, preserve a post-cutover snapshot, and restore backups to another isolated database for recovery. Any removal of inserted records or replacement of the live database requires a separately reviewed recovery plan and owner approval. There is no automatic destructive rollback command.

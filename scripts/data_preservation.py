@@ -5,6 +5,7 @@ replaces or updates an application record. Live apply requires a reviewed plan
 fingerprint and explicit --approved-live-cutover; stop application writes first.
 """
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -29,7 +30,7 @@ TEMPORARY = {'django_session', 'accounts_passwordresetrequest', 'maintenance_api
              'inspection_ai_usage', 'leaseguard_deployment_locks', 'invitation_email_usage'}
 METADATA = {'django_migrations', 'django_content_type', 'auth_permission', 'django_admin_log'}
 MODELS = {m._meta.db_table: m for m in apps.get_models(include_auto_created=True)}
-DURABLE = set(MODELS) - TEMPORARY - METADATA | {'inspection_comparisons'}
+DURABLE = set(MODELS) - TEMPORARY - METADATA | {'inspection_comparisons', 'leaseguard_identity_aliases'}
 
 
 def fingerprint(value):
@@ -97,6 +98,57 @@ def normalized(name, doc):
     return doc, missing
 
 
+
+def remap_accounts(source, destination, mapping):
+    """Apply only the owner's explicit same-verified-UID canonical-account map.
+
+    This is a pure transformation of proposed inserts, never a database update.
+    Existing destination users/profiles/credentials are never replaced.
+    """
+    source = copy.deepcopy(source)
+    reference_keys = {'user_id', 'owner_id', 'landlord_id', 'tenant_id', 'recipient_id',
+                      'verified_by_id', 'invited_by_id', 'responded_by_id', 'ended_by_id', 'actor',
+                      'actor_id', 'approved_by', 'approved_by_id', 'created_by', 'owner'}
+    for alias in mapping['aliases']:
+        old, new = alias['source_user_id'], alias['destination_user_id']
+        src_ids = [d for d in source.get('accounts_firebaseidentity', []) if d['user_id'] == old]
+        dst_ids = [d for d in destination.get('accounts_firebaseidentity', []) if d['user_id'] == new]
+        if len(src_ids) != 1 or len(dst_ids) != 1:
+            raise ValueError('Canonical mapping requires exactly one identity on each side.')
+        a, b = src_ids[0], dst_ids[0]
+        if a['uid'] != b['uid'] or hashlib.sha256(a['uid'].encode()).hexdigest() != alias['firebase_uid_sha256'] or a['email'].casefold() != b['email'].casefold():
+            raise ValueError('Canonical mapping identity proof changed.')
+        users = [next(d for d in rows if d['_id'] == pk) for rows, pk in [(source['auth_user'], old), (destination['auth_user'], new)]]
+        profiles = [[d for d in db.get('accounts_accountprofile', []) if d['user_id'] == pk] for db, pk in [(source, old), (destination, new)]]
+        if any(len(rows) != 1 for rows in profiles) or profiles[0][0]['role'] != profiles[1][0]['role']:
+            raise ValueError('Canonical mapping roles require explicit review.')
+        if any(u.get('is_staff') or u.get('is_superuser') or not u.get('is_active') for u in users):
+            raise ValueError('Privileged or inactive account mapping requires explicit review.')
+        if not users[0]['password'].startswith('!') and users[0]['password'] != users[1]['password']:
+            raise ValueError('Mapping would discard a distinct usable legacy password hash.')
+        for name in ['auth_user_groups', 'auth_user_user_permissions']:
+            if any(d['user_id'] == old for d in source.get(name, [])):
+                raise ValueError('Explicit source account grants require separate review.')
+        ledger = {'_id': old, 'canonical_user_id': new, 'source_database': mapping['source_database'],
+                  'firebase_uid_sha256': alias['firebase_uid_sha256'],
+                  'source_identity_id': a['_id'], 'source_profile_id': profiles[0][0]['_id'],
+                  'source_user_hash': fingerprint(users[0]), 'source_identity_hash': fingerprint(a),
+                  'source_profile_hash': fingerprint(profiles[0][0]), 'mapping_approved_at': mapping['approved_at']}
+        source['auth_user'] = [d for d in source['auth_user'] if d['_id'] != old]
+        source['accounts_firebaseidentity'] = [d for d in source['accounts_firebaseidentity'] if d['_id'] != a['_id']]
+        source['accounts_accountprofile'] = [d for d in source['accounts_accountprofile'] if d['user_id'] != old]
+        def transform(value, key=''):
+            if isinstance(value, dict): return {k: (v if k == '_id' else transform(v, k)) for k, v in value.items()}
+            if isinstance(value, list): return [transform(v, key) for v in value]
+            if value == old or value == str(old):
+                if key not in reference_keys: raise ValueError('Unclassified account reference requires explicit review: ' + key)
+                return new if isinstance(value, ObjectId) else str(new)
+            return value
+        source = {name: [transform(d) for d in rows] for name, rows in source.items()}
+        source.setdefault('leaseguard_identity_aliases', []).append(ledger)
+    return source
+
+
 def plan(source, destination, source_name, destination_name, indexes):
     proposed = {n: list(rows) for n, rows in destination.items()}
     report = {'source': source_name, 'destination': destination_name, 'collections': {}, 'conflicts': [],
@@ -156,6 +208,9 @@ def plan(source, destination, source_name, destination_name, indexes):
                 if key in seen and seen[key] != doc['_id']:
                     report['conflicts'].append({'collection': name, 'id': doc['_id'], 'other_id': seen[key], 'reason': 'unique_index_collision', 'index': index['name']})
                 seen[key] = doc['_id']
+    for doc in proposed.get('leaseguard_identity_aliases', []):
+        if fingerprint(doc.get('canonical_user_id')) not in ids.get('auth_user', set()):
+            report['conflicts'].append({'collection': 'leaseguard_identity_aliases', 'id': doc['_id'], 'reason': 'missing_canonical_account'})
     user_ids = {str(d['_id']) for d in proposed.get('auth_user', [])}
     for doc in proposed.get('inspection_comparisons', []):
         if doc.get('owner_id') not in user_ids:
@@ -206,6 +261,7 @@ def main():
     parser.add_argument('--destination', required=True)
     parser.add_argument('--directory', type=Path, required=True)
     parser.add_argument('--reviewed-digest')
+    parser.add_argument('--identity-map', type=Path, help='Private explicit canonical mapping, approved separately by the owner.')
     parser.add_argument('--approved-live-cutover', action='store_true')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
@@ -213,7 +269,12 @@ def main():
     if resolved.is_relative_to(root) and not resolved.is_relative_to(root / 'secrets'):
         parser.error('Database artifacts inside this checkout must be under ignored secrets/.')
     if args.source == args.destination: parser.error('Source and destination must differ.')
-    client = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=15000)
+    client = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=15000, connectTimeoutMS=10000, socketTimeoutMS=15000)
+    if args.command == 'apply' and args.identity_map:
+        if not args.reviewed_digest or (not args.destination.startswith('leaseguard_validation_') and not args.approved_live_cutover):
+            parser.error('Canonical live apply requires reviewed digest and owner-approved cutover.')
+        if 'leaseguard_identity_aliases' not in client[args.destination].list_collection_names():
+            client[args.destination].create_collection('leaseguard_identity_aliases')
     catalogs = {n: {c: list(client[n][c].list_indexes()) for c in client[n].list_collection_names()} for n in [args.source, args.destination]}
     if args.command == 'backup':
         args.directory.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -240,7 +301,17 @@ def main():
         with client.start_session() as session, session.start_transaction(read_concern=ReadConcern('snapshot'), write_concern=WriteConcern('majority')):
             src, dest = snapshot(client[args.source], session, catalogs[args.source]), snapshot(client[args.destination], session, catalogs[args.destination])
             indexes = catalogs[args.destination]
+            original_source_fingerprint = fingerprint(src)
+            mapping = json_util.loads(args.identity_map.read_text()) if args.identity_map else None
+            if mapping:
+                dest.setdefault('leaseguard_identity_aliases', [])
+                src = remap_accounts(src, dest, mapping)
             report = plan(src, dest, args.source, args.destination, indexes)
+            if mapping:
+                report['original_source_fingerprint'] = original_source_fingerprint
+                report['mapping_digest'] = fingerprint(mapping)
+                report.pop('digest')
+                report['digest'] = fingerprint(report)
             if args.command == 'plan':
                 private_json(args.directory / 'plan.json', report)
                 private_json(args.directory / 'summary.json', summary(report))

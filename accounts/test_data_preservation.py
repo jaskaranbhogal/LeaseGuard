@@ -63,3 +63,79 @@ class PreservationTests(unittest.TestCase):
 
     def test_unknown_collection_is_blocked(self):
         self.assertIn('unknown_collection_requires_review',[c['reason'] for c in self.plan({'unknown_private_data':[{'_id':ObjectId()}]})['conflicts']])
+
+class CanonicalMappingTests(unittest.TestCase):
+    def setUp(self):
+        import hashlib
+        self.old,self.new=ObjectId(),ObjectId()
+        self.a,self.b=ObjectId(),ObjectId()
+        self.profile_a,self.profile_b=ObjectId(),ObjectId()
+        def data(user_id, identity_id, profile_id):
+            account=user(user_id);account['password']='!unusable'
+            return {'auth_user':[account], 'accounts_firebaseidentity':[{'_id':identity_id,'user_id':user_id,'uid':'same-verified-uid','email':account['email'],'created_at':datetime(2026,1,1)}], 'accounts_accountprofile':[{'_id':profile_id,'user_id':user_id,'role':'landlord'}]}
+        self.source=data(self.old,self.a,self.profile_a)
+        self.destination=data(self.new,self.b,self.profile_b)
+        self.mapping={'source_database':'original','approved_at':datetime(2026,12,1),'aliases':[{'source_user_id':self.old,'destination_user_id':self.new,'firebase_uid_sha256':hashlib.sha256(b'same-verified-uid').hexdigest()}]}
+
+    def test_explicit_mapping_preserves_destination_and_original_document_ids(self):
+        original=copy.deepcopy(self.source);destination=copy.deepcopy(self.destination)
+        property_id,relation_id=ObjectId(),ObjectId()
+        self.source['maintenance_property']=[{'_id':property_id,'name':'Synthetic property','city':'','creation_key':None}]
+        self.source['maintenance_property_managers']=[{'_id':relation_id,'property_id':property_id,'user_id':self.old}]
+        mapped=m.remap_accounts(self.source,self.destination,self.mapping)
+        self.assertEqual(self.destination,destination)
+        self.assertEqual(mapped['auth_user'],[])
+        self.assertEqual(mapped['maintenance_property_managers'][0],{'_id':relation_id,'property_id':property_id,'user_id':self.new})
+        ledger=mapped['leaseguard_identity_aliases'][0]
+        self.assertEqual(ledger['_id'],self.old)
+        self.assertEqual(ledger['source_identity_id'],self.a)
+        self.assertEqual(ledger['source_profile_id'],self.profile_a)
+        self.assertEqual(self.source['auth_user'],original['auth_user'])
+        report=m.plan(mapped,self.destination,'source','target',{})
+        self.assertFalse(report['conflicts'])
+        for name,docs in report['insertions'].items():self.destination.setdefault(name,[]).extend(docs)
+        repeat=m.plan(m.remap_accounts(self.source,self.destination,self.mapping),self.destination,'source','target',{})
+        self.assertEqual(repeat['insertions'],{})
+        self.assertFalse(repeat['conflicts'])
+
+    def test_distinct_usable_password_is_never_discarded(self):
+        self.source['auth_user'][0]['password']='preserve-distinct-working-hash'
+        with self.assertRaisesRegex(ValueError,'password'):m.remap_accounts(self.source,self.destination,self.mapping)
+
+    def test_different_uid_or_role_requires_review(self):
+        self.destination['accounts_firebaseidentity'][0]['uid']='different-uid'
+        with self.assertRaisesRegex(ValueError,'identity proof'):m.remap_accounts(self.source,self.destination,self.mapping)
+        self.destination['accounts_firebaseidentity'][0]['uid']='same-verified-uid'
+        self.destination['accounts_accountprofile'][0]['role']='tenant'
+        with self.assertRaisesRegex(ValueError,'roles'):m.remap_accounts(self.source,self.destination,self.mapping)
+
+    def test_unknown_embedded_reference_blocks_instead_of_rewriting_content(self):
+        self.source['maintenance_property']=[{'_id':ObjectId(),'unknown_reference':str(self.old)}]
+        with self.assertRaisesRegex(ValueError,'Unclassified'):m.remap_accounts(self.source,self.destination,self.mapping)
+
+    def test_explicit_permission_grants_cannot_be_silently_combined(self):
+        self.source['auth_user_groups']=[{'_id':ObjectId(),'user_id':self.old,'group_id':ObjectId()}]
+        with self.assertRaisesRegex(ValueError,'grants'):m.remap_accounts(self.source,self.destination,self.mapping)
+
+from django.test import SimpleTestCase, RequestFactory, override_settings
+from django.http import HttpResponse
+from backend.migration_pause import MigrationWritePause
+
+
+class CutoverPauseTests(SimpleTestCase):
+    def test_normal_operation_is_unchanged(self):
+        with override_settings(DATA_MIGRATION_WRITE_PAUSED=False):
+            response=MigrationWritePause(lambda r:HttpResponse(status=204))(RequestFactory().post('/api/landlord/properties/'))
+        self.assertEqual(response.status_code,204)
+
+    def test_approved_pause_blocks_mutations_including_admin(self):
+        with override_settings(DATA_MIGRATION_WRITE_PAUSED=True):
+            for path in ['/api/landlord/properties/','/api/auth/firebase/session/','/admin/accounts/']:
+                response=MigrationWritePause(lambda r:HttpResponse(status=204))(RequestFactory().post(path))
+                self.assertEqual(response.status_code,503)
+                self.assertEqual(response['Retry-After'],'60')
+
+    def test_reads_and_health_remain_available(self):
+        with override_settings(DATA_MIGRATION_WRITE_PAUSED=True):
+            response=MigrationWritePause(lambda r:HttpResponse(status=204))(RequestFactory().get('/api/health/'))
+        self.assertEqual(response.status_code,204)

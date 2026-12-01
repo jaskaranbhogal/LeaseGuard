@@ -104,6 +104,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'accounts.web_auth.BrowserAPIMiddleware',
+    'backend.migration_pause.MigrationWritePause',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -319,3 +320,6 @@ WEB_ALLOWED_ORIGINS = tuple(v.strip() for v in os.environ.get(
 # Firebase sends tenant onboarding links; legacy email remains for old workflows.
 TENANT_INVITATION_DELIVERY = os.environ.get('TENANT_INVITATION_DELIVERY', 'firebase')
 FIREBASE_INVITATION_DAILY_LIMIT = min(5, max(0, int(os.environ.get('FIREBASE_INVITATION_DAILY_LIMIT', '5'))))
+
+# Enable only for an owner-approved, coordinated data cutover window.
+DATA_MIGRATION_WRITE_PAUSED = os.environ.get('DATA_MIGRATION_WRITE_PAUSED', 'false').lower() == 'true'

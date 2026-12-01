@@ -1,6 +1,6 @@
 # Production release handoff
 
-Stage 3B: [original data preservation and live-cutover approval](DATA_PRESERVATION.md) and [Firebase tenant invitations](FIREBASE_INVITATIONS.md). Original data has not been consolidated pending the reviewed identity-conflict decision. Normal tenant invitations now use Firebase email-link delivery; the older APK predates this change and a fresh signed artifact is required.
+Stage 3B: [original data preservation and live-cutover approval](DATA_PRESERVATION.md) and [Firebase tenant invitations](FIREBASE_INVITATIONS.md). The approved canonical mapping passed isolated migration validation; live consolidation still requires owner cutover approval. Normal tenant invitations now use Firebase email-link delivery; the older APK predates this change and a fresh signed artifact is required.
 
 ## Public services and scope
 

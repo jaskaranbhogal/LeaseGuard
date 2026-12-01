@@ -71,6 +71,7 @@ class FirebaseInvitationTests(TransactionTestCase):
         self.client.force_login(self.owner)
         self.send = self.enterContext(patch.object(provider, 'send_invitation', return_value='firebase-accepted'))
         self.lookup = self.enterContext(patch.object(provider, 'check_existing_provider', return_value='existing-tenant-uid'))
+        self.enterContext(patch.object(provider.auth, 'get_user_by_email', side_effect=AssertionError('Real provider lookup forbidden in invitation integration tests.')))
         self.claims = {'uid':'existing-tenant-uid', 'email':self.tenant.email, 'email_verified':True}
         self.enterContext(patch('accounts.web_auth.verify_firebase_id_token', side_effect=lambda token: self.claims))
 
