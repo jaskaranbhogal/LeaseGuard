@@ -16,7 +16,7 @@ from django_mongodb_backend import transaction
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.csrf import csrf_protect, csrf_exempt
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_POST
 from pymongo.errors import PyMongoError
@@ -422,6 +422,10 @@ def sign_out(request):
 @csrf_protect
 @rate_limit('reset', 5)
 def password_reset(request):
+    return _queue_password_reset(request)
+
+
+def _queue_password_reset(request):
     try:
         _, email = read_body(request)
     except ValidationError:
@@ -432,3 +436,14 @@ def password_reset(request):
     PasswordResetRequest.objects.create(email=email)
     return JsonResponse({'detail': 'If an eligible account exists, a reset email will be sent.',
                          'delivery': delivery}, status=202)
+
+
+@never_cache
+@require_POST
+@csrf_exempt
+@rate_limit('reset', 5)
+def web_password_reset(request):
+    """Anonymous mail request only: no cookies, identity or resource authority."""
+    if request.COOKIES or request.headers.get('Origin') not in settings.WEB_ALLOWED_ORIGINS:
+        return JsonResponse({'detail': 'Use the authorized browser reset form.'}, status=403)
+    return _queue_password_reset(request)

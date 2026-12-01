@@ -40,32 +40,56 @@ export function launchImageLibrary(
   options: ImageLibraryOptions,
 ): Promise<ImagePickerResponse> {
   return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('aria-label', 'Choose photos');
+    const heading = document.createElement('h2');
+    heading.textContent = 'Choose photos';
+    const label = document.createElement('label');
+    label.textContent = 'JPEG or PNG photos, up to 8 MB each';
     const input = document.createElement('input');
     input.type = 'file';
+    input.setAttribute('aria-label', 'Select JPEG or PNG photos');
     input.accept = 'image/jpeg,image/png';
     input.multiple = (options.selectionLimit || 1) > 1;
-    input.oncancel = () => {
-      input.remove();
-      resolve({ didCancel: true });
+    let closed = false;
+    const finish = (result: ImagePickerResponse) => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('pagehide', cancel);
+      dialog.close();
+      dialog.remove();
+      resolve(result);
     };
+    const cancel = () => finish({ didCancel: true });
     input.onchange = async () => {
+      if (!input.files?.length) return;
+      input.disabled = true;
       try {
-        resolve({
+        finish({
           assets: await Promise.all(
-            Array.from(input.files || [])
+            Array.from(input.files)
               .slice(0, options.selectionLimit || 1)
               .map(f => assetFrom(f, f.name)),
           ),
         });
       } catch (e) {
-        resolve({ errorCode: 'others', errorMessage: (e as Error).message });
-      } finally {
-        input.remove();
+        finish({ errorCode: 'others', errorMessage: (e as Error).message });
       }
     };
-    input.style.display = 'none';
-    document.body.append(input);
-    input.click();
+    // Keep a visible chooser until selection/cancellation. Some browsers close
+    // a programmatically opened hidden picker before asynchronous selection.
+    label.append(input);
+    const close = document.createElement('button');
+    close.textContent = 'Cancel';
+    close.onclick = cancel;
+    dialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      cancel();
+    });
+    window.addEventListener('pagehide', cancel);
+    dialog.append(heading, label, close);
+    document.body.append(dialog);
+    dialog.showModal();
   });
 }
 export function launchCamera(

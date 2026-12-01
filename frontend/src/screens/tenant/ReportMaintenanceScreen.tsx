@@ -1,3 +1,4 @@
+import Image from '../../components/PrivateImage';
 import Icon from '../../components/Icon';
 import Field from '../../components/Field';
 import StateCard from '../../components/StateCard';
@@ -14,7 +15,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,

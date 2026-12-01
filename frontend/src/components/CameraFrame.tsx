@@ -1,5 +1,6 @@
+import Image from './PrivateImage';
 import { colors } from '../theme/colors';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { typography } from '../theme/typography';
 
 type Props = {

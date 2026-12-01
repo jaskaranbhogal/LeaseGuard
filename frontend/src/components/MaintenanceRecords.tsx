@@ -1,4 +1,4 @@
-import EvidenceImage from './EvidenceImage';
+import Image from './PrivateImage';
 import { colors } from '../theme/colors';
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -340,7 +340,7 @@ function PrivatePhoto({ uri, index }: { uri: string; index: number }) {
   const [attempt, setAttempt] = useState(0);
   return (
     <View>
-      <EvidenceImage
+      <Image
         key={attempt}
         source={{ uri }}
         resizeMode="contain"

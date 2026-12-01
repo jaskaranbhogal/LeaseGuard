@@ -69,7 +69,7 @@ export async function requestPasswordReset(
   signal?: AbortSignal,
 ): Promise<ResetDelivery> {
   const result = await authPost<{ delivery: ResetDelivery }>(
-    '/auth/password-reset/',
+    '/auth/web/password-reset/',
     { email: email.trim() },
     signal,
   );

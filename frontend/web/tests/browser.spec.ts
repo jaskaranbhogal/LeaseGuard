@@ -80,6 +80,7 @@ async function fixtureLogin(page: Page, role: 'landlord' | 'tenant') {
     },
   );
   await page.goto('/');
+  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page
     .getByLabel('Password', { exact: true })
@@ -112,6 +113,7 @@ test('existing login design fits six mobile/tablet/desktop widths', async ({
   page,
 }, info) => {
   await page.goto('/');
+  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
   await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
   for (const width of [375, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -159,6 +161,7 @@ test('camera denial is visible; camera-only capture has no file chooser', async 
   page,
 }) => {
   await page.goto('/');
+  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
   await page.evaluate(async () => {
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
       configurable: true,
@@ -178,6 +181,7 @@ test('photo validation rejects invalid types and oversized files', async ({
   page,
 }) => {
   await page.goto('/');
+  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
   const result = await page.evaluate(async () => {
     const { validatePhoto } = await import('/imagePicker.ts');
     const messages = [];
@@ -207,6 +211,7 @@ test('synthetic webcam capture, retake and confirmation', async ({
   );
   await page.context().grantPermissions(['camera']);
   await page.goto('/');
+  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
   await page.evaluate(async () => {
     const { launchCamera } = await import('/imagePicker.ts');
     (window as unknown as { cameraResult: unknown }).cameraResult =
@@ -238,6 +243,7 @@ test('permitted file selection returns a validated photo preview', async ({
   page,
 }) => {
   await page.goto('/');
+  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
   const jpeg = await page.evaluate(async () => {
     const c = document.createElement('canvas');
     c.width = 32;
@@ -245,19 +251,26 @@ test('permitted file selection returns a validated photo preview', async ({
     c.getContext('2d')!.fillRect(0, 0, 32, 24);
     return c.toDataURL('image/jpeg').split(',')[1];
   });
-  const chooser = page.waitForEvent('filechooser');
   await page.evaluate(async () => {
     const picker = await import('/imagePicker.ts');
-    (window as unknown as { selected: unknown }).selected =
-      picker.launchImageLibrary({ mediaType: 'photo', selectionLimit: 1 });
+    const button = document.createElement('button');
+    button.textContent = 'Select synthetic photo';
+    button.onclick = () => {
+      (window as unknown as { selected: unknown }).selected =
+        picker.launchImageLibrary({ mediaType: 'photo', selectionLimit: 1 });
+    };
+    document.body.append(button);
   });
-  await (
-    await chooser
-  ).setFiles({
-    name: 'synthetic.jpg',
-    mimeType: 'image/jpeg',
-    buffer: Buffer.from(jpeg, 'base64'),
-  });
+  await page
+    .getByRole('button', { name: 'Select synthetic photo', exact: true })
+    .click();
+  await page
+    .getByLabel('Select JPEG or PNG photos', { exact: true })
+    .setInputFiles({
+      name: 'synthetic.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from(jpeg, 'base64'),
+    });
   const selected = await page.evaluate(
     async () =>
       await (
@@ -268,9 +281,184 @@ test('permitted file selection returns a validated photo preview', async ({
         }
       ).selected,
   );
+  expect(selected).toHaveProperty('assets');
   expect(selected.assets[0]).toMatchObject({
     type: 'image/jpeg',
     width: 32,
     height: 24,
+  });
+});
+
+test('private baseline image retries with bearer auth and is revoked on logout', async ({
+  page,
+}) => {
+  await fixtureLogin(page, 'tenant');
+  await expect(
+    page.getByText('No assigned inspections yet', { exact: true }),
+  ).toBeVisible();
+  const jpeg = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 24;
+    return c.toDataURL('image/jpeg').split(',')[1];
+  });
+  await page.route(
+    '**/api/guided-inspections/units/fixture-unit/approved-baseline/',
+    route =>
+      route.fulfill({
+        json: {
+          baseline: {
+            id: 'baseline',
+            unit_id: 'fixture-unit',
+            unit: '101',
+            property: 'Synthetic house',
+            approved_at: new Date().toISOString(),
+            template_version: 1,
+            photos: [
+              {
+                id: 'photo',
+                room: 'Entry',
+                step_id: 'entry',
+                slot: 0,
+                state: 'ready',
+              },
+            ],
+          },
+        },
+      }),
+  );
+  let attempts = 0;
+  await page.route(
+    '**/api/guided-inspections/units/fixture-unit/approved-baseline/baseline/photos/photo/',
+    async route => {
+      expect(route.request().headers().authorization).toMatch(/^Bearer /);
+      expect(route.request().headers().cookie).toBeUndefined();
+      attempts++;
+      if (attempts === 1)
+        await route.fulfill({
+          status: 503,
+          json: { detail: 'Synthetic outage' },
+        });
+      else
+        await route.fulfill({
+          contentType: 'image/jpeg',
+          body: Buffer.from(jpeg, 'base64'),
+        });
+    },
+  );
+  await page.goto('/tenant/baseline/fixture-unit');
+  await expect(
+    page.getByText('Photo unavailable', { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Retry Entry photo', exact: true })
+    .click();
+  const image = page.locator('img[src^="blob:"]').first();
+  await expect(image).toBeAttached();
+  const blobUrl = await image.getAttribute('src');
+  expect(attempts).toBe(2);
+  await page.goto('/tenant/settings');
+  await page.getByText('Log out', { exact: true }).click();
+  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(async uri => {
+      try {
+        await fetch(uri!);
+        return false;
+      } catch {
+        return true;
+      }
+    }, blobUrl),
+  ).toBe(true);
+});
+
+test('cancelled camera request stops a late permission stream', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await page.evaluate(async () => {
+    const state = window as unknown as {
+      releaseCamera: () => void;
+      stopped: number;
+      cameraResult: unknown;
+    };
+    state.stopped = 0;
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      configurable: true,
+      value: () =>
+        new Promise(resolve => {
+          state.releaseCamera = () =>
+            resolve({ getTracks: () => [{ stop: () => state.stopped++ }] });
+        }),
+    });
+    const picker = await import('/imagePicker.ts');
+    state.cameraResult = picker.launchCamera({ mediaType: 'photo' });
+  });
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.evaluate(() => {
+    (window as unknown as { releaseCamera: () => void }).releaseCamera();
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { stopped: number }).stopped),
+    )
+    .toBe(1);
+});
+
+test('multipart web upload uses the Firebase header and preserves photo fields', async ({
+  page,
+}) => {
+  await fixtureLogin(page, 'tenant');
+  await expect(
+    page.getByText('No assigned inspections yet', { exact: true }),
+  ).toBeVisible();
+  let uploaded = false;
+  await page.route(
+    '**/api/maintenance/synthetic-draft/photos/',
+    async route => {
+      const r = route.request();
+      expect(r.headers().authorization).toMatch(/^Bearer /);
+      expect(r.headers().cookie).toBeUndefined();
+      expect(r.headers()['content-type']).toMatch(
+        /^multipart\/form-data; boundary=/,
+      );
+      const body = r.postDataBuffer()!.toString('latin1');
+      expect(body).toContain('name="photo"');
+      expect(body).toContain('name="revision"');
+      uploaded = true;
+      await route.fulfill({
+        json: {
+          request: {
+            id: 'synthetic-draft',
+            photos: [{ id: 'saved', state: 'ready' }],
+          },
+        },
+      });
+    },
+  );
+  const modulePath =
+    '/@fs' + process.cwd() + '/src/services/privatePhotoUpload.web.ts';
+  const saved = await page.evaluate(async url => {
+    const { privatePhotoUpload } = await import(url);
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 24;
+    return privatePhotoUpload(
+      '/maintenance/synthetic-draft/photos/',
+      {
+        uri: canvas.toDataURL('image/jpeg'),
+        type: 'image/jpeg',
+        fileName: 'synthetic.jpg',
+      },
+      { revision: '0' },
+      'request',
+      () => {},
+    );
+  }, modulePath);
+  expect(uploaded).toBe(true);
+  expect(saved).toMatchObject({
+    id: 'synthetic-draft',
+    photos: [{ state: 'ready' }],
   });
 });

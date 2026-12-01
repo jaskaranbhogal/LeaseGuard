@@ -68,3 +68,14 @@ class BrowserBearerTests(TestCase):
         # Supplying a new invalid header cannot fall back to another identity.
         self.verify.side_effect=FirebaseAuthenticationError()
         self.assertEqual(self.client.get('/api/auth/session/',**self.headers).status_code,401)
+
+    @override_settings(PASSWORD_RESET_DELIVERY='email')
+    def test_anonymous_legacy_reset_is_origin_scoped_and_never_cookie_authenticated(self):
+        from .models import PasswordResetRequest
+        route='/api/auth/web/password-reset/'
+        response=self.client.post(route, json.dumps({'email':'synthetic@example.invalid'}), content_type='application/json', HTTP_ORIGIN='http://localhost:5173')
+        self.assertEqual(response.status_code,202)
+        self.assertEqual(PasswordResetRequest.objects.count(),1)
+        self.assertEqual(self.client.post(route, '{}', content_type='application/json', HTTP_ORIGIN='https://evil.invalid').status_code,403)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post(route, '{}', content_type='application/json', HTTP_ORIGIN='http://localhost:5173').status_code,403)
