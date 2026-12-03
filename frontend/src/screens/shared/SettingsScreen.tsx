@@ -12,6 +12,7 @@ import {
   Switch,
   StatusBar,
   TouchableOpacity,
+  Linking,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useAuthRequest } from '../../utils/useAuthRequest';
@@ -20,6 +21,24 @@ const SWITCH_OFF = '#D1D5DB';
 const CHEVRON = colors.placeholder;
 const LOGOUT_BORDER = '#F04444';
 const LOGOUT_BACKGROUND = '#FFF5F5';
+const SUPPORT_EMAIL = 'leaseguard.testing@gmail.com';
+
+const HELP_TOPICS = [
+  {
+    question: 'Why do my notification settings reset?',
+    answer:
+      'Notification preferences are a preview for now, so they reset when you leave Settings.',
+  },
+  {
+    question: 'Where can I see my account details?',
+    answer: 'Tap Profile under Account to see your name, email, and role.',
+  },
+  {
+    question: 'How is my data used?',
+    answer:
+      'Open Privacy & Security, then Privacy Policy, to read how LeaseGuard handles your data.',
+  },
+];
 
 type SettingsScreenProps = {
   onPrivacySecurity?: () => void;
@@ -35,6 +54,7 @@ export default function SettingsScreen({
   const [inspectionReminders, setInspectionReminders] = useState(true);
   const [maintenanceUpdates, setMaintenanceUpdates] = useState(true);
   const [severityAlerts, setSeverityAlerts] = useState(true);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   return (
     <ScreenContainer style={styles.content}>
@@ -114,31 +134,38 @@ export default function SettingsScreen({
         />
       </View>
 
-      <Text style={[styles.sectionTitle, styles.appearanceSection]}>
-        APPEARANCE
-      </Text>
-
-      <View
-        style={styles.menuItem}
-        accessible
-        accessibilityLabel="Change Theme, unavailable in prototype"
-        accessibilityState={{ disabled: true }}
-      >
-        <Text style={styles.menuText}>Change Theme</Text>
-        <Text style={styles.unavailable}>Unavailable</Text>
-      </View>
-
       <Text style={[styles.sectionTitle, styles.supportSection]}>SUPPORT</Text>
 
-      <View
-        style={styles.menuItem}
-        accessible
-        accessibilityLabel="Help & Support, unavailable in prototype"
-        accessibilityState={{ disabled: true }}
+      <TouchableOpacity
+        style={[styles.menuItem, helpOpen && styles.menuItemOpen]}
+        onPress={() => setHelpOpen(open => !open)}
+        accessibilityRole="button"
+        accessibilityLabel="Help & Support"
+        accessibilityState={{ expanded: helpOpen }}
       >
         <Text style={styles.menuText}>Help & Support</Text>
-        <Text style={styles.unavailable}>Unavailable</Text>
-      </View>
+        <Text style={[styles.chevron, helpOpen && styles.chevronOpen]}>›</Text>
+      </TouchableOpacity>
+      {helpOpen ? (
+        <View style={styles.helpPanel}>
+          {HELP_TOPICS.map(topic => (
+            <View key={topic.question} style={styles.helpTopic}>
+              <Text style={styles.helpQuestion}>{topic.question}</Text>
+              <Text style={styles.helpAnswer}>{topic.answer}</Text>
+            </View>
+          ))}
+          <Text style={styles.helpQuestion}>Still need help?</Text>
+          <TouchableOpacity
+            onPress={() =>
+              Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => {})
+            }
+            accessibilityRole="link"
+            accessibilityLabel={`Email support at ${SUPPORT_EMAIL}`}
+          >
+            <Text style={styles.helpEmail}>{SUPPORT_EMAIL}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       <TouchableOpacity
         style={styles.menuItem}
         onPress={onPrivacySecurity}
@@ -173,38 +200,39 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
 
-  // 24px like Login, Register, Inspections, and Profile (Header defaults to 32).
+  // 24px like Login, Register, Inspections, and Profile (Header defaults to 26).
   title: { fontSize: 24 },
 
-  header: { marginBottom: spacing.lg },
+  header: { marginBottom: spacing.md },
 
+  // Sizes below match the shared screens (Notifications, dashboards).
   notice: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.label,
-    marginBottom: spacing.lg,
-  },
-
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: typography.semibold,
-    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.muted,
     marginBottom: spacing.md,
   },
 
-  notificationSection: { marginTop: spacing.lg },
-  appearanceSection: { marginTop: spacing.lg },
-  supportSection: { marginTop: spacing.lg },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: typography.semibold,
+    letterSpacing: 0.6,
+    color: colors.muted,
+    marginBottom: 10,
+  },
+
+  notificationSection: { marginTop: spacing.md },
+  supportSection: { marginTop: spacing.md },
 
   menuItem: {
-    minHeight: 64,
+    minHeight: 52,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    marginBottom: 14,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
+    borderColor: colors.cardBorder,
+    borderRadius: 16,
+    marginBottom: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     gap: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -214,33 +242,62 @@ const styles = StyleSheet.create({
   menuText: {
     flex: 1,
     flexShrink: 1,
-    fontSize: 17,
-    fontWeight: typography.regular,
-    color: colors.text,
+    fontSize: 15,
+    fontWeight: typography.medium,
+    color: colors.ink,
   },
 
-  unavailable: { fontSize: 12, color: colors.textSecondary },
+  menuItemOpen: { marginBottom: spacing.sm },
+
+  helpPanel: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    borderRadius: 16,
+    marginBottom: 10,
+    padding: 14,
+    gap: spacing.sm,
+  },
+
+  helpTopic: { gap: spacing.xs, marginBottom: spacing.xs },
+
+  helpQuestion: {
+    fontSize: 14,
+    fontWeight: typography.semibold,
+    color: colors.ink,
+  },
+
+  helpAnswer: { fontSize: 14, lineHeight: 20, color: colors.muted },
+
+  helpEmail: {
+    fontSize: 14,
+    fontWeight: typography.semibold,
+    color: colors.brand,
+  },
 
   chevron: {
-    fontSize: 39,
+    fontSize: 26,
     fontWeight: '300',
     color: CHEVRON,
-    lineHeight: 39,
+    lineHeight: 28,
   },
 
+  chevronOpen: { transform: [{ rotate: '90deg' }] },
+
   logoutButton: {
-    minHeight: 56,
-    borderRadius: 20,
+    minHeight: 48,
+    borderRadius: 16,
     borderWidth: 1.5,
     borderColor: LOGOUT_BORDER,
     backgroundColor: LOGOUT_BACKGROUND,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 36,
+    marginTop: spacing.lg,
   },
 
   error: {
-    fontSize: 18,
+    fontSize: 14,
+    lineHeight: 20,
     fontWeight: typography.semibold,
     color: colors.error,
   },

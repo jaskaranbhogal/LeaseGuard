@@ -108,7 +108,8 @@ export default function PrivacySecurityScreen() {
   );
 }
 
-// Sizes and spacing mirror SettingsScreen so the screens feel consistent.
+// Sizes and spacing mirror SettingsScreen and the shared screens
+// (Notifications, dashboards) so the screens feel consistent.
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: spacing.lg,
@@ -128,41 +129,40 @@ const styles = StyleSheet.create({
   infoCard: {
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    marginBottom: 14,
+    borderColor: colors.cardBorder,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
   },
 
   infoTitle: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: typography.semibold,
-    color: colors.text,
-    marginBottom: spacing.sm,
+    color: colors.ink,
+    marginBottom: spacing.xs,
   },
 
   infoText: {
     fontSize: 14,
     lineHeight: 20,
-    color: colors.label,
+    color: colors.muted,
   },
   consentCard: {
     flexDirection: 'column',
     alignItems: 'stretch',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   consentHeading: { flex: 0 },
 
   menuItem: {
-    minHeight: 64,
+    minHeight: 52,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    marginBottom: 14,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
+    borderColor: colors.cardBorder,
+    borderRadius: 16,
+    marginBottom: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     gap: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -172,22 +172,22 @@ const styles = StyleSheet.create({
   menuText: {
     flex: 1,
     flexShrink: 1,
-    fontSize: 17,
-    fontWeight: typography.regular,
-    color: colors.text,
+    fontSize: 15,
+    fontWeight: typography.medium,
+    color: colors.ink,
   },
 
   chevron: {
-    fontSize: 39,
+    fontSize: 26,
     fontWeight: '300',
     color: colors.placeholder,
-    lineHeight: 39,
+    lineHeight: 28,
   },
 
   disclaimer: {
     marginTop: spacing.sm,
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.muted,
   },
 });
