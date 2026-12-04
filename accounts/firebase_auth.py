@@ -1,12 +1,13 @@
 """Verify Firebase ID tokens for Django."""
 
+import json
 import logging
 import re
 from threading import Lock
 
 import firebase_admin
 import google.auth.exceptions
-from firebase_admin import auth
+from firebase_admin import auth, credentials
 from firebase_admin.exceptions import FirebaseError
 from django.conf import settings
 
@@ -32,8 +33,18 @@ def get_firebase_app():
         try:
             return firebase_admin.get_app()
         except ValueError:
+            credential = None
+            if settings.FIREBASE_ADMIN_SECRET_JSON:
+                try:
+                    config = json.loads(settings.FIREBASE_ADMIN_SECRET_JSON)
+                except (TypeError, ValueError):
+                    raise ValueError('Firebase Admin credentials are not valid JSON.') from None
+                if not isinstance(config, dict) or config.get('project_id') != settings.FIREBASE_PROJECT_ID:
+                    raise ValueError('Firebase Admin credential project does not match the configured project.')
+                credential = credentials.Certificate(config)
             return firebase_admin.initialize_app(
-                options={"projectId": settings.FIREBASE_PROJECT_ID}
+                credential=credential,
+                options={"projectId": settings.FIREBASE_PROJECT_ID, "httpTimeout": 10}
             )
 
 
@@ -53,6 +64,9 @@ def verify_firebase_id_token(id_token):
             id_token,
             app=_firebase_app(),
             check_revoked=True,
+            # Allow a small bounded issuer/server clock difference. Signature,
+            # project, expiry and revocation verification remain mandatory.
+            clock_skew_seconds=5,
         )
     except (
         FirebaseError,
@@ -65,6 +79,11 @@ def verify_firebase_id_token(id_token):
             'firebase_id_token_verification_failed exception_type=%s provider_code=%s',
             type(error).__name__,
             _safe_firebase_code(error),
+            extra={
+                'safe_event': 'firebase_id_token_verification_failed',
+                'safe_error_type': type(error).__name__,
+                'safe_provider_code': _safe_firebase_code(error),
+            },
         )
         raise FirebaseAuthenticationError(
             "Firebase ID token could not be verified."

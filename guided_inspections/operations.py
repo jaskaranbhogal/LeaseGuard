@@ -8,9 +8,11 @@ from .views import notify, notify_high_severity
 from . import store
 
 
-def reconcile(limit=200):
+def reconcile(limit=200, after=None, on_progress=None):
     processed = 0
-    for record in store.collection().find({}).sort('_id', 1).batch_size(limit):
+    for record in store.collection().find({'_id': {'$gt': after}} if after is not None else {}).sort('_id', 1).limit(limit).batch_size(limit):
+        if on_progress is not None:
+            on_progress(record['_id'])
         notify(record, 'A photo inspection has been assigned.', record['tenant_id'], 'assigned')
         for event in record['history']:
             if event['action'] == 'submitted':
@@ -21,6 +23,8 @@ def reconcile(limit=200):
         due = record['due_at']
         if timezone.is_naive(due):
             due = timezone.make_aware(due)
+        if due <= timezone.now() and record['status'] in {'assigned', 'draft', 'retake'}:
+            notify(record, 'Your photo inspection is due. Open it to complete the required photos.', record['tenant_id'], 'due:' + due.isoformat())
         days = record.get('recurrence_days', 0)
         if record['status'] == 'reviewed' and days and UnitAssignment.objects.filter(unit_id=record['unit_id'], tenant_id=record['tenant_id'], active=True).exists():
             # Reverify manager access before creating another assignment.

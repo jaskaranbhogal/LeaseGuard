@@ -73,3 +73,12 @@ yarn-error.log
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+# Public API override for local/hosted development; never commit LAN addresses.
+src/services/api.config.local.json
+
+# Web build and local public configuration
+dist/
+.env.local
+.env.*.local
+playwright-report/
+test-results/

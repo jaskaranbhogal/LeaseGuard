@@ -64,12 +64,16 @@ export async function uploadComparison(
   form.append('notes', notes.trim().slice(0, 1200));
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 35000);
+  const timer = setTimeout(() => controller.abort(), 120000);
   try {
     const response = await fetch(`${API_BASE_URL}/inspections/compare/`, {
       method: 'POST',
       credentials: 'include',
-      headers: { Accept: 'application/json', 'X-CSRFToken': csrfToken },
+      headers: {
+        Accept: 'application/json',
+        'X-CSRFToken': csrfToken,
+        Origin: new URL(API_BASE_URL).origin,
+      },
       body: form,
       signal: controller.signal,
     });

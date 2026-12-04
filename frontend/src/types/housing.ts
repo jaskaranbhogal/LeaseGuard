@@ -98,6 +98,7 @@ export type LandlordSnapshot = {
 };
 
 export type Invite = {
+  acceptanceMethod?: 'legacy-code' | 'firebase-link';
   previewLocked?: boolean;
   email: string;
   landlordId: string;

@@ -32,3 +32,12 @@ venv/
 
 # Generated local Django signing key
 .django-dev-secret
+/staticfiles/
+/tmp/
+**/*firebase-adminsdk*.json
+**/service-account*.json
+
+# Android release credentials and generated distribution artifacts
+*.jks
+*.p12
+/dist-release/

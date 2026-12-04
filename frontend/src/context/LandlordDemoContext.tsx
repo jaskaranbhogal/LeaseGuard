@@ -42,6 +42,12 @@ function invitationDeliveryMessage(state: LandlordState, unitId: string) {
   const delivery = state.properties
     .flatMap(property => property.units)
     .find(unit => unit.id === unitId)?.tenant?.delivery;
+  if (delivery === 'firebase-accepted')
+    return 'Firebase accepted the invitation email. Ask the tenant to check their inbox and spam folder; inbox delivery is not confirmed.';
+  if (delivery === 'quota-exceeded')
+    return 'Invitation created, but Firebase’s daily email quota was reached. Do not retry today.';
+  if (delivery === 'uncertain')
+    return 'Invitation created; email sending could not be confirmed. Check the inbox before requesting another email.';
   if (delivery === 'email-accepted')
     return 'Invitation email accepted by the mail server.';
   if (delivery === 'failed')

@@ -1,3 +1,4 @@
+import logo from '../../assets/logoSource';
 import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -38,7 +39,7 @@ export default function LoadingScreen({ onReady }: Props) {
     <SafeAreaView style={styles.container}>
       <View style={styles.brand}>
         <Image
-          source={require('../../assets/images/leaseguard-logo.png')}
+          source={logo}
           accessibilityLabel="LeaseGuard"
           onLoadEnd={() => setLogoReady(true)}
           style={[

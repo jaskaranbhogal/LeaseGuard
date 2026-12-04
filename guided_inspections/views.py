@@ -319,10 +319,16 @@ def action(request, inspection_id, action):
 
 @endpoint(['GET', 'POST'])
 def notifications(request):
-    authorized = InspectionNotification.objects.filter(recipient=request.user,
-        inspection__unit_id__in=list(units(request).values_list('pk', flat=True)))
+    allowed_units = list(units(request).values_list('pk', flat=True))
+    guided_scope = Q(inspection__unit_id__in=allowed_units)
     if role(request) == 'tenant':
-        authorized = authorized.filter(inspection__tenant=request.user)
+        guided_scope &= Q(inspection__tenant=request.user)
+    allowed = guided_scope
+    # Older native clients only understand inspection links. New clients opt in
+    # explicitly; never give an old APK an empty inspection target.
+    if role(request) == 'landlord' and request.GET.get('include_maintenance') == '1':
+        allowed |= Q(maintenance_request__unit_id__in=allowed_units)
+    authorized = InspectionNotification.objects.filter(recipient=request.user).filter(allowed)
     if request.method == 'POST':
         data = body(request)
         target = authorized.filter(event_key=data.get('id')).first()
@@ -331,7 +337,8 @@ def notifications(request):
             # update the recipient-scoped document by its primary key.
             InspectionNotification.objects.filter(pk=target.pk, recipient=request.user).update(read_at=timezone.now())
     records = authorized.order_by('-created_at')[:100]
-    return JsonResponse({'notifications': [dict(id=n.event_key, inspection_id=n.inspection.public_id, message=n.message,
+    return JsonResponse({'notifications': [dict(id=n.event_key, inspection_id=n.inspection.public_id if n.inspection_id else '',
+                                                maintenance_request_id=n.maintenance_request.public_id if n.maintenance_request_id else '', message=n.message,
                                                 created_at=n.created_at.isoformat(), read=n.read_at is not None) for n in records]})
 
 

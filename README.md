@@ -1,3 +1,7 @@
+# LeaseGuard production access
+
+Web: **https://leaseguard-five.vercel.app**. See the [release handoff](docs/RELEASE.md) and [professor walkthrough](docs/PROFESSOR_DEMO.md) for installation, verification and remaining acceptance items.
+
 # LeaseGuard
 
 **Software Engineering Capstone | Group 4 | Farmingdale State College**
@@ -67,7 +71,7 @@ LeaseGuard uses a **client–server architecture**:
 
 - **Frontend:** React Native and TypeScript for iOS/Android screens, navigation, forms, and HTTP/JSON requests.
 - **Backend:** Python 3.12 and Django 5.2 for authentication, sessions, API logic, and data access.
-- **Database:** MongoDB using the official Django MongoDB Backend. Automated CI tests use an isolated replica set; the team's hosted Atlas connection still needs verification.
+- **Database:** MongoDB using the official Django MongoDB Backend. Automated tests use an isolated local replica set. Atlas read-only connectivity is verified; a scoped deployment database still needs configuration.
 - **Integrations:** Authenticated Cloudinary storage and explicit Gemini comparisons between approved baseline and later inspection images, with findings reviewed by landlords.
 
 ```mermaid
@@ -114,7 +118,7 @@ npm start
 
 In another terminal inside `frontend/`, use `npm run ios` or `npm run android`. For a new iOS environment, install CocoaPods from `frontend/` with `bundle install`, then `cd ios && bundle exec pod install` before launching. See [React Native setup](https://reactnative.dev/docs/set-up-your-environment) for platform requirements.
 
-**Authentication:** Registration and login use Django sessions with CSRF protection. For local password-reset testing, run `python manage.py send_password_resets` in a separate configured backend terminal; console email mode does not send real messages. See [authentication details](docs/AUTHENTICATION.md) and [tenant/landlord integration](docs/TENANT_INTEGRATION.md).
+**Authentication:** Native registration and login use Firebase and exchange verified ID tokens for CSRF-protected Django sessions. Hosted direct Django password login/registration are disabled; explicit verified Firebase linking preserves legacy accounts. Firebase password reset is separate from the legacy Django reset queue. See [Firebase authentication](docs/FIREBASE_AUTH.md) and [deployment setup](docs/DEPLOYMENT.md).
 
 **Security:** Never commit `.env`, secret keys, API credentials, or MongoDB connection strings.
 
@@ -153,14 +157,23 @@ The [main GitHub Actions workflow](.github/workflows/ci.yml) implements the requ
 
 | Stage | Purpose |
 | --- | --- |
-| **Setup** | Configure Python and Node.js |
-| **Dependencies** | Install/cache backend and mobile dependencies |
-| **Test** | Run Django and Jest tests after Django and React Native checks |
-| **Deploy** | Package a versioned backend artifact; optionally deploy to Render after configuration |
+| **Setup** | Detect changed paths and validate selection/status logic |
+| **Dependencies** | Compatibility marker; relevant runners install once using download caches |
+| **Test** | Always verify selected backend, frontend and evaluation results; reject failures/cancellations |
+| **Deploy** | Report feature-branch deployment policy; Render waits for all CI checks |
 
-**Deployment status:** The current Deploy job prepares an **artifact only**; it is **not proof of a live Render deployment**. Production Atlas connectivity remains unverified. The separate [mobile build workflow](.github/workflows/mobile-build.yml) checks iOS/Android builds.
+**Deployment status:** Django is live on Render 0.5 CPU / 512 MB paid compute at [leaseguard-api-dyrb.onrender.com](https://leaseguard-api-dyrb.onrender.com/api/health/) (health/readiness HTTP 200). Changes are on `feature/production-deployment`; native release builds target the hosted API. Synthetic hosted Firebase, private Cloudinary and Gemini workflows passed, as did both hosted native compiles. Native iOS/Android sessions, representative UI workflows, restart persistence, actual invitation delivery and owner email verification and Firebase reset-email receipt are confirmed. iOS Google sign-in and actual invitation acceptance are also verified. Android Google sign-in, reset completion and physical camera acceptance remain open; the shared Atlas allowlist also needs coordinated tightening. CI runs expensive checks only for relevant paths. See the [deployment guide and verification record](docs/DEPLOYMENT.md).
 
-**Team Git workflow:** Work is tracked as user stories/tasks on the [Kanban board](https://github.com/users/jaskaranbhogal/projects/1/views/1), implemented in feature branches, submitted as pull requests, and reviewed before merge. The active [`main` ruleset](https://github.com/jaskaranbhogal/LeaseGuard/rules/24912861) requires a teammate approval, up-to-date branches, and passing **Django Checks**, **React Native Checks**, and **Test** jobs.
+**Browser application (Stage 2):** run `npm ci` then `npm run web` in `frontend`
+for [localhost:5173](http://localhost:5173). `npm run build:web` produces the
+static `frontend/dist` bundle. The existing screens now run through React Native
+Web, Firebase browser authentication and credentialless bearer API requests;
+native sessions retain their existing cookie/CSRF flow. Browser camera capture,
+permitted JPEG/PNG uploads, private photos and shared server drafts are implemented.
+See [web setup, security, testing and Stage 3 prerequisites](docs/WEB.md).
+No production web deployment or PWA release has been performed.
+
+**Team Git workflow:** Work is tracked as user stories/tasks on the [Kanban board](https://github.com/users/jaskaranbhogal/projects/1/views/1), implemented in feature branches, submitted as pull requests, and reviewed before merge. The active [`main` ruleset](https://github.com/jaskaranbhogal/LeaseGuard/rules/24912861) requires teammate review, up-to-date branches, and **Django Checks**, **React Native Checks**, **Test**, **Eval**, and **Mobile Build Status**. The native aggregate was added with owner approval; all existing checks and review rules were preserved.
 
 **Assignment evidence:** [CI/CD PR #62](https://github.com/jaskaranbhogal/LeaseGuard/pull/62) · [MongoDB PR #63](https://github.com/jaskaranbhogal/LeaseGuard/pull/63) · [passing post-merge CI run](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/42539454212) · [completed task #64](https://github.com/jaskaranbhogal/LeaseGuard/issues/64) · [completed task #65](https://github.com/jaskaranbhogal/LeaseGuard/issues/65). The broader application user stories remain open until their acceptance criteria are met.
 
@@ -205,3 +218,21 @@ days; cleanup is dry-run unless `--execute` is specified. Configure
 `CLOUDINARY_URL` in the local Django process or hosting environment, separately
 from GitHub Secrets. See [storage configuration, failure recovery, cleanup,
 GridFS transition and manual verification](docs/CLOUDINARY_STORAGE.md).
+
+## Production access and readiness
+
+- Website/PWA: [leaseguard-five.vercel.app](https://leaseguard-five.vercel.app).
+- Hosted API: [leaseguard-api-dyrb.onrender.com/api](https://leaseguard-api-dyrb.onrender.com/api).
+- The approved original-data consolidation completed with 16 insertions, zero
+  repeat insertions/conflicts and both original/existing hosted records preserved.
+- Normal tenant invitations use Firebase email-link delivery; real verified tenant
+  acceptance passed. Private photos remain behind application authorization.
+- Background jobs have durable scheduling, distributed leases, bounded execution
+  and restart supervision on existing infrastructure; retention automation is dry-run.
+- Signed APK access, physical-device checklist, private demo handoff and current
+  CI/deployment evidence are in [release details](docs/RELEASE.md),
+  [professor walkthrough](docs/PROFESSOR_DEMO.md) and
+  [data-preservation results](docs/DATA_PRESERVATION.md).
+
+Final merge and stable publication require owner approval in Stage 5. Do not treat
+emulator/browser automation as physical camera or home-screen installation acceptance.

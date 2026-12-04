@@ -130,7 +130,7 @@ export default function EditUnitScreen({ navigation, route }: Props) {
     }
     Alert.alert(
       'Replace pending invitation?',
-      `The previous code will stop working. A new invitation will be created for ${inviteEmail.trim()}. Email delivery depends on the configured mail service.`,
+      `The previous code will stop working. A new invitation will be created for ${inviteEmail.trim()}. Firebase email-link delivery is limited to five requests per day for this project.`,
       [
         { text: 'Keep invitation', style: 'cancel' },
         {
@@ -271,7 +271,7 @@ export default function EditUnitScreen({ navigation, route }: Props) {
                     ? `Declined ${tenant.declinedOn}. Check the email and resend, or invite someone else.`
                     : `Invitation created ${new Date(
                         tenant.invitedOn,
-                      ).toLocaleDateString()}. Reissuing revokes the previous code. Check email delivery status on your dashboard.`
+                      ).toLocaleDateString()}. Reissuing revokes the previous invitation. Check email delivery status on your dashboard.`
                 }
                 keyboardType="email-address"
                 autoCapitalize="none"

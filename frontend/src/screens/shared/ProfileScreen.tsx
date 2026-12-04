@@ -212,35 +212,36 @@ const styles = StyleSheet.create({
   },
 
   readOnlyGroup: {
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
 
+  // Read-only Role field matches the Input fields above it.
   readOnlyLabel: {
     color: colors.label,
     fontSize: 14,
-    fontWeight: typography.semibold,
   },
 
   readOnlyField: {
-    minHeight: 48,
+    minHeight: 50,
     justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: READ_ONLY_BG,
   },
 
   readOnlyText: {
-    fontSize: 15,
+    fontSize: 16,
     color: colors.textSecondary,
   },
 
+  // Matches section headings on the dashboards.
   sectionTitle: {
     marginTop: spacing.sm,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: typography.bold,
-    color: colors.headerNavy,
+    color: colors.ink,
   },
 
   saveButton: {

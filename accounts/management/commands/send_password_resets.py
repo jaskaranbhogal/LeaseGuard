@@ -53,7 +53,7 @@ class Command(BaseCommand):
                     item.delete()
                 except Exception as exc:
                     item.attempts += 1
-                    self.stderr.write(f'Reset request {item.pk}: {type(exc).__name__}; attempt {item.attempts}/3')
+                    self.stderr.write(f'Reset delivery failed: {type(exc).__name__}; attempt {item.attempts}/3')
                     if item.attempts >= 3:
                         item.delete()
                     else:

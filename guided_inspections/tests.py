@@ -73,6 +73,35 @@ class GuidedTests(TransactionTestCase):
             self.record = response.json()['inspection']
         self.assertEqual(self.action('submit').status_code, 200)
 
+    def test_browser_draft_resumes_on_second_browser_and_native_with_revision_isolation(self):
+        from accounts.models import FirebaseIdentity
+        self.tenant.email = 'browser-tenant@example.invalid'
+        self.tenant.save()
+        FirebaseIdentity.objects.create(user=self.tenant, uid='browser-tenant', email=self.tenant.email)
+        headers = {'HTTP_AUTHORIZATION': 'Bearer fixture-token', 'HTTP_ORIGIN': 'http://localhost:5173'}
+        claims = {'uid': 'browser-tenant', 'email': self.tenant.email, 'email_verified': True}
+        phone, desktop = Client(enforce_csrf_checks=True), Client(enforce_csrf_checks=True)
+        endpoint = self.base + self.record['id'] + '/'
+        with patch('accounts.web_auth.verify_firebase_id_token', return_value=claims):
+            uploaded = phone.post(endpoint + 'photos/', dict(photo=image(0), step_id=store.DEFAULT_STEPS[0]['id'], slot=0, revision=self.record['revision']), **headers)
+            self.assertEqual(uploaded.status_code, 200, uploaded.content)
+            saved = uploaded.json()['inspection']
+            resumed = desktop.get(endpoint, **headers)
+            self.assertEqual(resumed.status_code, 200)
+            self.assertEqual(resumed.json()['inspection']['photos'], saved['photos'])
+            self.client.force_login(self.tenant)
+            self.assertEqual(self.client.get(endpoint).json()['inspection']['photos'], saved['photos'])
+            stale = desktop.post(endpoint + 'photos/', dict(photo=image(1), step_id=store.DEFAULT_STEPS[1]['id'], slot=0, revision=self.record['revision']), **headers)
+            self.assertEqual(stale.status_code, 409)
+            self.assertNotIn('sessionid', uploaded.cookies)
+            with patch('guided_inspections.store.media.retrieve', return_value=image().read()):
+                photo_url = endpoint + 'photos/' + saved['photos'][0]['id'] + '/'
+                self.assertEqual(desktop.get(photo_url, **headers).status_code, 200)
+                FirebaseIdentity.objects.create(user=self.other, uid='browser-outsider', email='outsider@example.invalid')
+                claims.update(uid='browser-outsider', email='outsider@example.invalid')
+                self.assertEqual(desktop.get(endpoint, **headers).status_code, 404)
+                self.assertEqual(desktop.get(photo_url, **headers).status_code, 404)
+
     def test_complete_baseline_future_comparison_and_human_review(self):
         self.fill(); self.client.force_login(self.landlord)
         self.assertEqual(self.action('approve-baseline').status_code, 200)
@@ -272,6 +301,16 @@ class GuidedTests(TransactionTestCase):
         with patch('guided_inspections.store.compare_images_safe') as ai:
             self.assertEqual(self.action('compare', photo_id=self.record['photos'][0]['id']).status_code, 409)
             ai.assert_not_called()
+
+    def test_due_inspection_alert_is_recipient_scoped_and_deduplicated(self):
+        from .operations import reconcile
+        GuidedInspection.objects.filter(public_id=self.record['id']).update(due_at=timezone.now()-timedelta(hours=1))
+        reconcile(); reconcile()
+        due = InspectionNotification.objects.filter(message__startswith='Your photo inspection is due.')
+        self.assertEqual(due.count(), 1)
+        self.assertEqual(due.get().recipient_id, self.tenant.pk)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(self.base+'notifications/').json()['notifications'], [])
 
     def test_scheduler_and_notifications_are_idempotent(self):
         from .operations import reconcile

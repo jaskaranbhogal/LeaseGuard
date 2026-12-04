@@ -124,7 +124,8 @@ def tenant_state(request):
                     unit=unit.label, bedrooms=unit.bedrooms, bathrooms=unit.bathrooms, areaCount=len(unit.areas or DEFAULT_AREAS))
     # Registration alone does not prove mailbox control. Keep housing details
     # private until the email code is consumed by the intended account.
-    pending = dict(id=invite.public_id, email=invite.email, landlordId='', landlordName='Your landlord',
+    invitation_meta = coll(TenantInvitation).find_one({'_id': invite.pk}) if invite else {}
+    pending = dict(id=invite.public_id, email=invite.email, acceptanceMethod=invitation_meta.get('auth_method', 'legacy-code'), landlordId='', landlordName='Your landlord',
                    propertyId='', unitId='', street='Private invitation', city='', unit='Private',
                    bedrooms='', bathrooms='', areaCount=0, previewLocked=True) if invite else None
     linked = location(assignment.unit, assignment.verified_by, request.user.email) if assignment else None
@@ -223,24 +224,45 @@ def unit_detail(request, unit_id):
 
 
 def issue_invite(request, unit, email):
+    from . import firebase_invitations as firebase
+    firebase_delivery = settings.TENANT_INVITATION_DELIVERY == 'firebase'
+    if firebase_delivery:
+        from firebase_admin.exceptions import FirebaseError
+        try:
+            expected_uid = firebase.check_existing_provider(email)
+        except FirebaseError:
+            raise Conflict('Firebase account lookup is unavailable. No invitation email was requested.') from None
     raw = secrets.token_urlsafe(32)
     now = timezone.now()
     invite_id = ObjectId()
     record = dict(_id=invite_id, public_id=secrets.token_hex(16), unit_id=unit.pk, invited_by_id=request.user.pk,
                   email=email, token_hash=hashlib.sha256(raw.encode()).hexdigest(), status='pending',
                   delivery='unconfigured', created_at=now, expires_at=now+timedelta(days=7),
-                  responded_at=None, responded_by_id=None)
+                  responded_at=None, responded_by_id=None, auth_method='firebase-link' if firebase_delivery else 'legacy-code',
+                  expected_firebase_uid=expected_uid if firebase_delivery else None)
     def create(session):
         mutate_unit(unit, session)
         if coll(UnitAssignment).find_one({'unit_id': unit.pk, 'active': True}, session=session):
             raise Conflict('Remove an ended assignment explicitly before inviting another tenant.')
         if coll(TenantInvitation).find_one({'unit_id': unit.pk, 'status': 'pending', 'expires_at': {'$gt': now}}, session=session):
             raise Conflict('Revoke the pending invitation before sending another.')
+        if firebase_delivery:
+            firebase.reserve_attempt(request.user.pk, email, now, session)
         coll(TenantInvitation).insert_one(record, session=session)
     transaction(create)
-    # Only configured SMTP or in-memory test delivery; never console-print tokens.
+    if firebase_delivery:
+        try:
+            delivery = firebase.send_invitation(email, raw)
+        except firebase.InvitationDeliveryError as error:
+            delivery = error.status
+        coll(TenantInvitation).update_one({'_id': invite_id}, {'$set': {'delivery': delivery}})
+        return
+
+    # Configured SMTP/HTTPS or in-memory tests; never console-print tokens.
     configured = (settings.EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend' and settings.EMAIL_HOST
                   and settings.DEFAULT_FROM_EMAIL and (settings.DEBUG or settings.EMAIL_USE_TLS or settings.EMAIL_USE_SSL))
+    configured = configured or (settings.EMAIL_BACKEND == 'accounts.email_backend.ResendEmailBackend'
+                                and settings.RESEND_API_KEY and settings.DEFAULT_FROM_EMAIL)
     testing = settings.EMAIL_BACKEND == 'django.core.mail.backends.locmem.EmailBackend'
     delivery = 'unconfigured'
     if configured or testing:
@@ -306,6 +328,15 @@ def respond_invite(request, decision):
             'status': 'pending', 'expires_at': {'$gt': now}}, session=session)
         if not invitation:
             raise Conflict('Invitation is invalid, expired, or already used.')
+        if invitation.get('auth_method') == 'firebase-link':
+            from accounts.models import FirebaseIdentity
+            claims = getattr(request, 'firebase_claims', {})
+            identity = FirebaseIdentity.objects.filter(user=request.user).first()
+            if not identity or claims.get('email_verified') is not True or claims.get('uid') != identity.uid:
+                raise Conflict('Open the Firebase invitation link in the LeaseGuard website to accept.')
+            expected = invitation.get('expected_firebase_uid')
+            if expected and expected != identity.uid:
+                raise Conflict('Invitation identity changed. Ask the landlord for a new invitation.')
         unit = Unit(pk=invitation['unit_id'])
         mutate_unit(unit, session)
         # Revoked manager authority invalidates their unconsumed invitations too.

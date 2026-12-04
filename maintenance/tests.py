@@ -70,6 +70,45 @@ class MaintenanceTests(TransactionTestCase):
             response = self.add(number)
             self.assertEqual(response.status_code, 200, response.content)
 
+    def test_submitted_maintenance_alert_is_deduplicated_private_and_linked(self):
+        from guided_inspections.models import InspectionNotification
+        self.add_count(5)
+        self.assertEqual(self.post(self.url + 'submit/').status_code, 200)
+        self.assertEqual(self.post(self.url + 'submit/').status_code, 200)
+        self.assertEqual(InspectionNotification.objects.count(), 1)
+        self.client.force_login(self.landlord)
+        endpoint = '/api/guided-inspections/notifications/?include_maintenance=1'
+        response = self.client.get(endpoint)
+        self.assertEqual(response.status_code, 200, response.content)
+        alerts = response.json()['notifications']
+        # Older APKs keep their inspection-only protocol and valid deep links.
+        self.assertEqual(self.client.get('/api/guided-inspections/notifications/').json()['notifications'], [])
+        self.assertEqual(alerts[0]['maintenance_request_id'], self.draft['id'])
+        self.assertEqual(alerts[0]['inspection_id'], '')
+        self.assertEqual(self.post(endpoint, {'id': alerts[0]['id']}).status_code, 200)
+        self.assertIsNotNone(InspectionNotification.objects.get(event_key=alerts[0]['id']).read_at)
+        for user in [self.stranger, self.tenant, self.other]:
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(endpoint).json()['notifications'], [])
+
+    def test_reconciliation_recovers_missed_submission_alert_once(self):
+        from guided_inspections.models import InspectionNotification
+        from maintenance.notifications import reconcile_submitted
+        self.add_count(5)
+        with patch('maintenance.notifications.notify_submitted', side_effect=RuntimeError('synthetic notification failure')):
+            with self.assertRaises(RuntimeError):
+                self.post(self.url + 'submit/')
+        self.assertEqual(MaintenanceRequest.objects.get(public_id=self.draft['id']).status, 'submitted')
+        reconcile_submitted(); reconcile_submitted(); reconcile_submitted()
+        self.assertEqual(InspectionNotification.objects.count(), 1)
+
+    def test_removed_manager_loses_maintenance_notification_access(self):
+        self.add_count(5)
+        self.assertEqual(self.post(self.url + 'submit/').status_code, 200)
+        self.prop.managers.remove(self.landlord)
+        self.client.force_login(self.landlord)
+        self.assertEqual(self.client.get('/api/guided-inspections/notifications/?include_maintenance=1').json()['notifications'], [])
+
     def test_four_rejected_five_submitted_and_idempotent_persistent_history(self):
         self.add_count(4)
         self.assertEqual(self.post(self.url + 'submit/').status_code, 409)

@@ -60,7 +60,8 @@ it('uploads with session cookies, CSRF, bounded timeout and per-photo transfer p
   );
   await Promise.resolve();
   expect(xhr.withCredentials).toBe(true);
-  expect(xhr.timeout).toBe(65000);
+  expect(xhr.timeout).toBe(120000);
+  expect(xhr.setRequestHeader).toHaveBeenCalledWith('Origin', 'http://localhost:8000');
   expect(xhr.setRequestHeader).toHaveBeenCalledWith(
     'X-CSRFToken',
     'fixture-csrf',

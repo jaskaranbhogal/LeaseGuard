@@ -1,6 +1,7 @@
+import Image from './PrivateImage';
 import { colors } from '../theme/colors';
 import React, { useCallback, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as api from '../services/maintenanceService';
 import Button from './Button';

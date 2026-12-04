@@ -19,9 +19,7 @@ export default function InviteEmailScreen({
           Have an invitation?
         </Text>
         <Text style={styles.description}>
-          Create an account using the email your landlord invited. After signing
-          in, enter the single-use code from your invitation email to join your
-          unit.
+          Open the Firebase link in your invitation email to verify and join your unit in the browser. Then sign in here with the same account. Older invitations with a single-use code still work after signing in.
         </Text>
         <View style={styles.actions}>
           <ActionButton

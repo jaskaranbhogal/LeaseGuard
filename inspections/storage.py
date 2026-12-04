@@ -24,7 +24,10 @@ GLOBAL_AI_CALLS_PER_DAY = 30
 
 @lru_cache(maxsize=1)
 def _client():
-    return MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=5000)
+    return MongoClient(
+        settings.MONGODB_URI, serverSelectionTimeoutMS=5000,
+        connectTimeoutMS=5000, socketTimeoutMS=5000,
+    )
 
 
 def database():

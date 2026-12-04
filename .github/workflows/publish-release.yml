@@ -1,0 +1,52 @@
+name: Publish Approved Release
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: Successful signed APK workflow run on this exact main commit
+        type: string
+        required: true
+      approval:
+        description: Type APPROVED_AFTER_MERGE only after owner approval and merge
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.approval == 'APPROVED_AFTER_MERGE'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate approved source and signed artifact run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_RUN_ID: ${{ inputs.artifact_run_id }}
+        run: |
+          [[ "$ARTIFACT_RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ARTIFACT_RUN_ID" > "$RUNNER_TEMP/artifact-run.json"
+          python3 - <<'PY'
+          import json, os
+          run = json.load(open(os.environ['RUNNER_TEMP'] + '/artifact-run.json'))
+          assert run['head_sha'] == os.environ['GITHUB_SHA'] and run['head_branch'] == 'main'
+          assert run['conclusion'] == 'success' and run['event'] == 'workflow_dispatch'
+          assert run['path'] in ['.github/workflows/android-release.yml', '.github/workflows/mobile-build.yml']
+          PY
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" -f head_sha="$GITHUB_SHA" -f event=push -f per_page=100 > "$RUNNER_TEMP/ci-runs.json"
+          python3 scripts/release/check-ci.py "$RUNNER_TEMP/ci-runs.json" "$GITHUB_SHA"
+          gh run download "$ARTIFACT_RUN_ID" --repo "$GITHUB_REPOSITORY" --name LeaseGuard-v1.0.0-android --dir release
+          cd release
+          sha256sum --check LeaseGuard-v1.0.0-android.apk.sha256
+      - name: Publish owner-approved stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create v1.0.0 release/* --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA" --title "LeaseGuard v1.0.0"
+          --notes "Owner-approved production release. Verify the attached SHA-256 checksum before Android installation."

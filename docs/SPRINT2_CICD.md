@@ -1,6 +1,10 @@
 # Sprint 2 — CI/CD Pipeline (Module 9)
 
-This document describes the current **pre-deployment** workflow. It is not evidence that the Django API has been deployed to Render.
+This document records the historical Sprint 2 **pre-deployment** workflow.
+The [Stage 1 deployment guide](DEPLOYMENT.md) supersedes its pipeline behavior,
+deployment branch, deployment commands and current verification status. Commands
+below that target `main` describe the previous proposal and must not be used for
+Stage 1. Neither this document nor a green Deploy status proves a live deployment.
 
 ## Four required pipeline stages
 

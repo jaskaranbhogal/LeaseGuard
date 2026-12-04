@@ -8,7 +8,15 @@ import Field from './Field';
 import ScreenTitle from './ScreenTitle';
 import { layout } from '../theme/layout';
 import { typography } from '../theme/typography';
-import { Image, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import type { Asset } from 'react-native-image-picker';
 
 export default function PhotoReview({
@@ -33,7 +41,11 @@ export default function PhotoReview({
     if (asset) setNote('');
   }, [asset]);
   return (
-    <Modal visible={!!asset} onRequestClose={onDiscard} animationType="slide">
+    <Modal
+      visible={!!asset}
+      onRequestClose={onDiscard}
+      animationType={Platform.OS === 'web' ? 'none' : 'slide'}
+    >
       <SafeAreaProvider>
         <SafeAreaView style={styles.container}>
           <ScrollView

@@ -16,7 +16,7 @@ from django_mongodb_backend import transaction
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.csrf import csrf_protect, csrf_exempt
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_POST
 from pymongo.errors import PyMongoError
@@ -114,7 +114,7 @@ def _firebase_identity(request):
     if not isinstance(data, dict):
         raise ValidationError('Sign in again and retry.')
     try:
-        decoded = verify_firebase_id_token(data.get('idToken'))
+        decoded = getattr(request, 'firebase_claims', None) or verify_firebase_id_token(data.get('idToken'))
     except FirebaseAuthenticationError:
         raise ValidationError('Your sign-in could not be verified. Please try again.')
     email = decoded.get('email')
@@ -126,6 +126,11 @@ def _firebase_identity(request):
 
 
 def _sign_in_django_session(request, user, firebase_uid):
+    if getattr(request, 'firebase_claims', None):
+        data = user_data(user)
+        if data['role'] is None:
+            data['canChooseRole'] = True
+        return JsonResponse({'user': data})
     login(request, user, backend='django.contrib.auth.backends.ModelBackend')
     request.session['firebase_session'] = True
     request.session['firebase_session_uid'] = firebase_uid
@@ -169,6 +174,7 @@ def firebase_session(request):
     # different Firebase user's Django cookie active when this identity cannot
     # be resolved or linked below.
     if (
+        not getattr(request, 'firebase_claims', None) and
         request.user.is_authenticated and
         request.session.get('firebase_session_uid') != uid
     ):
@@ -303,6 +309,8 @@ def csrf_token(request):
 @rate_limit('register', 5)
 @sensitive_post_parameters()
 def register(request):
+    if not settings.LEGACY_PASSWORD_AUTH_ENABLED:
+        return JsonResponse({'detail': 'Register through Firebase in the LeaseGuard app.'}, status=403)
     try:
         data, email = read_body(request)
     except ValidationError:
@@ -350,6 +358,8 @@ def register(request):
 @rate_limit('login', 10)
 @sensitive_post_parameters()
 def sign_in(request):
+    if not settings.LEGACY_PASSWORD_AUTH_ENABLED:
+        return JsonResponse({'detail': 'Sign in through Firebase in the LeaseGuard app.'}, status=403)
     try:
         data, email = read_body(request)
     except ValidationError:
@@ -368,6 +378,8 @@ def sign_in(request):
         make_password(password)  # Match the password-hashing cost of a failed login.
     if user is None:
         return JsonResponse({'detail': 'Email or password is incorrect.'}, status=401)
+    if FirebaseIdentity.objects.filter(user=user).exists():
+        return JsonResponse({'detail': 'Sign in through Firebase in the LeaseGuard app.'}, status=403)
     login(request, user)
     request.session.pop('firebase_session', None)
     return JsonResponse({'user': user_data(user)})
@@ -410,6 +422,10 @@ def sign_out(request):
 @csrf_protect
 @rate_limit('reset', 5)
 def password_reset(request):
+    return _queue_password_reset(request)
+
+
+def _queue_password_reset(request):
     try:
         _, email = read_body(request)
     except ValidationError:
@@ -420,3 +436,14 @@ def password_reset(request):
     PasswordResetRequest.objects.create(email=email)
     return JsonResponse({'detail': 'If an eligible account exists, a reset email will be sent.',
                          'delivery': delivery}, status=202)
+
+
+@never_cache
+@require_POST
+@csrf_exempt
+@rate_limit('reset', 5)
+def web_password_reset(request):
+    """Anonymous mail request only: no cookies, identity or resource authority."""
+    if request.COOKIES or request.headers.get('Origin') not in settings.WEB_ALLOWED_ORIGINS:
+        return JsonResponse({'detail': 'Use the authorized browser reset form.'}, status=403)
+    return _queue_password_reset(request)

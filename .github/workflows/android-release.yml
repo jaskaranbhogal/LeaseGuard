@@ -1,0 +1,94 @@
+name: Android Release
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      LEASEGUARD_ANDROID_KEYSTORE_BASE64:
+        required: true
+      LEASEGUARD_ANDROID_STORE_PASSWORD:
+        required: true
+      LEASEGUARD_ANDROID_KEY_ALIAS:
+        required: true
+      LEASEGUARD_ANDROID_KEY_PASSWORD:
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  signed-apk:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/production-deployment'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Require successful CI for this exact source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" \
+            -f head_sha="$GITHUB_SHA" -f event=push -f per_page=100 > "$RUNNER_TEMP/ci-runs.json"
+          python3 scripts/release/check-ci.py "$RUNNER_TEMP/ci-runs.json" "$GITHUB_SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Restore dedicated signing key to ephemeral runner storage
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LEASEGUARD_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          test -n "$KEYSTORE_BASE64"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/leaseguard-release.jks"
+      - name: Build explicitly signed universal release APK
+        working-directory: frontend/android
+        env:
+          LEASEGUARD_KEYSTORE_PATH: ${{ runner.temp }}/leaseguard-release.jks
+          LEASEGUARD_STORE_PASSWORD: ${{ secrets.LEASEGUARD_ANDROID_STORE_PASSWORD }}
+          LEASEGUARD_KEY_ALIAS: ${{ secrets.LEASEGUARD_ANDROID_KEY_ALIAS }}
+          LEASEGUARD_KEY_PASSWORD: ${{ secrets.LEASEGUARD_ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon --console=plain
+      - name: Verify signature and package release artifact
+        env:
+          EXPECTED_CERT_SHA256: 7031559ee92ed1735e9b148021750083e76e1070625dba74bf7dc6535120662d
+        run: |
+          mkdir -p dist-release
+          cp frontend/android/app/build/outputs/apk/release/app-release.apk dist-release/LeaseGuard-v1.0.0-android.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs dist-release/LeaseGuard-v1.0.0-android.apk > "$RUNNER_TEMP/signature.txt"
+          grep -F "certificate SHA-256 digest: $EXPECTED_CERT_SHA256" "$RUNNER_TEMP/signature.txt"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging dist-release/LeaseGuard-v1.0.0-android.apk > "$RUNNER_TEMP/apk-badging.txt"
+          grep -F "package: name='com.leaseguard.app'" "$RUNNER_TEMP/apk-badging.txt"
+          if grep -q application-debuggable "$RUNNER_TEMP/apk-badging.txt"; then exit 1; fi
+          cd dist-release
+          sha256sum LeaseGuard-v1.0.0-android.apk > LeaseGuard-v1.0.0-android.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LeaseGuard-v1.0.0-android
+          path: dist-release/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove runner signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/leaseguard-release.jks"

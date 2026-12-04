@@ -1,5 +1,6 @@
 """One-shot Gemini photo comparison with safe structured fallback."""
 import io
+from threading import Lock
 
 from django.conf import settings
 from google import genai
@@ -15,6 +16,7 @@ MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
 REQUEST_TIMEOUT_MS = 20_000
 Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+_image_processing_lock = Lock()
 
 
 class AIComparisonError(Exception):
@@ -40,7 +42,9 @@ def prepare_image(image):
     if not data or len(data) > MAX_UPLOAD_BYTES:
         raise AIComparisonError("Photo is empty or exceeds the 8 MB limit")
     try:
-        with Image.open(io.BytesIO(data)) as source:
+        # Two Gunicorn request threads may wait on providers, but only one
+        # large Pillow decode/conversion runs at a time on the free instance.
+        with _image_processing_lock, Image.open(io.BytesIO(data)) as source:
             if source.format not in {"JPEG", "PNG"}:
                 raise AIComparisonError("Only JPEG and PNG photos are supported")
             if source.width * source.height > MAX_IMAGE_PIXELS:

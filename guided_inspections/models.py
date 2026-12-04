@@ -48,7 +48,8 @@ class UnitBaseline(models.Model):
 class InspectionNotification(models.Model):
     event_key = models.CharField(max_length=64, unique=True)
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    inspection = models.ForeignKey(GuidedInspection, on_delete=models.PROTECT)
+    inspection = models.ForeignKey(GuidedInspection, null=True, on_delete=models.PROTECT)
+    maintenance_request = models.ForeignKey('maintenance.MaintenanceRequest', null=True, on_delete=models.PROTECT)
     message = models.CharField(max_length=250)
     created_at = models.DateTimeField(auto_now_add=True)
     read_at = models.DateTimeField(null=True)

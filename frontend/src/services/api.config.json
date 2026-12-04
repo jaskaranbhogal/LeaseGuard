@@ -1,4 +1,4 @@
 {
   "developmentBaseUrl": "",
-  "productionBaseUrl": ""
+  "productionBaseUrl": "https://leaseguard-api-dyrb.onrender.com/api"
 }

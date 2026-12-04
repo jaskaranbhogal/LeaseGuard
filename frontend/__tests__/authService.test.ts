@@ -44,7 +44,10 @@ it('uses a CSRF handshake and cookie-backed session for login', async () => {
   expect(fetchMock.mock.calls[1][1]).toMatchObject({
     method: 'POST',
     credentials: 'include',
-    headers: { 'X-CSRFToken': 'test-csrf' },
+    headers: {
+      'X-CSRFToken': 'test-csrf',
+      Origin: new URL(fetchMock.mock.calls[1][0]).origin,
+    },
     body: JSON.stringify({
       email: 'person@example.com',
       password: 'fixture-password',
@@ -94,7 +97,7 @@ it('times out stalled requests', async () => {
   );
   await Promise.all([
     expect(request('/auth/csrf/')).rejects.toThrow('timed out'),
-    jest.advanceTimersByTimeAsync(15000),
+    jest.advanceTimersByTimeAsync(120000),
   ]);
 });
 

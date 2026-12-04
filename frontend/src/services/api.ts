@@ -42,7 +42,9 @@ export async function request<T>(
   if (options.signal?.aborted) {
     controller.abort();
   }
-  const timer = setTimeout(abort, 15000);
+  // Render Free may take around a minute to wake. Private photo retrieval and
+  // one-shot comparisons can also include bounded provider network requests.
+  const timer = setTimeout(abort, 120000);
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
@@ -51,6 +53,9 @@ export async function request<T>(
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        // Native networking supplies no browser Origin/Referer automatically.
+        // Django requires a matching origin as well as the CSRF token on HTTPS.
+        Origin: new URL(API_BASE_URL).origin,
         ...options.headers,
       },
     });
