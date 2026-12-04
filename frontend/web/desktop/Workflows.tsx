@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { authPost } from '../../src/services/api';
 import {
@@ -56,7 +57,7 @@ function usePages<Item>(
   const resource = useResource(load);
   const more = useAction();
   const loadMore = () =>
-    void more.run(async () => {
+    more.run(async () => {
       const page = resource.value;
       if (!page?.next) return;
       const extra = await load(page.next);
@@ -266,7 +267,7 @@ function AssignmentForm({ options }: { options: AssignmentOptions }) {
       !Number.isFinite(due.valueOf()) ||
       due <= new Date()
     ) {
-      void action.run(async () => {
+      action.run(async () => {
         throw new Error(
           'Choose an assigned tenant, a template, and a future date.',
         );
@@ -397,7 +398,7 @@ function AssignmentForm({ options }: { options: AssignmentOptions }) {
           onCancel={() => setConfirm(false)}
           onConfirm={() => {
             setConfirm(false);
-            void action.run(async () => {
+            action.run(async () => {
               const inspection = await createAssignment({
                 unit_id: unitId,
                 tenant_id: tenantId,
@@ -454,7 +455,7 @@ export function Templates() {
             {!resource.value.templates.length && <p>No templates saved yet.</p>}
           </aside>
           <TemplateForm
-            key={id || 'new'}
+            key={selected?.id || 'new'}
             template={selected}
             defaults={resource.value.default_steps}
             onSaved={next => {
@@ -489,7 +490,7 @@ function TemplateForm({
     );
   const save = (event: FormEvent) => {
     event.preventDefault();
-    void action.run(async () => {
+    action.run(async () => {
       if (count < 5 || count > 20 || !steps.length)
         throw new Error('A template must require 5–20 photos in total.');
       if (
@@ -782,7 +783,7 @@ export function MaintenanceDetail({ role, id }: { role: Role; id: string }) {
                     <EvidenceImage
                       key={photo.id}
                       accessibilityLabel={`Maintenance photo ${index + 1}`}
-                      style={{ height: 185 }}
+                      style={maintenanceStyles.photo}
                       source={{ uri: maintenancePhotoUrl(item.id, photo.id) }}
                     />
                   ))}
@@ -909,3 +910,5 @@ export function Notifications({ role }: { role: Role }) {
     </>
   );
 }
+
+const maintenanceStyles = StyleSheet.create({ photo: { height: 185 } });

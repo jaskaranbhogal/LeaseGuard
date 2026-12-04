@@ -158,6 +158,9 @@ export function Title({
   description?: string;
   actions?: ReactNode;
 }) {
+  useEffect(() => {
+    document.title = `${title} · LeaseGuard`;
+  }, [title]);
   return (
     <header className="dw-title">
       <div>

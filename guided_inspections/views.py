@@ -63,11 +63,18 @@ def serialize(record, detail=True):
                   submitted_at=record.get('submitted_at'), reviewed_at=record.get('reviewed_at'),
                   finding_count=sum(len((c.get('result') or {}).get('findings', [])) for c in record['comparisons']))
     if detail:
+        from maintenance.models import UnitDocument
         base = store.baseline(record)
         compatible = bool(base and base['inspection_id'] != record['public_id'] and
                           base['template_id'] == str(record['template_id']) and base['template_version'] == record['template_version'])
-        result.update(active_baseline_id=base['id'] if base else '',
+        result.update(has_report=record['status'] == 'reviewed' and UnitDocument.objects.filter(inspection_id=record['public_id']).exists(),
+                      active_baseline_id=base['id'] if base else '',
                       baseline_source_id=base['inspection_id'] if base else '',
+                      baseline_approved_at=base['approved_at'] if base else None,
+                      review_observations=next((entry.get('observations', '') for entry in reversed(record['history'])
+                                                if entry['action'] == 'review-completed'), ''),
+                      reviewer_name=next((entry.get('reviewer', '') for entry in reversed(record['history'])
+                                          if entry['action'] == 'review-completed'), ''),
                       photos=[photo_json(p) for p in store.active(record)],
                       uploads=[photo_json(p) for p in record['photos'] if p['state'] in {'uploading', 'failed'} and not p.get('replaced_at')],
                       history=record['history'], baseline_available=compatible,
@@ -285,6 +292,14 @@ def action(request, inspection_id, action):
         store.check_revision(record, data.get('revision'))
         record = store.compare(record, data.get('photo_id'), actor)
         notify_high_severity(record)
+    elif landlord and action == 'finalize-report':
+        from maintenance.models import UnitDocument
+        if UnitDocument.objects.filter(inspection_id=record['public_id']).exists():
+            return JsonResponse({'inspection': serialize(record)})
+        store.check_revision(record, data.get('revision'))
+        from . import reports
+        record = reports.finalize(record, request.user, data.get('observations', ''), review_complete)
+        notify(record, 'Your inspection review is complete.', record['tenant_id'], 'review-completed:' + record['history'][-1]['at'])
     elif landlord and action in {'retake', 'finalize', 'decision', 'maintenance'}:
         store.check_revision(record, data.get('revision'))
         if record['status'] != 'submitted' and not (action == 'decision' and data.get('decision') == 'resolved' and record['status'] == 'reviewed'):

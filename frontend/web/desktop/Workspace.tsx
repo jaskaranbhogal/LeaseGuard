@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../../src/context/AuthContext';
 import { landlordApi, tenantApi } from '../../src/services/leaseService';
 import { MyUnit, Properties, Tenants } from './Housing';
+import { Review } from './Review';
+import { ConditionHistory, Documents, Report } from './Records';
 import {
   Inspections,
   Maintenance,
@@ -87,15 +89,15 @@ export function useDesktopLocation() {
 }
 
 export function useDesktopWidth() {
-  const query = '(min-width: 760px)';
-  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    const update = () => setWide(media.matches);
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-  return wide;
+  // Keep the selected layout mounted while resizing, including during a draft.
+  const [desktop] = useState(
+    () =>
+      window.matchMedia('(min-width: 760px)').matches ||
+      /^(?:\/landlord\/(?:properties|tenants|inspections|review|documents)|\/tenant\/(?:unit|documents))(?:\/|$)/.test(
+        window.location.pathname,
+      ),
+  );
+  return desktop;
 }
 
 export default function Workspace({
@@ -111,8 +113,18 @@ export default function Workspace({
   const action = useAction();
   const housing = useResource(role === 'landlord' ? loadLandlord : loadTenant);
   const base = `/${role}`;
-  const itemPath =
-    path === '/' || !path.startsWith(base) ? '' : path.slice(base.length);
+  useEffect(() => {
+    if (
+      path === '/' ||
+      (/^\/(?:tenant|landlord)(?:\/|$)/.test(path) &&
+        path !== base &&
+        !path.startsWith(base + '/'))
+    ) {
+      window.history.replaceState(window.history.state, '', base);
+      window.dispatchEvent(new Event('leaseguard:navigation'));
+    }
+  }, [base, path]);
+  const itemPath = path.startsWith(base + '/') ? path.slice(base.length) : '';
   const route = itemPath.replace(/\/$/, '');
   const page = route.split('/')[1];
   const activePath =
@@ -161,6 +173,12 @@ export default function Workspace({
   const record = route.match(/^\/maintenance\/([a-f0-9]{32})$/)?.[1];
   if (record) content = <MaintenanceDetail role={role} id={record} />;
   if (route === '/notifications') content = <Notifications role={role} />;
+  const reviewId = route.match(/^\/review\/([a-f0-9]{32})$/)?.[1];
+  if (role === 'landlord' && reviewId) content = <Review id={reviewId} />;
+  if (route === '/documents') content = <Documents role={role} />;
+  const reportId = route.match(/^\/documents\/report\/([a-f0-9]{32})$/)?.[1];
+  if (reportId) content = <Report role={role} id={reportId} />;
+  if (route === '/history') content = <ConditionHistory role={role} />;
   const renderItem = (item: Item) => (
     <a
       key={item.path}

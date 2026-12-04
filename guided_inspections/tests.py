@@ -102,6 +102,43 @@ class GuidedTests(TransactionTestCase):
                 self.assertEqual(desktop.get(endpoint, **headers).status_code, 404)
                 self.assertEqual(desktop.get(photo_url, **headers).status_code, 404)
 
+    def test_report_pdf_is_transactional_idempotent_and_private(self):
+        from maintenance.models import UnitDocument
+        self.fill()
+        self.client.force_login(self.landlord)
+        self.refresh()
+        with patch('guided_inspections.reports.media.retrieve', side_effect=media.StorageError('fixture')):
+            self.assertEqual(self.action('finalize-report', observations='Fixture notes').status_code, 503)
+        self.assertEqual(GuidedInspection.objects.get().status, 'submitted')
+        self.assertFalse(UnitDocument.objects.exists())
+        with patch('guided_inspections.reports.media.retrieve', return_value=image().read()):
+            result = self.action('finalize-report', observations='Fixture notes')
+        self.assertEqual(result.status_code, 200, result.content)
+        self.assertTrue(self.record['has_report'])
+        self.assertEqual(self.record['review_observations'], 'Fixture notes')
+        self.assertEqual(self.action('finalize-report', observations='Do not overwrite').status_code, 200)
+        self.assertEqual(UnitDocument.objects.count(), 1)
+        pdf = '/api/housing/documents/' + self.record['id'] + '/'
+        self.assertTrue(self.client.get(pdf).content.startswith(b'%PDF-'))
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(pdf).status_code, 404)
+        self.client.force_login(self.tenant)
+        self.assertEqual(self.client.get(pdf).status_code, 200)
+        self.assertEqual(len(self.client.get('/api/housing/documents/').json()['documents']), 1)
+        UnitAssignment.objects.filter(unit=self.unit, tenant=self.tenant).update(active=False)
+        self.assertEqual(self.client.get(pdf).status_code, 404)
+        self.client.force_login(self.landlord)
+        self.assertEqual(self.client.get(pdf).status_code, 200)
+
+    def test_template_revision_keeps_old_inspection_compatible(self):
+        from .models import InspectionTemplate
+        url = 'templates/' + self.template + '/'
+        edited = self.post(url, {'name': 'Apartment revised', 'version': 1, 'steps': store.DEFAULT_STEPS})
+        self.assertEqual(edited.status_code, 201, edited.content)
+        self.assertEqual(self.post('templates/', {'name': 'apartment REVISED'}).status_code, 409)
+        self.assertEqual(InspectionTemplate.objects.get(public_id=self.template).version, 1)
+        self.assertEqual(GuidedInspection.objects.get().template.public_id, self.template)
+
     def test_complete_baseline_future_comparison_and_human_review(self):
         self.fill(); self.client.force_login(self.landlord)
         self.assertEqual(self.action('approve-baseline').status_code, 200)
@@ -115,6 +152,7 @@ class GuidedTests(TransactionTestCase):
             self.assertEqual(ai.call_count, 1)
         comparison = self.record['comparisons'][0]
         self.assertEqual(self.action('finalize').status_code, 409)
+        self.assertEqual(self.action('finalize-report').status_code, 409)
         self.assertEqual(self.action('decision', comparison_id=comparison['id'], decision='dismissed').status_code, 200)
         self.assertEqual(self.action('finalize').status_code, 200)
         self.assertEqual(self.record['status'], 'reviewed')

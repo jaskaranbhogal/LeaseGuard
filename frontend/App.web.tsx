@@ -6,6 +6,7 @@ import {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import LoadingView from './src/components/LoadingView';
+import { Button, Feedback } from './web/desktop/ui';
 import RootNavigator from './src/navigation/RootNavigator';
 import InvitationAcceptance from './web/InvitationAcceptance';
 import Workspace, {
@@ -64,7 +65,7 @@ const landlord = {
   },
 };
 function BrowserNavigation() {
-  const { user, checking, sessionError } = useAuth();
+  const { user, checking, sessionError, refreshSession, showLogin } = useAuth();
   const path = useDesktopLocation();
   const wide = useDesktopWidth();
   if (checking && !user) return <LoadingView />;
@@ -113,16 +114,35 @@ function BrowserNavigation() {
   const role = user?.role;
   const compact =
     new URLSearchParams(window.location.search).get('compact') === '1';
-  if (
-    user &&
-    wide &&
-    !compact &&
-    !checking &&
-    !sessionError &&
-    (role === 'landlord' || role === 'tenant')
-  ) {
+  if (user && wide && !compact && (role === 'landlord' || role === 'tenant')) {
+    const suspended = checking || Boolean(sessionError);
     return (
-      <Workspace key={user.id} role={role} path={path} fallback={navigator} />
+      <div className="dw-auth-guard" key={user.id}>
+        <div inert={suspended} aria-hidden={suspended || undefined}>
+          <Workspace role={role} path={path} fallback={navigator} />
+        </div>
+        {suspended && (
+          <div
+            className="dw-session-overlay"
+            role="region"
+            aria-label="Session status"
+          >
+            {checking ? (
+              <p role="status">Checking your session…</p>
+            ) : (
+              <>
+                <Feedback error={sessionError} />
+                <div className="dw-actions">
+                  <Button primary onClick={() => refreshSession()}>
+                    Retry session check
+                  </Button>
+                  <Button onClick={showLogin}>Return to sign in</Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
     );
   }
   return navigator;

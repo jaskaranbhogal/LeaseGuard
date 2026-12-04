@@ -54,6 +54,47 @@ class HousingTests(TransactionTestCase):
         self.assertEqual(self.post(self.unit_url,dict(name='stolen',bedrooms='1',bathrooms='1',areas=self.payload['areas'],revision=0)).status_code,404)
         self.assertEqual(self.client.get('/api/landlord/state/').json()['properties'],[])
 
+    def test_desktop_address_update_separates_state_and_zip(self):
+        path = f'/api/landlord/properties/{self.property.pk}/'
+        values = dict(street='44 Maple St', display_name='Maple House', city='Hicksville',
+                      state='ny', postal_code='11801')
+        result = self.post(path, values)
+        self.assertEqual(result.status_code, 200, result.content)
+        property = result.json()['properties'][0]
+        self.assertEqual((property['street'], property['state'], property['postalCode']),
+                         ('44 Maple St', 'NY', '11801'))
+        self.client.force_login(self.other)
+        self.assertEqual(self.post(path, values).status_code, 404)
+
+    def test_desktop_invitation_replace_rejects_stale_reference(self):
+        self.invite()
+        first = TenantInvitation.objects.get()
+        path = self.unit_url + 'tenant/'
+        values = {'email': self.tenant.email, 'invitation_id': first.public_id}
+        self.assertEqual(self.post(path, values).status_code, 200)
+        self.assertEqual(self.post(path, values).status_code, 409)
+        self.assertEqual(TenantInvitation.objects.filter(status='pending').count(), 1)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_private_uploaded_pdf_shared_only_with_assigned_tenant(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import UnitDocument
+        UnitAssignment.objects.create(unit=self.unit, tenant=self.tenant, verified_by=self.manager)
+        payload = b'%PDF-1.4\nsynthetic upload\n%%EOF\n'
+        response = self.client.post('/api/housing/documents/', {
+            'unit_id': str(self.unit.pk), 'kind': 'lease',
+            'pdf': SimpleUploadedFile('test.pdf', payload, content_type='application/pdf'),
+        })
+        self.assertEqual(response.status_code, 201, response.content)
+        path = '/api/housing/documents/' + response.json()['document']['id'] + '/'
+        self.client.force_login(self.tenant)
+        result = self.client.get(path)
+        self.assertTrue(result['Content-Disposition'].startswith('attachment;'))
+        self.assertEqual(result.content, payload)
+        UnitAssignment.objects.filter(unit=self.unit).update(active=False)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(UnitDocument.objects.count(), 1)
+
     def test_invite_bound_to_email_single_use_and_dashboard(self):
         token=self.invite()
         invitation=TenantInvitation.objects.get()

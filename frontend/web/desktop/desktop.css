@@ -1,3 +1,15 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('./fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('./fonts/ibm-plex-sans-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
 #root:has(.dw-shell) {
   max-width: none;
   border: 0;
@@ -307,7 +319,7 @@
   color: #9a3023;
   background: #fcece8;
 }
-.dw-shell a {
+.dw-shell a:not(.dw-metrics a) {
   color: var(--accent);
   text-underline-offset: 3px;
 }
@@ -403,9 +415,9 @@
 .dw-form label small {
   font-weight: 400;
 }
-.dw-shell input,
-.dw-shell select,
-.dw-shell textarea,
+.dw-workspace input,
+.dw-workspace select,
+.dw-workspace textarea,
 .dw-dialog textarea {
   color: var(--ink);
   background: #fff;
@@ -420,7 +432,7 @@
   width: auto;
   max-width: 100%;
 }
-.dw-shell textarea {
+.dw-workspace textarea {
   resize: vertical;
 }
 .dw-form .dw-actions {
@@ -588,4 +600,90 @@
   .dw-template-layout {
     grid-template-columns: 1fr;
   }
+}
+.dw-review-banner {
+  background: #e8eff5;
+  border-radius: 6px;
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  padding: 13px 16px;
+}
+.dw-review-progress {
+  background: #e3f2ee;
+}
+.dw-review-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.8fr) minmax(236px, 1fr);
+  align-items: start;
+  gap: 23px;
+}
+.dw-review-grid select {
+  width: auto;
+}
+.dw-evidence {
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+}
+.dw-evidence .dw-empty {
+  background: var(--workspace);
+  border-radius: 6px;
+  min-height: 100px;
+  display: grid;
+  place-items: center;
+}
+.dw-area-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px;
+  background: var(--workspace);
+}
+.dw-area-rail button {
+  flex: 1 1 115px;
+}
+.dw-zoomed {
+  grid-template-columns: 1fr;
+}
+.dw-zoomed .dw-evidence > div {
+  min-height: min(560px, 70vh);
+}
+.dw-evidence-dialog {
+  width: min(1200px, 90vw);
+  max-width: none;
+}
+@media (max-width: 1000px) {
+  .dw-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dw-session-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  background: #f3f6f8;
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  color: #142c3f;
+  --ink: #142c3f;
+  --accent: #0d766e;
+  --line: #dbe5ea;
+  --surface: #fff;
+}
+.dw-pdf-dialog {
+  width: min(960px, 92vw);
+  max-width: none;
+  max-height: 90dvh;
+  overflow: auto;
+}
+.dw-pdf-page {
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--line);
 }

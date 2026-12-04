@@ -149,7 +149,7 @@ function PropertyForm({ property }: { property?: Property }) {
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    void action.run(async () => {
+    action.run(async () => {
       const result = property
         ? await authPost<LandlordState>(
             `/landlord/properties/${property.id}/`,
@@ -331,12 +331,12 @@ function UnitForm({ property, unit }: { property: Property; unit?: Unit }) {
         .filter(Boolean),
     };
     if (data.areas.length < 5 || data.areas.length > 20) {
-      void action.run(async () => {
+      action.run(async () => {
         throw new Error('Enter 5–20 distinct inspection areas, one per line.');
       });
       return;
     }
-    void action.run(async () => {
+    action.run(async () => {
       if (unit)
         await landlordApi.updateUnit(unit.id, {
           ...data,
@@ -567,7 +567,7 @@ export function Tenants() {
       label: joined ? 'End assignment' : 'Cancel invitation',
       danger: true,
       run: () =>
-        void action.run(
+        action.run(
           async () => {
             resource.setValue(
               await request<LandlordState>(
@@ -597,13 +597,13 @@ export function Tenants() {
         message: 'This sends a new email and replaces the previous link.',
         label: 'Send replacement',
         run: () =>
-          void action.run(
+          action.run(
             () => send(unit, email, unit.tenant?.invitationId),
             'Invitation email accepted for delivery.',
           ),
       });
     else
-      void action.run(
+      action.run(
         () => send(unit, email),
         'Invitation email accepted for delivery.',
       );
@@ -704,7 +704,7 @@ export function Tenants() {
                                         'A fresh link will replace the previous link.',
                                       label: 'Resend invitation',
                                       run: () =>
-                                        void action.run(
+                                        action.run(
                                           () =>
                                             send(
                                               unit,
