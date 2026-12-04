@@ -4,6 +4,7 @@ import {
 } from '../../src/services/guidedInspectionService';
 import { listMaintenance } from '../../src/services/maintenanceService';
 import { landlordApi, tenantApi } from '../../src/services/leaseService';
+import { listDocuments } from './documents';
 import type { Property } from '../../src/types/housing';
 import {
   Badge,
@@ -26,6 +27,7 @@ const loadTenant = () =>
     listMaintenance(),
     guidedNotifications(),
   ]);
+const loadSharedDocuments = () => listDocuments();
 const editable = (status: string) =>
   ['assigned', 'draft', 'retake'].includes(status);
 export const tenancyPath = (propertyId: string, unitId?: string) =>
@@ -107,8 +109,32 @@ function LandlordOverview({
     item => item.status === 'submitted',
   );
   const upcoming = guided.inspections
-    .filter(item => editable(item.status))
+    .filter(item => editable(item.status) && !item.overdue)
     .sort((a, b) => a.due_at.localeCompare(b.due_at));
+  const recent = [
+    ...guided.inspections
+      .filter(item => item.submitted_at || item.reviewed_at)
+      .map(item => ({
+        key: `inspection-${item.id}`,
+        when: item.reviewed_at || item.submitted_at || item.due_at,
+        title: item.reviewed_at
+          ? 'Inspection reviewed'
+          : 'Inspection submitted',
+        detail: `${item.property} · ${item.unit}`,
+        href: `/landlord/review/${item.id}`,
+      })),
+    ...maintenance.requests
+      .filter(item => item.status !== 'draft')
+      .map(item => ({
+        key: `maintenance-${item.id}`,
+        when: item.updated_at,
+        title: `Maintenance · ${label(item.status)}`,
+        detail: `${item.area} · ${item.unit}`,
+        href: `/landlord/maintenance/${item.id}`,
+      })),
+  ]
+    .sort((a, b) => b.when.localeCompare(a.when))
+    .slice(0, 5);
   const stats = [
     [
       'Properties',
@@ -233,18 +259,25 @@ function LandlordOverview({
       <Section title="Your properties">
         <PropertyTable properties={housing.properties} />
       </Section>
-      {housing.activity.length > 0 && (
-        <Section title="Recent activity">
-          {housing.activity.map(activity => (
-            <article key={activity.id} className="dw-record">
+      <Section title="Recent activity">
+        <div className="dw-stack-tight">
+          {recent.map(item => (
+            <article key={item.key} className="dw-record">
               <div>
-                <h3>{activity.title}</h3>
-                <p>{activity.detail}</p>
+                <small>{date(item.when)}</small>
+                <h3>{item.title}</h3>
+                <p>{item.detail}</p>
               </div>
+              <Link href={item.href}>Open record</Link>
             </article>
           ))}
-        </Section>
-      )}
+          {!recent.length && (
+            <p className="dw-empty">
+              No recent inspection or maintenance activity.
+            </p>
+          )}
+        </div>
+      </Section>
     </div>
   );
 }
@@ -275,6 +308,7 @@ function TenantOverview({
 }: {
   data: Awaited<ReturnType<typeof loadTenant>>;
 }) {
+  const shared = useResource(loadSharedDocuments);
   const upcoming = guided.inspections
     .filter(item => editable(item.status))
     .sort((a, b) => a.due_at.localeCompare(b.due_at))[0];
@@ -394,15 +428,35 @@ function TenantOverview({
         </Table>
       </Section>
       <div className="dw-halves">
-        <Section title="Your shared record">
-          <div className="dw-actions">
-            <Link button href="/tenant/history">
-              Condition history
-            </Link>
-            <Link button href="/tenant/documents">
-              Documents
-            </Link>
-          </div>
+        <Section
+          title="Your shared record"
+          actions={<Link href="/tenant/documents">View documents</Link>}
+        >
+          <LoadState {...shared} />
+          {shared.value?.documents.slice(0, 3).map(item => (
+            <div className="dw-record" key={item.id}>
+              <div>
+                <strong>{item.name}</strong>
+                <br />
+                <small>{date(item.created_at)}</small>
+              </div>
+              <Link
+                href={
+                  item.inspection_id
+                    ? `/tenant/documents/report/${item.inspection_id}`
+                    : '/tenant/documents'
+                }
+              >
+                View document
+              </Link>
+            </div>
+          ))}
+          {shared.value?.documents.length === 0 && (
+            <p className="dw-muted">No documents have been shared.</p>
+          )}
+          <p>
+            <Link href="/tenant/history">Condition history</Link>
+          </p>
         </Section>
         <Section
           title="Recent updates"

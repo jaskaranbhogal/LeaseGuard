@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useState, type FormEvent } from 'react';
-import { authorizedFetch, request } from '../../src/services/api.web';
+import { authorizedFetch } from '../../src/services/api.web';
 import { getApprovedBaseline } from '../../src/services/baselineService';
 import {
   comparisonPhotoUrl,
@@ -11,6 +11,7 @@ import {
 import { landlordApi, tenantApi } from '../../src/services/leaseService';
 import { listMaintenance } from '../../src/services/maintenanceService';
 import { Evidence } from './Review';
+import { documentsApiPath, listDocuments, type DocumentRow } from './documents';
 import { inspectionLink } from './Workflows';
 import {
   Badge,
@@ -27,19 +28,8 @@ import {
 } from './ui';
 
 type Role = 'landlord' | 'tenant';
-type DocumentRow = {
-  id: string;
-  unit_id: string;
-  unit: string;
-  property: string;
-  name: string;
-  kind: 'lease' | 'condition-report' | 'inspection-report';
-  inspection_id?: string | null;
-  created_at: string;
-};
-type DocumentPage = { documents: DocumentRow[]; next: string | null };
 const PdfPreview = lazy(() => import('./PdfPreview'));
-const endpoint = '/housing/documents/';
+
 const unitParam = () =>
   new URLSearchParams(window.location.search).get('unit') || '';
 const roleUnits = {
@@ -64,15 +54,9 @@ const roleUnits = {
       : [];
   },
 };
-const listDocuments = (unit: string, before?: string) => {
-  const query = new URLSearchParams();
-  if (unit) query.set('unit', unit);
-  if (before) query.set('before', before);
-  return request<DocumentPage>(endpoint + (query.size ? '?' + query : ''));
-};
 async function fetchPdf(id: string, signal?: AbortSignal) {
   const response = await authorizedFetch(
-    endpoint + encodeURIComponent(id) + '/',
+    documentsApiPath + encodeURIComponent(id) + '/',
     { signal },
   );
   if (
@@ -123,7 +107,7 @@ export function Documents({ role }: { role: Role }) {
         file.size > 8 * 1024 * 1024
       )
         throw new Error('Choose a PDF up to 8 MB.');
-      const response = await authorizedFetch(endpoint, {
+      const response = await authorizedFetch(documentsApiPath, {
         method: 'POST',
         body,
       });

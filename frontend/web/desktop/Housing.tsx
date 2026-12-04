@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { request, authPost } from '../../src/services/api';
+import { getAssignmentOptions } from '../../src/services/guidedInspectionService';
 import { getApprovedBaseline } from '../../src/services/baselineService';
 import {
   landlordApi,
@@ -403,6 +404,15 @@ function UnitForm({ property, unit }: { property: Property; unit?: Unit }) {
 }
 
 function UnitWorkspace({ property, unit }: { property: Property; unit: Unit }) {
+  const options = useResource(getAssignmentOptions);
+  const configured = options.value?.units.find(item => item.id === unit.id);
+  const baseline = options.value?.templates.find(
+    template => template.id === configured?.baseline_template_id,
+  );
+  const photoCount = (area: string) =>
+    (baseline?.steps || configured?.configured_steps || [])
+      .filter(step => step.room.toLowerCase() === area.toLowerCase())
+      .reduce((total, step) => total + step.count, 0);
   const base = tenancyPath(property.id, unit.id);
   return (
     <div className="dw-stack">
@@ -473,10 +483,12 @@ function UnitWorkspace({ property, unit }: { property: Property; unit: Unit }) {
             </Link>
           }
         >
-          <Table headers={['Area', 'Status']}>
+          <LoadState {...options} />
+          <Table headers={['Area', 'Required photos', 'Status']}>
             {unit.areas.map(area => (
               <tr key={area}>
                 <td>{area}</td>
+                <td>{photoCount(area) || '—'}</td>
                 <td>
                   <Badge value="active" />
                 </td>
