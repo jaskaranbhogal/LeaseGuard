@@ -51,6 +51,7 @@ export default function PhotoReview({
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={layout.content}
+            testID={Platform.OS === 'web' ? 'web-photo-review' : undefined}
           >
             <ScreenTitle
               title="Review photo"

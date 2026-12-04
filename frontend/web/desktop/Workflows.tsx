@@ -839,74 +839,120 @@ export function Notifications({ role }: { role: Role }) {
   const resource = useResource(guidedNotifications);
   const action = useAction();
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const records = (resource.value?.notifications || []).filter(
-    item => !unreadOnly || !item.read,
-  );
+  const [selectedId, setSelectedId] = useState('');
+  const all = resource.value?.notifications || [];
+  const records = all.filter(item => !unreadOnly || !item.read);
+  const selected = records.find(item => item.id === selectedId) || records[0];
+  const unreadCount = all.filter(item => !item.read).length;
+
   return (
     <>
       <Title
         title="Notifications"
         description="Updates about your inspections and maintenance requests."
       />
-      <div className="dw-stack">
-        <div className="dw-actions">
-          <Button
-            aria-pressed={!unreadOnly}
-            onClick={() => setUnreadOnly(false)}
-          >
-            All updates
-          </Button>
-          <Button aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>
-            Unread
-          </Button>
-        </div>
-        <Feedback error={action.error} />
-        <LoadState {...resource} />
-        {resource.value && (
-          <Table
-            headers={['Update', 'Received', 'Status', 'Actions']}
-            empty={!records.length ? 'No notifications to show.' : undefined}
-          >
-            {records.map(item => (
-              <tr key={item.id}>
-                <td>{item.message}</td>
-                <td>{date(item.created_at)}</td>
-                <td>
-                  <Badge value={item.read ? 'read' : 'unread'} />
-                </td>
-                <td>
-                  <div className="dw-actions">
-                    {(item.maintenance_request_id || item.inspection_id) && (
-                      <Link
-                        href={
-                          item.maintenance_request_id
-                            ? `/${role}/maintenance/${item.maintenance_request_id}`
-                            : `/${role}/inspection/${item.inspection_id}`
-                        }
-                      >
-                        Open record
-                      </Link>
-                    )}
-                    {!item.read && (
-                      <Button
-                        disabled={action.busy}
-                        onClick={() =>
-                          action.run(async () => {
-                            await readNotification(item.id);
-                            resource.refresh();
-                          })
-                        }
-                      >
-                        Mark as read
-                      </Button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        )}
+      <div className="dw-notification-filters dw-actions">
+        <Button aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>
+          All updates
+        </Button>
+        <Button aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>
+          Unread{unreadCount ? ` (${unreadCount})` : ''}
+        </Button>
       </div>
+      <Feedback error={action.error} />
+      <LoadState {...resource} />
+      {resource.value && !resource.error && (
+        <div className="dw-notification-layout">
+          {records.length ? (
+            <ul className="dw-notification-list" aria-label="Updates">
+              {records.map(item => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-pressed={item.id === selected?.id}
+                    onClick={() => setSelectedId(item.id)}
+                  >
+                    <span>{item.message}</span>
+                    <small>
+                      {date(item.created_at)}{' '}
+                      <Badge value={item.read ? 'read' : 'unread'} />
+                    </small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="dw-empty">No notifications to show.</p>
+          )}
+          <aside
+            className="dw-panel dw-notification-detail"
+            aria-label="Update details"
+          >
+            {selected && (
+              <>
+                <h2>
+                  {selected.maintenance_request_id
+                    ? 'Maintenance update'
+                    : selected.inspection_id
+                    ? 'Inspection update'
+                    : 'Update'}
+                </h2>
+                <p>{selected.message}</p>
+                <p>
+                  <Badge value={selected.read ? 'read' : 'unread'} />{' '}
+                  {date(selected.created_at)}
+                </p>
+                <div className="dw-actions">
+                  {(selected.maintenance_request_id ||
+                    selected.inspection_id) && (
+                    <Link
+                      primary
+                      href={
+                        selected.maintenance_request_id
+                          ? `/${role}/maintenance/${selected.maintenance_request_id}`
+                          : `/${role}/${
+                              role === 'landlord' ? 'review' : 'inspection'
+                            }/${selected.inspection_id}`
+                      }
+                    >
+                      Open record
+                    </Link>
+                  )}
+                  {!selected.read && (
+                    <Button
+                      disabled={action.busy}
+                      onClick={() =>
+                        action.run(async () => {
+                          await readNotification(selected.id);
+                          resource.setValue(
+                            current =>
+                              current && {
+                                ...current,
+                                notifications: current.notifications.map(item =>
+                                  item.id === selected.id
+                                    ? { ...item, read: true }
+                                    : item,
+                                ),
+                              },
+                          );
+                        })
+                      }
+                    >
+                      Mark as read
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+            <div className="dw-notification-settings">
+              <h3>Manage notifications</h3>
+              <Link button href={`/${role}/settings/notifications`}>
+                Notification settings
+              </Link>
+            </div>
+          </aside>
+        </div>
+      )}
     </>
   );
 }

@@ -4,6 +4,8 @@ import { HousingReadyContext } from '../../src/components/HousingGate';
 import { landlordApi, tenantApi } from '../../src/services/leaseService';
 import { MyUnit, Properties, Tenants } from './Housing';
 import { Review } from './Review';
+import { Guided, Submitted } from './Guided';
+import { Settings } from './Settings';
 import Account from './Account';
 import { ConditionHistory, Documents, Report } from './Records';
 import {
@@ -170,12 +172,25 @@ export default function Workspace({
   if (route === '/maintenance') content = <Maintenance role={role} />;
   const record = route.match(/^\/maintenance\/([a-f0-9]{32})$/)?.[1];
   if (record) content = <MaintenanceDetail role={role} id={record} />;
+  const guidedId = route.match(/^\/inspection\/([a-f0-9]{32})$/)?.[1];
+  if (role === 'tenant' && guidedId) content = <Guided id={guidedId} />;
+  const submittedId = route.match(/^\/submitted\/([a-f0-9]{32})$/)?.[1];
+  if (role === 'tenant' && submittedId)
+    content = <Submitted id={submittedId} />;
   if (route === '/notifications') content = <Notifications role={role} />;
   const reviewId = route.match(/^\/review\/([a-f0-9]{32})$/)?.[1];
   if (role === 'landlord' && reviewId) content = <Review id={reviewId} />;
   if (route === '/documents') content = <Documents role={role} />;
   const reportId = route.match(/^\/documents\/report\/([a-f0-9]{32})$/)?.[1];
   if (reportId) content = <Report role={role} id={reportId} />;
+  if (
+    /^\/settings(?:\/(?:profile|security|privacy|help|notifications))?$/.test(
+      route,
+    ) ||
+    (role === 'tenant' && /^\/(?:profile|security|privacy)$/.test(route))
+  ) {
+    content = <Settings role={role} route={route} />;
+  }
   if (route === '/history') content = <ConditionHistory role={role} />;
   const renderItem = (item: Item) => (
     <a
@@ -247,7 +262,28 @@ export default function Workspace({
             )}
           </div>
         ) : (
-          <div className="dw-legacy">{fallback}</div>
+          <div className="dw-legacy dw-legacy-flow">
+            {role === 'tenant' && route === '/maintenance/new' ? (
+              <div className="dw-desktop-form">
+                <div className="dw-desktop-form-body">{fallback}</div>
+                <aside className="dw-panel dw-desktop-form-guide">
+                  <h2>Before submitting</h2>
+                  <h3>Show the issue</h3>
+                  <p>
+                    Include 5–20 photos that clearly show the affected area.
+                  </p>
+                  <h3>Add context</h3>
+                  <p>Describe the problem and when it began.</p>
+                  <h3>Share with your landlord</h3>
+                  <p>
+                    Your landlord can review the request once you submit it.
+                  </p>
+                </aside>
+              </div>
+            ) : (
+              fallback
+            )}
+          </div>
         )}
       </main>
     </div>
