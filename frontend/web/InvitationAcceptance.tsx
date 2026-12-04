@@ -98,9 +98,9 @@ export default function InvitationAcceptance() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to accept the invitation.'); }
     finally { setBusy(false); }
   }
-  return <ScreenContainer style={styles.container}>
-    <Text style={styles.brand}>LeaseGuard</Text>
-    <Text style={styles.title}>Accept your invitation</Text>
+  return <div className="dw-invitation">
+    <ScreenContainer style={styles.container}>
+    <Text accessibilityRole="header" style={styles.title}>Accept your invitation</Text>
     {!valid ? <Text style={styles.text}>Open the complete link from your invitation email. If you refreshed this page, reopen the email link. Expired or used links require a new invitation.</Text> : <>
       <Text style={styles.text}>Confirm the email address that received this invitation. Property details stay private until LeaseGuard accepts it.</Text>
       {existing && !verified && !switchApproved && !completedUid ? <View style={styles.card}>
@@ -124,11 +124,16 @@ export default function InvitationAcceptance() {
     </>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     <Button title="Return to LeaseGuard" onPress={() => window.location.replace('/')} disabled={busy} />
-  </ScreenContainer>;
+    </ScreenContainer>
+    <aside className="dw-invitation-help">
+      <h2>Your rental</h2>
+      <p>Verify the invited email address to connect your LeaseGuard account to your assigned unit.</p>
+      <p>Ask your landlord for a new invitation if your link has expired.</p>
+    </aside>
+  </div>;
 }
 const styles = StyleSheet.create({
   container: {padding: spacing.lg, gap: spacing.md},
-  brand: {color: colors.primary, fontSize: 20, fontWeight: '700'},
   title: {color: colors.ink, fontSize: 28, fontWeight: '700'},
   label: {color: colors.ink, fontSize: 18, fontWeight: '600'},
   text: {color: colors.muted, fontSize: 16, lineHeight: 24},

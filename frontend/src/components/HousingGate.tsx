@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import ConsentScreen from './ConsentScreen';
 import ScreenContainer from './ScreenContainer';
@@ -96,11 +96,25 @@ function Gate({
     );
   return children;
 }
+export const HousingReadyContext = createContext<(() => void) | undefined>(
+  undefined,
+);
+
+function useHousingReady(ready: boolean) {
+  const onReady = useContext(HousingReadyContext);
+  useEffect(() => {
+    if (ready) onReady?.();
+  }, [ready, onReady]);
+}
+
 export function LandlordGate({ children }: PropsWithChildren) {
-  return <Gate {...useLandlordDemo()}>{children}</Gate>;
+  const state = useLandlordDemo();
+  useHousingReady(!state.loading && state.consented);
+  return <Gate {...state}>{children}</Gate>;
 }
 export function TenantGate({ children }: PropsWithChildren) {
   const state = useTenantDemo();
+  useHousingReady(state.stage === 'ready' && !state.justJoined);
   return (
     <Gate {...state}>
       {state.justJoined ? (

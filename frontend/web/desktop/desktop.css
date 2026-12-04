@@ -14,7 +14,9 @@
   max-width: none;
   border: 0;
 }
+body,
 .dw-shell,
+.dw-account-shell,
 .dw-dialog {
   --ink: #142c3f;
   --muted: #4c6577;
@@ -79,6 +81,7 @@
 }
 .dw-nav-item img {
   display: block;
+  filter: brightness(0) invert(0.82);
 }
 .dw-sidebar a:hover,
 .dw-sidebar a[aria-current='page'] {
@@ -319,12 +322,9 @@
   color: #9a3023;
   background: #fcece8;
 }
-.dw-shell a:not(.dw-metrics a) {
+.dw-shell a:where(:not(.dw-metrics a, .dw-sidebar a)) {
   color: var(--accent);
   text-underline-offset: 3px;
-}
-.dw-shell .dw-sidebar a {
-  color: inherit;
 }
 .dw-button,
 .dw-dialog .dw-button {
@@ -686,4 +686,254 @@
   height: auto;
   margin: 0 auto;
   border: 1px solid var(--line);
+}
+
+#root:has(.dw-account-shell) {
+  max-width: none;
+  border: 0;
+}
+.dw-account-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  background: var(--workspace);
+}
+.dw-account-header,
+.dw-account-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 14px clamp(20px, 4vw, 48px);
+}
+.dw-account-header {
+  border-bottom: 1px solid var(--line);
+}
+.dw-account-header > :first-child {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.dw-account-footer {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.dw-account-footer nav {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dw-account-footer a {
+  color: var(--accent);
+}
+.dw-account-main {
+  width: min(calc(100% - 32px), 440px);
+  margin: auto;
+  padding-block: 42px;
+  display: flex;
+  flex-direction: column;
+  min-height: 680px;
+  justify-content: center;
+}
+.dw-account-shell[data-page='/register'] .dw-account-main {
+  min-height: 720px;
+}
+.dw-account-shell[data-page='role'] .dw-account-main,
+.dw-account-shell[data-page='/privacy-policy'] .dw-account-main {
+  width: min(calc(100% - 32px), 760px);
+}
+.dw-account-main [data-testid='web-screen-content'] {
+  padding: 0;
+  max-width: none;
+}
+.dw-account-main [data-testid='web-account-brand'] {
+  display: none;
+}
+.dw-account-main [role='heading'],
+.dw-legacy [role='heading'],
+.dw-account-main h1,
+.dw-account-main h2,
+.dw-session-card h1 {
+  font-family: 'IBM Plex Sans', Inter, system-ui, sans-serif;
+}
+.dw-account-main [role='heading'] {
+  color: var(--ink);
+}
+.dw-account-main [data-testid='web-account-reset-heading'] {
+  color: var(--ink);
+  background: transparent;
+  padding: 24px 20px 16px;
+}
+.dw-account-main [data-testid='web-account-reset-heading'] > * {
+  color: var(--ink);
+}
+.dw-account-shell[data-page^='/reset']
+  .dw-account-main:has([data-testid='web-account-reset-heading'])
+  > div,
+.dw-account-main [data-testid='web-account-reset-heading'] {
+  background: var(--workspace);
+}
+.dw-account-main [data-testid='web-account-google'] {
+  min-height: 44px;
+  border-radius: 6px;
+  background: var(--surface);
+  border-color: var(--line);
+}
+.dw-account-main [data-testid='web-account-divider'] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.dw-account-main [data-testid='web-account-divider']::before,
+.dw-account-main [data-testid='web-account-divider']::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.dw-account-main [data-testid='web-account-divider'] span,
+.dw-account-main [data-testid='web-account-divider'] div {
+  color: var(--muted);
+}
+.dw-account-main [data-testid='web-role-options'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dw-account-main [data-testid='web-role-options'] [role='radio'] {
+  border-radius: 8px;
+  padding: 20px;
+}
+.dw-account-main [data-testid='web-role-continue'] {
+  align-self: flex-end;
+  min-width: 150px;
+  border-radius: 6px;
+  margin-top: 20px;
+}
+.dw-account-main input:not([type='checkbox']),
+.dw-legacy input:not([type='checkbox']),
+.dw-legacy textarea {
+  border-radius: 6px;
+}
+[data-testid^='web-action-'] {
+  min-height: 44px;
+  border-radius: 6px;
+}
+.dw-account-policy h1,
+.dw-session-card h1 {
+  margin: 0 0 8px;
+  font-size: 26px;
+}
+.dw-account-policy h2 {
+  font-size: 18px;
+  margin: 20px 0 4px;
+}
+.dw-session-card {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+}
+.dw-session-card p {
+  margin: 0;
+  color: var(--muted);
+}
+@media (max-width: 500px) {
+  .dw-account-main {
+    padding-block: 24px;
+    min-height: 615px;
+  }
+  .dw-account-main [data-testid='web-role-options'] {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dw-account-shell[data-page='/invite/accept'] .dw-account-main {
+  width: min(calc(100% - 32px), 760px);
+}
+.dw-invitation {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 24px;
+}
+.dw-invitation-help {
+  padding: 20px;
+  background: #eaf1f4;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+}
+.dw-invitation-help h2 {
+  font-size: 18px;
+  color: var(--ink);
+  margin: 0;
+}
+@media (max-width: 590px) {
+  .dw-invitation {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dw-account-main [role='heading'] {
+  scroll-margin-top: 16px;
+}
+
+.dw-account-main .dw-legacy-onboarding {
+  height: auto;
+  min-height: 540px;
+}
+.dw-consent {
+  padding-block: 16px;
+}
+.dw-consent h1 {
+  margin: 0;
+  font-size: 28px;
+}
+.dw-consent h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.dw-consent-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 24px;
+}
+.dw-consent-documents details,
+.dw-consent-confirmation {
+  padding: 14px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+.dw-consent-documents summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.dw-consent-documents p {
+  color: var(--muted);
+  margin-bottom: 0;
+}
+.dw-consent-confirmation {
+  align-self: start;
+  background: #eaf1f4;
+}
+.dw-consent-confirmation label {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+.dw-consent-confirmation input {
+  accent-color: var(--accent);
+}
+@media (max-width: 620px) {
+  .dw-consent-layout {
+    grid-template-columns: 1fr;
+  }
 }

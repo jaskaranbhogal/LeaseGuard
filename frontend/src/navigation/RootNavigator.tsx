@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import AccountScreen from '../components/AccountScreen';
 import Button from '../components/Button';
@@ -14,7 +14,8 @@ export default function RootNavigator() {
   const { user, checking, sessionError, refreshSession, showLogin } = useAuth();
   const [splashReady, setSplashReady] = useState(false);
   const finishSplash = useCallback(() => setSplashReady(true), []);
-  if (!splashReady || (checking && !user)) {
+  // On web, keep the active form mounted while Firebase checks a new identity.
+  if (!splashReady || (Platform.OS !== 'web' && checking && !user)) {
     return <LoadingScreen onReady={finishSplash} />;
   }
   return (
@@ -51,7 +52,14 @@ export default function RootNavigator() {
           accessibilityViewIsModal
           keyboardShouldPersistTaps="handled"
         >
-          {checking ? (
+          {checking && Platform.OS === 'web' ? (
+            <View accessibilityLiveRegion="polite" style={styles.webStatus}>
+              <Text accessibilityRole="header" style={styles.webStatusTitle}>
+                Checking your session
+              </Text>
+              <Text style={styles.webStatusText}>Please wait while we reconnect to LeaseGuard.</Text>
+            </View>
+          ) : checking ? (
             <ActivityIndicator
               accessibilityLabel="Checking your session"
               color={colors.primary}
@@ -93,4 +101,14 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   error: { color: colors.error, fontSize: 16, lineHeight: 24 },
+  webStatus: {
+    backgroundColor: colors.white,
+    borderColor: colors.cardBorder,
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 18,
+    gap: 6,
+  },
+  webStatusTitle: { color: colors.ink, fontSize: 22, fontWeight: '600' },
+  webStatusText: { color: colors.muted, fontSize: 14 },
 });

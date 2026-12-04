@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../../src/context/AuthContext';
+import { HousingReadyContext } from '../../src/components/HousingGate';
 import { landlordApi, tenantApi } from '../../src/services/leaseService';
 import { MyUnit, Properties, Tenants } from './Housing';
 import { Review } from './Review';
+import Account from './Account';
 import { ConditionHistory, Documents, Report } from './Records';
 import {
   Inspections,
@@ -113,13 +115,11 @@ export default function Workspace({
   const action = useAction();
   const housing = useResource(role === 'landlord' ? loadLandlord : loadTenant);
   const base = `/${role}`;
+  const refreshHousing = housing.refresh;
+  const needsOnboarding =
+    housing.value && (!housing.value.consented || housing.value.pending);
   useEffect(() => {
-    if (
-      path === '/' ||
-      (/^\/(?:tenant|landlord)(?:\/|$)/.test(path) &&
-        path !== base &&
-        !path.startsWith(base + '/'))
-    ) {
+    if (path !== base && !path.startsWith(base + '/')) {
       window.history.replaceState(window.history.state, '', base);
       window.dispatchEvent(new Event('leaseguard:navigation'));
     }
@@ -153,8 +153,6 @@ export default function Workspace({
     item => item.path === activePath,
   );
   const roleName = role === 'landlord' ? 'Landlord' : 'Tenant';
-  const needsOnboarding =
-    housing.value && (!housing.value.consented || housing.value.pending);
   let content: ReactNode = null;
   if (route === '')
     content = role === 'landlord' ? <LandlordHome /> : <TenantHome />;
@@ -190,6 +188,19 @@ export default function Workspace({
       <span>{item.label}</span>
     </a>
   );
+
+  if (needsOnboarding) {
+    return (
+      <Account path={path} onboarding onSignOut={() => action.run(signOut)}>
+        <Feedback error={action.error} />
+        <div className="dw-legacy dw-legacy-onboarding">
+          <HousingReadyContext.Provider value={refreshHousing}>
+            {fallback}
+          </HousingReadyContext.Provider>
+        </div>
+      </Account>
+    );
+  }
 
   return (
     <div className="dw-shell">
@@ -227,7 +238,7 @@ export default function Workspace({
           </time>
         </div>
         <Feedback error={action.error} />
-        {content && !needsOnboarding ? (
+        {content ? (
           <div className="dw-workspace" key={route}>
             {housing.value && !housing.error ? (
               content

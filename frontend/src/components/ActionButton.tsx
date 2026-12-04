@@ -1,4 +1,5 @@
 import {
+  Platform,
   Pressable,
   ActivityIndicator,
   StyleSheet,
@@ -32,6 +33,7 @@ export default function ActionButton({
 }: Props) {
   return (
     <Pressable
+      testID={Platform.OS === 'web' ? `web-action-${variant}` : undefined}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}

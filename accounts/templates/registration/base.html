@@ -6,28 +6,28 @@
 <title>LeaseGuard password reset</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#F5F9FC;color:#0F172A;font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:48px 16px}
+body{margin:0;min-height:100vh;background:#F3F6F8;color:#142C3F;font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:48px 16px}
 main{width:100%;max-width:420px}
-.brand{display:flex;align-items:center;gap:10px;margin-bottom:24px;font-size:18px;font-weight:700;color:#0F172A}
-.brand span{width:36px;height:36px;border-radius:18px;background:#DCE7FF;color:#1257E6;display:flex;align-items:center;justify-content:center;font-size:16px}
-.card{background:#FFFFFF;border:1px solid #D6DEEB;border-radius:18px;padding:24px}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:24px;font-size:18px;font-weight:700;color:#142C3F}
+.brand span{width:36px;height:36px;border-radius:18px;background:#E3F2EE;color:#0D766E;display:flex;align-items:center;justify-content:center;font-size:16px}
+.card{background:#FFFFFF;border:1px solid #DBE5EA;border-radius:8px;padding:24px}
 h2{margin:0 0 6px;font-size:24px;letter-spacing:-0.3px}
-.lead{margin:0 0 8px;color:#556070;font-size:14px}
+.lead{margin:0 0 8px;color:#4C6577;font-size:14px}
 form p{margin:16px 0 0}
-label{display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:#556070}
-input{width:100%;height:48px;padding:0 14px;border:1px solid #D6DEEB;border-radius:14px;font:inherit;background:#FFFFFF;color:#0F172A}
-input:focus{outline:none;border-color:#1257E6;box-shadow:0 0 0 3px #DCE7FF}
-.helptext{display:block;margin:8px 0 0;color:#556070;font-size:12px}
-.helptext ul,form ul:not(.errorlist){margin:8px 0 0;font-size:12px;padding:12px 14px 12px 30px;border-radius:12px;background:#EEF3FF;color:#1E3A8A}
+label{display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:#4C6577}
+input{width:100%;height:48px;padding:0 14px;border:1px solid #DBE5EA;border-radius:6px;font:inherit;background:#FFFFFF;color:#142C3F}
+input:focus{outline:none;border-color:#0D766E;box-shadow:0 0 0 3px #E3F2EE}
+.helptext{display:block;margin:8px 0 0;color:#4C6577;font-size:12px}
+.helptext ul,form ul:not(.errorlist){margin:8px 0 0;font-size:12px;padding:12px 14px 12px 30px;border-radius:12px;background:#E3F2EE;color:#315B56}
 form ul li{margin:2px 0}
 .errorlist{list-style:none;margin:8px 0 0;padding:10px 14px;border-radius:12px;background:#FDECEC;color:#B42318;font-size:13px}
-button{width:100%;height:52px;margin-top:24px;border:0;border-radius:16px;background:#1257E6;color:#FFFFFF;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
-button:hover{background:#0E48C2}
+button{width:100%;height:52px;margin-top:24px;border:0;border-radius:6px;background:#0D766E;color:#FFFFFF;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+button:hover{background:#095C56}
 .icon{width:64px;height:64px;border-radius:32px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:28px}
 .icon.ok{background:#DCFCE7;color:#166534}
 .icon.warn{background:#FEF3C7;color:#7A4100}
 .center{text-align:center}
-.note{margin:16px 0 0;color:#556070;font-size:13px;text-align:center}
+.note{margin:16px 0 0;color:#4C6577;font-size:13px;text-align:center}
 </style>
 </head>
 <body><main><div class="brand"><span>&#8962;</span>LeaseGuard</div><div class="card">{% block content %}{% endblock %}</div></main></body>

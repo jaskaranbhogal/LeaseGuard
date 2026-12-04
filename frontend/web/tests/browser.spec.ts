@@ -89,12 +89,12 @@ async function fixtureLogin(
     },
   );
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page
     .getByLabel('Password', { exact: true })
     .fill('synthetic-fixture-only');
-  await page.getByRole('button', { name: 'Login', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   return requests;
 }
 test('shared forms, validation, browser history and protected URLs', async ({
@@ -103,8 +103,8 @@ test('shared forms, validation, browser history and protected URLs', async ({
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/tenant/inspection/unknown');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Login', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(
     page.getByText('Enter your email address.', { exact: true }),
   ).toBeVisible();
@@ -113,7 +113,7 @@ test('shared forms, validation, browser history and protected URLs', async ({
   await page.reload();
   await expect(page.getByLabel('Full name', { exact: true })).toBeVisible();
   await page.goBack();
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await page.goForward();
   await expect(page.getByLabel('Full name', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
@@ -122,8 +122,8 @@ test('existing login design fits six mobile/tablet/desktop widths', async ({
   page,
 }, info) => {
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   for (const width of [375, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(
@@ -151,7 +151,7 @@ test('landlord bearer transport, navigation, refresh and logout', async ({
   await page.reload();
   await expect(page.getByText('Log out', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   expect(requests.some(u => u.includes('/landlord/state/'))).toBe(true);
 });
 test('tenant bearer transport and empty assignment states', async ({
@@ -390,7 +390,7 @@ test('camera denial is visible; camera-only capture has no file chooser', async 
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await page.evaluate(async () => {
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
       configurable: true,
@@ -410,7 +410,7 @@ test('photo validation rejects invalid types and oversized files', async ({
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   const result = await page.evaluate(async () => {
     const { validatePhoto } = await import('/imagePicker.ts');
     const messages = [];
@@ -440,7 +440,7 @@ test('synthetic webcam capture, retake and confirmation', async ({
   );
   await page.context().grantPermissions(['camera']);
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await page.evaluate(async () => {
     const { launchCamera } = await import('/imagePicker.ts');
     (window as unknown as { cameraResult: unknown }).cameraResult =
@@ -472,7 +472,7 @@ test('permitted file selection returns a validated photo preview', async ({
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   const jpeg = await page.evaluate(async () => {
     const c = document.createElement('canvas');
     c.width = 32;
@@ -591,7 +591,7 @@ test('private baseline image retries with bearer auth and is revoked on logout',
     .click();
   await page.getByRole('tab', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   expect(
     await page.evaluate(async uri => {
       try {
@@ -608,7 +608,7 @@ test('cancelled camera request stops a late permission stream', async ({
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await page.evaluate(async () => {
     const state = window as unknown as {
       releaseCamera: () => void;
