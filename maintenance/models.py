@@ -10,6 +10,9 @@ def request_id():
 
 class Property(models.Model):
     name = models.CharField(max_length=160)
+    display_name = models.CharField(max_length=160, blank=True, default="")
+    state = models.CharField(max_length=2, blank=True, default="")
+    postal_code = models.CharField(max_length=10, blank=True, default="")
     city = models.CharField(max_length=160, blank=True, default="")
     creation_key = models.CharField(max_length=64, null=True, unique=True)
     managers = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='managed_properties')

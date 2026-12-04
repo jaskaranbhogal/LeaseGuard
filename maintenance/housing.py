@@ -111,6 +111,7 @@ def unit_json(unit):
 
 def landlord_state(request):
     return dict(consented=consented(request), properties=[dict(id=str(p.pk), street=p.name, city=p.city,
+                name=p.display_name, state=p.state, postalCode=p.postal_code,
                 units=[unit_json(u) for u in Unit.objects.filter(property=p)[:100]])
                 for p in Property.objects.filter(managers=request.user)[:100]], activity=[])
 
@@ -121,7 +122,9 @@ def tenant_state(request):
     def location(unit, landlord, email):
         return dict(email=email, landlordId=str(landlord.pk), landlordName=landlord.get_full_name() or landlord.email,
                     propertyId=str(unit.property_id), unitId=str(unit.pk), street=unit.property.name, city=unit.property.city,
-                    unit=unit.label, bedrooms=unit.bedrooms, bathrooms=unit.bathrooms, areaCount=len(unit.areas or DEFAULT_AREAS))
+                    unit=unit.label, bedrooms=unit.bedrooms, bathrooms=unit.bathrooms,
+                    areas=unit.areas or DEFAULT_AREAS, areaCount=len(unit.areas or DEFAULT_AREAS),
+                    state=unit.property.state, postalCode=unit.property.postal_code)
     # Registration alone does not prove mailbox control. Keep housing details
     # private until the email code is consumed by the intended account.
     invitation_meta = coll(TenantInvitation).find_one({'_id': invite.pk}) if invite else {}
@@ -165,16 +168,39 @@ def unit_fields(data):
     return dict(label=label, bedrooms=bedrooms, bathrooms=bathrooms, areas=[a.strip() for a in areas])
 
 
+def property_fields(data):
+    street = text(data, 'street', 160)
+    details = {}
+    for key, limit in (('city', 160), ('display_name', 160), ('state', 2), ('postal_code', 10)):
+        value = data.get(key, '')
+        if not isinstance(value, str) or len(value.strip()) > limit:
+            raise ValueError('Invalid property address.')
+        details[key] = value.strip()
+    details['state'] = details['state'].upper()
+    if details['state'] and not re.fullmatch(r'[A-Z]{2}', details['state']):
+        raise ValueError('Enter a two-letter state code.')
+    if details['postal_code'] and not re.fullmatch(r'[0-9]{5}(?:-[0-9]{4})?', details['postal_code']):
+        raise ValueError('Enter a valid ZIP code.')
+    return dict(name=street, **details)
+
+
+@endpoint(['POST'])
+def property_detail(request, property_id):
+    prop = Property.objects.filter(pk=ObjectId(property_id), managers=request.user).first() if role(request) == 'landlord' else None
+    if not prop:
+        return missing()
+    require_consent(request)
+    Property.objects.filter(pk=prop.pk).update(**property_fields(body(request)))
+    return JsonResponse(landlord_state(request))
+
+
 @endpoint(['POST'])
 def properties(request):
     if role(request) != 'landlord':
         return JsonResponse({'detail': 'Manager access required.'}, status=403)
     require_consent(request)
     data = body(request)
-    name = text(data, 'street', 160)
-    city = data.get('city', '')
-    if not isinstance(city, str) or len(city) > 160:
-        raise ValueError
+    address = property_fields(data)
     values = unit_fields({**data, 'name': data.get('unit')})
     key = text(data, 'idempotency_key', 80)
     creation_key = hashlib.sha256(f'{request.user.pk}:{key}'.encode()).hexdigest()
@@ -184,7 +210,7 @@ def properties(request):
         previous = coll(Property).find_one({'creation_key': creation_key}, session=session)
         if previous:
             return
-        coll(Property).insert_one(dict(_id=property_id, name=name, city=city, creation_key=creation_key), session=session)
+        coll(Property).insert_one(dict(_id=property_id, creation_key=creation_key, **address), session=session)
         coll(Property.managers.through).insert_one(dict(_id=ObjectId(), property_id=property_id, user_id=request.user.pk), session=session)
         coll(Unit).insert_one(dict(_id=unit_id, property_id=property_id, creation_key=None, revision=0, **values), session=session)
     transaction(create)
@@ -223,7 +249,7 @@ def unit_detail(request, unit_id):
     return JsonResponse(landlord_state(request))
 
 
-def issue_invite(request, unit, email):
+def issue_invite(request, unit, email, replace_id=None):
     from . import firebase_invitations as firebase
     firebase_delivery = settings.TENANT_INVITATION_DELIVERY == 'firebase'
     if firebase_delivery:
@@ -244,11 +270,21 @@ def issue_invite(request, unit, email):
         mutate_unit(unit, session)
         if coll(UnitAssignment).find_one({'unit_id': unit.pk, 'active': True}, session=session):
             raise Conflict('Remove an ended assignment explicitly before inviting another tenant.')
-        if coll(TenantInvitation).find_one({'unit_id': unit.pk, 'status': 'pending', 'expires_at': {'$gt': now}}, session=session):
+        invitations = coll(TenantInvitation)
+        current = {'unit_id': unit.pk, 'status': 'pending', 'expires_at': {'$gt': now}}
+        if replace_id:
+            previous = invitations.find_one({**current, 'public_id': replace_id}, session=session)
+            if not previous:
+                raise Conflict('Invitation changed. Refresh and retry.')
+        elif invitations.find_one(current, session=session):
             raise Conflict('Revoke the pending invitation before sending another.')
         if firebase_delivery:
             firebase.reserve_attempt(request.user.pk, email, now, session)
-        coll(TenantInvitation).insert_one(record, session=session)
+        if replace_id:
+            invitations.update_one({'_id': previous['_id']},
+                {'$set': {'status': 'revoked', 'responded_at': now, 'responded_by_id': request.user.pk}},
+                session=session)
+        invitations.insert_one(record, session=session)
     transaction(create)
     if firebase_delivery:
         try:
@@ -291,8 +327,13 @@ def tenant_link(request, unit_id):
         return missing()
     require_consent(request)
     data = body(request)
+    invitation_id = data.get('invitation_id')
+    if invitation_id is not None and (
+        not isinstance(invitation_id, str) or not re.fullmatch(r'[a-f0-9]{32}', invitation_id)
+    ):
+        raise ValueError('Invalid invitation reference.')
     if request.method == 'POST':
-        issue_invite(request, unit, email_address(data.get('email')))
+        issue_invite(request, unit, email_address(data.get('email')), invitation_id)
     else:
         action = data.get('action')
         if action not in {'revoke', 'end-assignment'}:
@@ -301,8 +342,13 @@ def tenant_link(request, unit_id):
         def remove(session):
             mutate_unit(unit, session)
             if action == 'revoke':
-                coll(TenantInvitation).update_many({'unit_id': unit.pk, 'status': 'pending'},
+                pending = {'unit_id': unit.pk, 'status': 'pending'}
+                if invitation_id:
+                    pending['public_id'] = invitation_id
+                result = coll(TenantInvitation).update_many(pending,
                     {'$set': {'status': 'revoked', 'responded_at': now, 'responded_by_id': request.user.pk}}, session=session)
+                if invitation_id and not result.matched_count:
+                    raise Conflict('Invitation changed. Refresh and retry.')
             else:
                 assignment = coll(UnitAssignment).find_one({'_id': ObjectId(data.get('assignment_id')), 'unit_id': unit.pk, 'active': True}, session=session)
                 if not assignment:

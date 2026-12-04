@@ -4,6 +4,7 @@ export type TenantLink = {
   name?: string;
   status: 'pending' | 'joined' | 'declined';
   invitedOn: string;
+  invitationId?: string;
   delivery?: string;
   joinedOn?: string;
   declinedOn?: string;
@@ -82,6 +83,9 @@ export type Property = {
   id: string;
   street: string;
   city: string;
+  name?: string;
+  state?: string;
+  postalCode?: string;
   units: Unit[];
 };
 
@@ -111,6 +115,9 @@ export type Invite = {
   bedrooms: string;
   bathrooms: string;
   areaCount: number;
+  areas?: string[];
+  state?: string;
+  postalCode?: string;
 };
 
 export type TenantSnapshot = {

@@ -8,6 +8,10 @@ import { AuthProvider, useAuth } from './src/context/AuthContext';
 import LoadingView from './src/components/LoadingView';
 import RootNavigator from './src/navigation/RootNavigator';
 import InvitationAcceptance from './web/InvitationAcceptance';
+import Workspace, {
+  useDesktopLocation,
+  useDesktopWidth,
+} from './web/desktop/Workspace';
 const acceptingInvitation = window.location.pathname === '/invite/accept';
 const tenant = {
   TenantTabs: {
@@ -60,7 +64,9 @@ const landlord = {
   },
 };
 function BrowserNavigation() {
-  const { user, checking } = useAuth();
+  const { user, checking, sessionError } = useAuth();
+  const path = useDesktopLocation();
+  const wide = useDesktopWidth();
   if (checking && !user) return <LoadingView />;
   const screens =
     user?.role === 'tenant'
@@ -90,8 +96,11 @@ function BrowserNavigation() {
           : 'Login',
     },
   };
-  return (
+  const navigator = (
     <NavigationContainer
+      onStateChange={() =>
+        window.dispatchEvent(new Event('leaseguard:navigation'))
+      }
       linking={linking}
       documentTitle={{
         formatter: options =>
@@ -101,6 +110,22 @@ function BrowserNavigation() {
       <RootNavigator />
     </NavigationContainer>
   );
+  const role = user?.role;
+  const compact =
+    new URLSearchParams(window.location.search).get('compact') === '1';
+  if (
+    user &&
+    wide &&
+    !compact &&
+    !checking &&
+    !sessionError &&
+    (role === 'landlord' || role === 'tenant')
+  ) {
+    return (
+      <Workspace key={user.id} role={role} path={path} fallback={navigator} />
+    );
+  }
+  return navigator;
 }
 export default function App() {
   return (

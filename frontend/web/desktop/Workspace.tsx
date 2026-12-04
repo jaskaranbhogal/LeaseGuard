@@ -1,0 +1,220 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { useAuth } from '../../src/context/AuthContext';
+import { landlordApi, tenantApi } from '../../src/services/leaseService';
+import { MyUnit, Properties, Tenants } from './Housing';
+import { LandlordHome, TenantHome } from './Home';
+import { Feedback, LoadState, useAction, useResource } from './ui';
+import home from './icons/home.svg?url';
+import properties from './icons/properties.svg?url';
+import tenants from './icons/tenants.svg?url';
+import inspections from './icons/inspections.svg?url';
+import review from './icons/review.svg?url';
+import maintenance from './icons/maintenance.svg?url';
+import history from './icons/history.svg?url';
+import documents from './icons/documents.svg?url';
+import notifications from './icons/notifications.svg?url';
+import settings from './icons/settings.svg?url';
+import './desktop.css';
+
+type Role = 'landlord' | 'tenant';
+type Item = { label: string; path: string; icon: string };
+const navHome = { label: 'Home', path: '', icon: home };
+const navInspection = {
+  label: 'Inspections',
+  path: '/inspections',
+  icon: inspections,
+};
+const navHistory = {
+  label: 'Condition history',
+  path: '/history',
+  icon: history,
+};
+const navMaintenance = {
+  label: 'Maintenance',
+  path: '/maintenance',
+  icon: maintenance,
+};
+const navDocuments = {
+  label: 'Documents',
+  path: '/documents',
+  icon: documents,
+};
+const secondary = [
+  { label: 'Notifications', path: '/notifications', icon: notifications },
+  { label: 'Settings', path: '/settings', icon: settings },
+];
+const menus: Record<Role, Item[]> = {
+  landlord: [
+    navHome,
+    { label: 'Properties', path: '/properties', icon: properties },
+    { label: 'Tenants', path: '/tenants', icon: tenants },
+    navInspection,
+    { label: 'AI review', path: '/review', icon: review },
+    navMaintenance,
+    navHistory,
+    navDocuments,
+  ],
+  tenant: [
+    navHome,
+    { label: 'My unit', path: '/unit', icon: properties },
+    navInspection,
+    navMaintenance,
+    navHistory,
+    navDocuments,
+  ],
+};
+
+export function useDesktopLocation() {
+  const [location, setLocation] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const update = () => setLocation(window.location.pathname);
+    window.addEventListener('popstate', update);
+    window.addEventListener('leaseguard:navigation', update);
+    return () => {
+      window.removeEventListener('popstate', update);
+      window.removeEventListener('leaseguard:navigation', update);
+    };
+  }, []);
+  return location;
+}
+
+export function useDesktopWidth() {
+  const query = '(min-width: 760px)';
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setWide(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return wide;
+}
+
+export default function Workspace({
+  role,
+  path,
+  fallback,
+}: {
+  role: Role;
+  path: string;
+  fallback: ReactNode;
+}) {
+  const { user, signOut } = useAuth();
+  const action = useAction();
+  const housing = useResource(role === 'landlord' ? loadLandlord : loadTenant);
+  const base = `/${role}`;
+  const itemPath =
+    path === '/' || !path.startsWith(base) ? '' : path.slice(base.length);
+  const route = itemPath.replace(/\/$/, '');
+  const page = route.split('/')[1];
+  const activePath =
+    page === 'property'
+      ? '/properties'
+      : page === 'inspection'
+      ? role === 'landlord'
+        ? '/review'
+        : '/inspections'
+      : ['profile', 'security', 'privacy'].includes(page)
+      ? '/settings'
+      : [
+          'baseline',
+          'tour',
+          'schedule',
+          'appointments',
+          'availability',
+          'submitted',
+          'photo',
+        ].includes(page)
+      ? '/inspections'
+      : page
+      ? `/${page}`
+      : '';
+  const active = [...menus[role], ...secondary].find(
+    item => item.path === activePath,
+  );
+  const roleName = role === 'landlord' ? 'Landlord' : 'Tenant';
+  const needsOnboarding =
+    housing.value && (!housing.value.consented || housing.value.pending);
+  let content: ReactNode = null;
+  if (route === '')
+    content = role === 'landlord' ? <LandlordHome /> : <TenantHome />;
+  if (role === 'landlord' && page === 'properties')
+    content = <Properties route={route} />;
+  if (role === 'landlord' && route === '/tenants') content = <Tenants />;
+  if (role === 'tenant' && route === '/unit') content = <MyUnit />;
+  const renderItem = (item: Item) => (
+    <a
+      key={item.path}
+      className="dw-nav-item"
+      href={base + item.path}
+      aria-current={item.path === activePath ? 'page' : undefined}
+    >
+      <img src={item.icon} alt="" />
+      <span>{item.label}</span>
+    </a>
+  );
+
+  return (
+    <div className="dw-shell">
+      <a className="dw-skip" href="#desktop-content">
+        Skip to content
+      </a>
+      <aside className="dw-sidebar">
+        <span className="dw-brand">LeaseGuard</span>
+        <div className="dw-account">
+          <strong>{housing.value?.unitLabel || user?.name || roleName}</strong>
+          <small>{roleName} workspace</small>
+        </div>
+        <nav aria-label="Workspace">{menus[role].map(renderItem)}</nav>
+        <nav className="dw-nav-bottom" aria-label="Account">
+          {secondary.map(renderItem)}
+        </nav>
+        <button
+          className="dw-signout"
+          disabled={action.busy}
+          onClick={() => action.run(signOut)}
+        >
+          Sign out
+        </button>
+      </aside>
+      <main className="dw-main" id="desktop-content" tabIndex={-1}>
+        <div className="dw-bar">
+          <span>
+            {roleName} workspace / {active?.label || 'Home'}
+          </span>
+          <time dateTime={new Date().toISOString().slice(0, 7)}>
+            {new Intl.DateTimeFormat(undefined, {
+              month: 'long',
+              year: 'numeric',
+            }).format(new Date())}
+          </time>
+        </div>
+        <Feedback error={action.error} />
+        {content && !needsOnboarding ? (
+          <div className="dw-workspace" key={route}>
+            {housing.value && !housing.error ? (
+              content
+            ) : (
+              <LoadState {...housing} />
+            )}
+          </div>
+        ) : (
+          <div className="dw-legacy">{fallback}</div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+const loadLandlord = async () => {
+  const value = await landlordApi.state();
+  return { consented: value.consented, pending: false, unitLabel: '' };
+};
+const loadTenant = async () => {
+  const value = await tenantApi.state();
+  return {
+    consented: value.consented,
+    pending: Boolean(value.pendingInvite),
+    unitLabel: value.unit ? `${value.unit.street} · ${value.unit.unit}` : '',
+  };
+};

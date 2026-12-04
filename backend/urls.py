@@ -36,6 +36,7 @@ urlpatterns = [
     path('api/landlord/state/', housing.state, {'actor': 'landlord'}),
     path('api/tenant/state/', housing.state, {'actor': 'tenant'}),
     path('api/landlord/properties/', housing.properties),
+    path('api/landlord/properties/<str:property_id>/', housing.property_detail),
     path('api/landlord/properties/<str:property_id>/units/', housing.add_unit),
     path('api/landlord/units/<str:unit_id>/', housing.unit_detail),
     path('api/landlord/units/<str:unit_id>/tenant/', housing.tenant_link),
