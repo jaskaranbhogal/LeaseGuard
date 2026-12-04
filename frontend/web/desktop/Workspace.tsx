@@ -2,6 +2,14 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../../src/context/AuthContext';
 import { landlordApi, tenantApi } from '../../src/services/leaseService';
 import { MyUnit, Properties, Tenants } from './Housing';
+import {
+  Inspections,
+  Maintenance,
+  MaintenanceDetail,
+  Notifications,
+  Schedule,
+  Templates,
+} from './Workflows';
 import { LandlordHome, TenantHome } from './Home';
 import { Feedback, LoadState, useAction, useResource } from './ui';
 import home from './icons/home.svg?url';
@@ -142,6 +150,17 @@ export default function Workspace({
     content = <Properties route={route} />;
   if (role === 'landlord' && route === '/tenants') content = <Tenants />;
   if (role === 'tenant' && route === '/unit') content = <MyUnit />;
+  if (route === '/inspections') content = <Inspections role={role} />;
+  if (role === 'landlord' && route === '/inspections/templates')
+    content = <Templates />;
+  if (role === 'landlord' && route === '/inspections/schedule')
+    content = <Schedule />;
+  if (role === 'landlord' && route === '/review')
+    content = <Inspections role={role} review />;
+  if (route === '/maintenance') content = <Maintenance role={role} />;
+  const record = route.match(/^\/maintenance\/([a-f0-9]{32})$/)?.[1];
+  if (record) content = <MaintenanceDetail role={role} id={record} />;
+  if (route === '/notifications') content = <Notifications role={role} />;
   const renderItem = (item: Item) => (
     <a
       key={item.path}

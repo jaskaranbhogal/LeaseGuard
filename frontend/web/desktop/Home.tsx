@@ -382,7 +382,7 @@ function TenantOverview({
                 <Link
                   href={
                     item.status === 'draft'
-                      ? '/tenant/maintenance/new'
+                      ? `/tenant/maintenance/new?draftId=${item.id}`
                       : `/tenant/maintenance/${item.id}`
                   }
                 >

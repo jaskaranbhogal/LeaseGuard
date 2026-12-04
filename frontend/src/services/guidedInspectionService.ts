@@ -22,6 +22,11 @@ export type GuidedInspection = {
   property: string;
   inspection_type: string;
   due_at: string;
+  submitted_at?: string | null;
+  reviewed_at?: string | null;
+  finding_count?: number;
+  baseline_approved_at?: string | null;
+  review_observations?: string;
   status: string;
   overdue: boolean;
   upcoming: boolean;
@@ -69,7 +74,7 @@ export type AssignmentOptions = {
     configured_steps?: Step[];
     tenants: { id: string; label: string }[];
   }[];
-  templates: { id: string; name: string; version: number; steps: Step[] }[];
+  templates: { id: string; name: string; version: number; steps: Step[]; editable?: boolean }[];
   default_steps: Step[];
 };
 const root = '/guided-inspections/';

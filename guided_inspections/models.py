@@ -7,6 +7,7 @@ class InspectionTemplate(models.Model):
     public_id = models.CharField(max_length=32, unique=True, default=request_id)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     name = models.CharField(max_length=100)
+    creation_key = models.CharField(max_length=64, null=True, unique=True)
     version = models.PositiveIntegerField(default=1)
     steps = models.JSONField(default=list)
     active = models.BooleanField(default=True)
