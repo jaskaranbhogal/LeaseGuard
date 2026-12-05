@@ -255,14 +255,13 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
   async function submit() {
     if (!valid()) return;
     if (
-      readyCount < 5 ||
       readyCount > 20 ||
       draft?.photos.some(p => p.state !== 'ready') ||
       retryAsset ||
       queue.length
     ) {
       setError(
-        'Securely upload 5–20 accepted photos. Retry or remove failed uploads before submitting.',
+        'Attach up to 20 photos. Retry or remove failed uploads before submitting.',
       );
       return;
     }
@@ -315,7 +314,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
         >
           <ScreenTitle
             title="Report maintenance"
-            subtitle="Tell your landlord what needs fixing. Add 5–20 photos so they can see the problem."
+            subtitle="Tell your landlord what needs fixing. Add photos if they help show the problem."
             onBack={() => {
               if (!busy) navigation.goBack();
             }}
@@ -427,7 +426,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
               <Text style={styles.mediaSubtitle}>
                 {!draft && (!area.trim() || !description.trim())
                   ? 'Fill in the area and description first'
-                  : `${readyCount} of 20 photos saved • minimum 5`}
+                  : `${readyCount} of 20 photos saved • optional`}
               </Text>
             </Pressable>
             {readyCount > 0 && <ProgressBar value={readyCount / 20} />}
@@ -541,7 +540,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
           </View>
           <ActionButton
             title="Submit request"
-            disabled={busy || loading || readyCount < 5}
+            disabled={busy || loading}
             onPress={submit}
           />
           <ActionButton

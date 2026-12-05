@@ -109,10 +109,7 @@ class MaintenanceTests(TransactionTestCase):
         self.client.force_login(self.landlord)
         self.assertEqual(self.client.get('/api/guided-inspections/notifications/?include_maintenance=1').json()['notifications'], [])
 
-    def test_four_rejected_five_submitted_and_idempotent_persistent_history(self):
-        self.add_count(4)
-        self.assertEqual(self.post(self.url + 'submit/').status_code, 409)
-        self.assertEqual(self.add(4).status_code, 200)
+    def test_zero_photos_submitted_and_idempotent_persistent_history(self):
         response = self.post(self.url + 'submit/')
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['request']['status'], 'submitted')
@@ -123,7 +120,7 @@ class MaintenanceTests(TransactionTestCase):
         self.assertEqual(self.client.get(self.base).json()['requests'][0]['id'], self.draft['id'])
         saved = MaintenanceRequest.objects.get(public_id=self.draft['id'])
         self.assertEqual(saved.status, 'submitted')
-        self.assertEqual(len(saved.photos), 5)
+        self.assertEqual(len(saved.photos), 0)
         self.ai.assert_not_called()
 
     def test_twenty_allowed_twenty_first_rejected(self):
@@ -225,7 +222,7 @@ class MaintenanceTests(TransactionTestCase):
         secure.force_login(self.tenant)
         self.assertEqual(self.post(self.url + 'submit/', client=secure).status_code, 403)
         token = secure.get('/api/auth/csrf/').json()['csrfToken']
-        self.assertEqual(secure.post(self.url + 'submit/', '{}', content_type='application/json', HTTP_X_CSRFTOKEN=token).status_code, 409)
+        self.assertEqual(secure.post(self.url + 'submit/', '{}', content_type='application/json', HTTP_X_CSRFTOKEN=token).status_code, 200)
         self.client.force_login(self.tenant)
         UnitAssignment.objects.filter(tenant=self.tenant).update(active=False)
         self.assertEqual(self.client.get(self.url).status_code, 404)

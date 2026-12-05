@@ -77,7 +77,7 @@ function unitSummary(unit: Unit): {
 
 export default function LandlordDashboardScreen({ navigation }: Props) {
   const { user } = useAuth();
-  const { properties, activity, error, toast, dismissToast, refresh } =
+  const { properties, activity, error, toast, dismissToast } =
     useLandlordDemo();
   useRefreshProperties();
   const name = user?.name?.trim() || user?.email || 'there';
@@ -187,14 +187,6 @@ export default function LandlordDashboardScreen({ navigation }: Props) {
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Properties</Text>
               <View style={styles.headerActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Refresh properties"
-                  onPress={refresh}
-                  hitSlop={8}
-                >
-                  <Text style={styles.link}>Refresh</Text>
-                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => navigation.navigate('AddProperty')}

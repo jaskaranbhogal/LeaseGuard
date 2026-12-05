@@ -123,9 +123,9 @@ def submit(record, actor):
         return record  # Lost responses can be retried without another transition.
     editable(record)
     photos = active_photos(record)
-    if not 5 <= len(photos) <= 20 or any(p['state'] != 'ready' or not p['ref'].get('asset_id')
+    if len(photos) > 20 or any(p['state'] != 'ready' or not p['ref'].get('asset_id')
                                          or p.get('deleted_at') for p in photos):
-        raise Conflict('Accept and securely upload 5–20 photos before submitting.')
+        raise Conflict('Finish or remove incomplete uploads before submitting (maximum 20 photos).')
     if not record['area'].strip() or not record['description'].strip():
         raise Conflict('Area and description are required.')
     now = timezone.now()

@@ -270,7 +270,7 @@ export default function Workspace({
                   <h2>Before submitting</h2>
                   <h3>Show the issue</h3>
                   <p>
-                    Include 5–20 photos that clearly show the affected area.
+                    Optionally include up to 20 photos of the affected area.
                   </p>
                   <h3>Add context</h3>
                   <p>Describe the problem and when it began.</p>
