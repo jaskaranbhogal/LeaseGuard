@@ -18,5 +18,7 @@ export function useDesktopSurface(width: number) {
   const path = window.location.pathname;
   // Properties and its edit form have compact screens; other desktop-only links still open.
   if (/^\/landlord\/properties(?:\/[^/]+\/edit)?\/?$/.test(path)) return false;
-  return /^(?:\/landlord\/(?:properties|tenants|inspections|review|documents)|\/tenant\/(?:unit|documents))(?:\/|$)/.test(path);
+  return /^(?:\/landlord\/(?:properties|tenants|inspections|review)|\/tenant\/unit)(?:\/|$)/.test(
+    path,
+  );
 }

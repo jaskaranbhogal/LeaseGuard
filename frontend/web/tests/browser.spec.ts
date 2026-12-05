@@ -1229,12 +1229,13 @@ test('desktop search keeps property markers and list selection in sync', async (
   await expect(
     page.getByRole('navigation', { name: 'Workspace' }),
   ).toBeVisible();
+  await page.waitForLoadState('networkidle');
   await page.route('**/api/landlord/state/', r =>
     r.fulfill({
       json: {
         consented: true,
         activity: [],
-        properties: ['North', 'South'].map((s, i) => ({
+        properties: ['North', ...Array.from({ length: 10 }, (_, i) => 'Rental ' + i), 'South'].map((s, i) => ({
           id: s,
           street: s + ' rental',
           city: 'Test',
@@ -1251,6 +1252,10 @@ test('desktop search keeps property markers and list selection in sync', async (
   await expect(
     page.getByRole('button', { name: 'South rental', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.getByRole('region', { name: 'Property results' }).evaluate(panel => panel.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByLabel('Interactive Google map')).toBeInViewport();
+  await page.getByRole('region', { name: 'Property results' }).evaluate(panel => { panel.scrollTop = 0; });
   await page.getByRole('button', { name: 'North rental', exact: true }).click();
   await expect(page.getByLabel('Interactive Google map')).toHaveAttribute(
     'data-center',
@@ -1263,8 +1268,10 @@ test('desktop search keeps property markers and list selection in sync', async (
   await expect(
     page.getByRole('button', { name: 'Get directions' }),
   ).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
   await page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('radio', { name: 'Dark' }).click();
+  await page.waitForLoadState('networkidle');
   await page.goto('/landlord/properties');
   await expect(page.getByLabel('Interactive Google map')).toHaveAttribute(
     'data-map-theme',
@@ -1434,3 +1441,90 @@ test('opening a notification persists read status and clears the badge', async (
   await expect(page.getByRole('button', { name: /Fixture notification/ })).toBeVisible();
   await expect(page.getByLabel('1 unread')).toHaveCount(0);
 });
+
+for (const role of ['landlord', 'tenant'] as const) {
+  test(`compact ${role} Documents opens an authorized portfolio`, async ({ page }) => {
+    await fixtureLogin(page, role);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/housing/documents/**', route => {
+      if (new URL(route.request().url()).pathname.endsWith('/fixture-pdf/')) {
+        expect(route.request().headers().authorization).toMatch(/^Bearer /);
+        return route.fulfill({ contentType: 'application/pdf', body: onePagePdf() });
+      }
+      return route.fulfill({ json: { documents: [{
+        id: 'fixture-pdf', unit_id: 'unit1', unit: '1A', property: 'Fixture rental',
+        name: 'Shared lease.pdf', kind: 'lease', created_at: '2026-12-04T00:00:00Z',
+      }], next: null } });
+    });
+    await page.getByRole('button', { name: 'Documents', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Workspace' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Upload document' })).toHaveCount(role === 'landlord' ? 1 : 0);
+    await page.getByRole('button', { name: 'Preview PDF', exact: true }).click();
+    await expect(page.getByRole('img', { name: 'PDF page 1', exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Close preview' }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download PDF', exact: true }).click();
+    expect((await download).suggestedFilename()).toBe('Shared lease.pdf');
+  });
+}
+
+test('desktop tenant maintenance and report stay in the workspace', async ({ page }) => {
+  await fixtureLogin(page, 'tenant', true);
+  await page.route('**/api/maintenance/units/', route => route.fulfill({
+    json: { units: [{ id: 'unit', label: '1A', property: 'Fixture rental' }] },
+  }));
+  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Maintenance' }).click();
+  await expect(page.getByRole('heading', { name: 'Maintenance', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: /Report/ }).first().click();
+  await expect(page.getByRole('heading', { name: 'Report maintenance', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Description', { exact: true })).toBeEditable();
+  await expect(page.locator('.dw-legacy-flow')).toHaveCount(0);
+});
+
+test('desktop baseline can start from an existing unit and template', async ({ page }) => {
+  await fixtureLogin(page, 'landlord', true);
+  await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
+  await page.route('**/api/guided-inspections/options/', route => route.fulfill({
+    json: {
+      units: [{ id: 'unit1', property: 'Fixture rental', label: '1A' }],
+      templates: [{ id: 'template1', name: 'Kitchen layout', version: 1 }],
+      default_steps: [],
+    },
+  }));
+  await page.route('**/api/guided-inspections/units/unit1/baselines/', route =>
+    route.fulfill({ json: { status: 'missing', drafts: [], versions: [] } }),
+  );
+  await page.goto('/landlord/baseline/unit1');
+  await expect(page.getByRole('heading', { name: 'Move-in baseline' })).toBeVisible();
+  await expect(page.getByLabel('Property and unit')).toHaveValue('unit1');
+  await expect(page.getByLabel('Inspection area template')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record baseline', exact: true })).toBeDisabled();
+  await expect(page.locator('.dw-legacy-flow')).toHaveCount(0);
+});
+
+for (const role of ['landlord', 'tenant'] as const) {
+  test(`desktop ${role} navigation keeps every sidebar route in the workspace`, async ({ page }) => {
+    await fixtureLogin(page, role, true);
+    const navigation = page.getByRole('navigation', { name: 'Workspace' });
+    await expect(navigation).toBeVisible();
+    const links = await navigation.getByRole('link').evaluateAll(nodes =>
+      nodes.map(node => ({ name: node.textContent!.trim(), href: node.getAttribute('href')! })),
+    );
+    links.push({ name: 'Notifications', href: `/${role}/notifications` });
+    links.push({ name: 'Settings', href: `/${role}/settings` });
+    await page.waitForLoadState('networkidle');
+    for (const theme of ['original', 'dark']) {
+      await page.evaluate(theme => localStorage.setItem('leaseguard.desktopTheme', theme), theme);
+      for (const { name, href } of links) {
+        await page.goto(href);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(page.locator('.dw-bar')).toContainText(name);
+        await expect(page.locator('.dw-workspace h1')).toBeVisible();
+        await expect(page.locator('.dw-legacy-flow')).toHaveCount(0);
+        await expect(page).toHaveURL(new RegExp(href + '$'));
+        await page.waitForLoadState('networkidle');
+      }
+    }
+  });
+}

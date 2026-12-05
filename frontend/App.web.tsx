@@ -17,6 +17,8 @@ import { Button, Feedback } from './web/desktop/ui';
 import RootNavigator from './src/navigation/RootNavigator';
 import Account, { AccountPrivacy } from './web/desktop/Account';
 import InvitationAcceptance from './web/InvitationAcceptance';
+import { Documents, Report } from './web/desktop/Records';
+import { Link } from './web/desktop/ui';
 import Workspace, { useDesktopLocation } from './web/desktop/Workspace';
 const acceptingInvitation = window.location.pathname === '/invite/accept';
 const tenant = {
@@ -141,12 +143,34 @@ function BrowserNavigation() {
   const role = user?.role;
   const compact =
     new URLSearchParams(window.location.search).get('compact') === '1';
-  if (user && wide && !compact && (role === 'landlord' || role === 'tenant')) {
+  const compactDocuments =
+    !wide &&
+    role &&
+    (path === `/${role}/documents` ||
+      new RegExp(`^/${role}/documents/report/[a-f0-9]{32}$`).test(path));
+  if (
+    user &&
+    ((wide && !compact) || compactDocuments) &&
+    (role === 'landlord' || role === 'tenant')
+  ) {
     const suspended = checking || Boolean(sessionError);
     return (
       <div className="dw-auth-guard" key={user.id}>
         <div inert={suspended} aria-hidden={suspended || undefined}>
-          <Workspace role={role} path={path} fallback={navigator} />
+          {compactDocuments ? (
+            <main className="dw-workspace dw-compact-documents">
+              <Link button href={`/${role}${compact ? '?compact=1' : ''}`}>
+                Back to Home
+              </Link>
+              {path.includes('/documents/report/') ? (
+                <Report role={role} id={path.split('/').slice(-1)[0]} />
+              ) : (
+                <Documents role={role} />
+              )}
+            </main>
+          ) : (
+            <Workspace role={role} path={path} fallback={navigator} />
+          )}
         </div>
         {suspended && (
           <div

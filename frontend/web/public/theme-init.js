@@ -1,7 +1,7 @@
 /* eslint-env browser */
 try {
   const compactProperty = /^\/landlord\/properties(?:\/[^/]+\/edit)?\/?$/.test(location.pathname);
-  const desktopLink = /^(?:\/landlord\/(?:properties|tenants|inspections|review|documents)|\/tenant\/(?:unit|documents))(?:\/|$)/.test(location.pathname);
+  const desktopLink = /^(?:\/landlord\/(?:properties|tenants|inspections|review)|\/tenant\/unit)(?:\/|$)/.test(location.pathname);
   const desktop = new URLSearchParams(location.search).get('compact') !== '1' &&
     (matchMedia('(min-width: 760px)').matches || (!compactProperty && desktopLink));
   if (localStorage.getItem('leaseguard.' + (desktop ? 'desktop' : 'mobile') + 'Theme') === 'dark') {

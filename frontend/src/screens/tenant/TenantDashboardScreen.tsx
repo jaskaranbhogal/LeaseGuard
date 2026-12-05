@@ -1,6 +1,6 @@
 import { themedStyles, useColors } from '../../theme/ThemeProvider';
 import { useCallback } from 'react';
-import { Pressable, Text, View, StyleSheet } from 'react-native';
+import { Platform, Pressable, Text, View, StyleSheet } from 'react-native';
 import {
   useFocusEffect,
   type CompositeScreenProps,
@@ -14,6 +14,7 @@ import type {
 import ScreenContainer from '../../components/ScreenContainer';
 import ScreenTitle from '../../components/ScreenTitle';
 import ActionButton from '../../components/ActionButton';
+import { openDocuments } from '../../navigation/openDocuments';
 import NotificationBell from '../../components/NotificationBell';
 import Icon from '../../components/Icon';
 import GuidedRecords from '../../components/GuidedRecords';
@@ -159,6 +160,13 @@ export default function TenantDashboardScreen({ navigation }: Props) {
         ))}
       </View>
 
+      {Platform.OS === 'web' && (
+        <ActionButton
+          title="Documents"
+          variant="secondary"
+          onPress={() => openDocuments('tenant')}
+        />
+      )}
       <Text style={styles.sectionTitle}>Maintenance</Text>
       <MaintenanceRecords
         showTitle={false}

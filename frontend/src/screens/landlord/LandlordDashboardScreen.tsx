@@ -1,10 +1,11 @@
 import { themedStyles, useColors } from '../../theme/ThemeProvider';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { LandlordStackParamList } from '../../navigation/types';
 import ScreenContainer from '../../components/ScreenContainer';
 import ScreenTitle from '../../components/ScreenTitle';
 import ActionButton from '../../components/ActionButton';
+import { openDocuments } from '../../navigation/openDocuments';
 import NotificationBell from '../../components/NotificationBell';
 import Icon from '../../components/Icon';
 import Toast from '../../components/Toast';
@@ -300,6 +301,13 @@ export default function LandlordDashboardScreen({ navigation }: Props) {
           </>
         )}
 
+        {Platform.OS === 'web' && (
+          <ActionButton
+            title="Documents"
+            variant="secondary"
+            onPress={() => openDocuments('landlord')}
+          />
+        )}
         <Text style={styles.sectionTitle}>Manage</Text>
         <View style={[styles.card, styles.actions]}>
           {actions.map((action, index) => (
