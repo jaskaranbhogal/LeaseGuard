@@ -22,11 +22,23 @@ import {
   useResource,
 } from './ui';
 
-export function Review({ id }: { id: string }) {
+export function Review({
+  id,
+  controls = false,
+}: {
+  id: string;
+  controls?: boolean;
+}) {
   const resource = useResource(useCallback(() => getGuided(id), [id]));
   return (
     <>
       <LoadState {...resource} />
+      {resource.value && controls && (
+        <InspectionControls
+          record={resource.value}
+          onSaved={resource.setValue}
+        />
+      )}
       {resource.value && (
         <Comparison
           record={resource.value}
@@ -35,6 +47,94 @@ export function Review({ id }: { id: string }) {
         />
       )}
     </>
+  );
+}
+
+function InspectionControls({
+  record,
+  onSaved,
+}: {
+  record: GuidedInspection;
+  onSaved: (record: GuidedInspection) => void;
+}) {
+  const action = useAction();
+  const [reason, setReason] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const approve = () =>
+    action.run(async () => {
+      const supersedes =
+        record.active_baseline_id && record.baseline_source_id !== record.id
+          ? record.active_baseline_id
+          : undefined;
+      onSaved(
+        await guidedAction(
+          record,
+          'approve-baseline',
+          supersedes ? { supersedes } : {},
+        ),
+      );
+    }, 'Move-in baseline approved.');
+  return (
+    <section className="dw-panel dw-stack-tight">
+      <h2>Inspection controls</h2>
+      <p>
+        {record.property} · {record.unit} · {label(record.status)}
+      </p>
+      <Feedback error={action.error} notice={action.notice} />
+      {record.status === 'submitted' && (
+        <div className="dw-actions">
+          <label>
+            Retake reason{' '}
+            <input
+              value={reason}
+              onChange={event => setReason(event.target.value)}
+            />
+          </label>
+          <Button
+            disabled={action.busy || !reason.trim()}
+            onClick={() =>
+              action.run(async () => {
+                onSaved(
+                  await guidedAction(record, 'retake', {
+                    reason: reason.trim(),
+                  }),
+                );
+              }, 'Retake requested.')
+            }
+          >
+            Request retake
+          </Button>
+        </div>
+      )}
+      {record.inspection_type === 'move-in' &&
+        ['submitted', 'reviewed'].includes(record.status) && (
+          <Button
+            disabled={action.busy}
+            onClick={() => {
+              if (
+                record.active_baseline_id &&
+                record.baseline_source_id !== record.id
+              )
+                setConfirming(true);
+              else approve();
+            }}
+          >
+            Approve move-in baseline
+          </Button>
+        )}
+      {confirming && (
+        <Confirm
+          title="Supersede the approved baseline?"
+          message="The previous baseline and its evidence remain available."
+          action="Supersede and approve"
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            approve();
+          }}
+        />
+      )}
+    </section>
   );
 }
 

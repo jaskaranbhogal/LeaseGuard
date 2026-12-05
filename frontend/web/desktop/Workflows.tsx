@@ -119,6 +119,9 @@ export function Inspections({
               <Link button href="/landlord/inspections/templates">
                 Inspection templates
               </Link>
+              <Link button href="/landlord/baseline">
+                Record move-in baseline
+              </Link>
               <Link primary href="/landlord/inspections/schedule">
                 Schedule inspection
               </Link>
@@ -754,13 +757,27 @@ const nextStatus: Record<string, string> = {
   'in-review': 'in-progress',
   'in-progress': 'resolved',
 };
-export function MaintenanceDetail({ role, id }: { role: Role; id: string }) {
-  const [tab, setTab] = useState('Request details');
+export function MaintenanceDetail({
+  role,
+  id,
+  initialTab = 'Request details',
+}: {
+  role: Role;
+  id: string;
+  initialTab?: string;
+}) {
+  const [tab, setTab] = useState(
+    role === 'landlord' ? initialTab : 'Request details',
+  );
   const resource = useResource(useCallback(() => getMaintenance(id), [id]));
   const action = useAction();
   const item = resource.value;
   return (
-    <>
+    <div
+      className={
+        tab === 'Find professionals' ? 'dw-stack dw-map-page' : undefined
+      }
+    >
       <Title
         title={item?.area || 'Maintenance request'}
         description={item && `${item.property} · ${item.unit}`}
@@ -786,7 +803,14 @@ export function MaintenanceDetail({ role, id }: { role: Role; id: string }) {
         </div>
       )}
       {item && role === 'landlord' && tab === 'Find professionals' && (
-        <Professionals key={id} id={id} desktop />
+        <Professionals
+          key={id}
+          id={id}
+          desktop
+          onConfirmAddress={() =>
+            window.location.assign('/landlord/properties')
+          }
+        />
       )}
       {item && role === 'landlord' && tab === 'Activity' && (
         <Section title="Activity">
@@ -872,7 +896,7 @@ export function MaintenanceDetail({ role, id }: { role: Role; id: string }) {
           </aside>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -886,12 +910,17 @@ export function Notifications({ role }: { role: Role }) {
   const records = all.filter(item => !unreadOnly || !item.read);
   const selected = records.find(item => item.id === selectedId) || records[0];
 
-
   async function mark(id: string) {
     await markRead(id);
-    resource.setValue(current => current && ({
-      ...current, notifications: current.notifications.map(item => item.id === id ? { ...item, read: true } : item),
-    }));
+    resource.setValue(
+      current =>
+        current && {
+          ...current,
+          notifications: current.notifications.map(item =>
+            item.id === id ? { ...item, read: true } : item,
+          ),
+        },
+    );
   }
 
   return (

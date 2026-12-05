@@ -5,6 +5,8 @@ import { HousingReadyContext } from '../../src/components/HousingGate';
 import { landlordApi, tenantApi } from '../../src/services/leaseService';
 import { MyUnit, Properties, Tenants } from './Housing';
 import { Review } from './Review';
+import { Baseline, TenantBaseline } from './Baseline';
+import { ReportMaintenance } from './ReportMaintenance';
 import { Guided, Submitted } from './Guided';
 import { Settings } from './Settings';
 import Account from './Account';
@@ -18,7 +20,7 @@ import {
   Templates,
 } from './Workflows';
 import { LandlordHome, TenantHome } from './Home';
-import { Feedback, LoadState, useAction, useResource } from './ui';
+import { Feedback, Link, LoadState, Title, useAction, useResource } from './ui';
 import home from './icons/home.svg?url';
 import properties from './icons/properties.svg?url';
 import tenants from './icons/tenants.svg?url';
@@ -160,10 +162,30 @@ export default function Workspace({
   if (role === 'landlord' && route === '/review')
     content = <Inspections role={role} review />;
   if (route === '/maintenance') content = <Maintenance role={role} />;
-  const record = route.match(/^\/maintenance\/([a-f0-9]{32})$/)?.[1];
-  if (record) content = <MaintenanceDetail role={role} id={record} />;
+  if (role === 'tenant' && route === '/maintenance/new')
+    content = <ReportMaintenance />;
+  const baseline = route.match(/^\/baseline(?:\/([^/]+))?$/);
+  const tourUnit = route.match(/^\/tour\/[^/]+\/([^/]+)$/)?.[1];
+  if (tourUnit && role === 'landlord') content = <Baseline initialUnit={tourUnit} />;
+  if (baseline && role === 'landlord')
+    content = <Baseline initialUnit={baseline[1]} />;
+  if (baseline?.[1] && role === 'tenant')
+    content = <TenantBaseline unit={baseline[1]} />;
+  const maintenanceRoute = route.match(
+    /^\/maintenance\/([a-f0-9]{32})(\/professionals)?$/,
+  );
+  if (maintenanceRoute)
+    content = (
+      <MaintenanceDetail
+        role={role}
+        id={maintenanceRoute[1]}
+        initialTab={maintenanceRoute[2] ? 'Find professionals' : undefined}
+      />
+    );
   const guidedId = route.match(/^\/inspection\/([a-f0-9]{32})$/)?.[1];
   if (role === 'tenant' && guidedId) content = <Guided id={guidedId} />;
+  if (role === 'landlord' && guidedId)
+    content = <Review id={guidedId} controls />;
   const submittedId = route.match(/^\/submitted\/([a-f0-9]{32})$/)?.[1];
   if (role === 'tenant' && submittedId)
     content = <Submitted id={submittedId} />;
@@ -182,6 +204,20 @@ export default function Workspace({
     content = <Settings role={role} route={route} />;
   }
   if (route === '/history') content = <ConditionHistory role={role} />;
+  if (
+    !content &&
+    !/^\/(?:appointments(?:\/|$)|availability(?:\/|$)|photo(?:\/|$))/.test(
+      route,
+    )
+  )
+    content = (
+      <>
+        <Title title="Page unavailable" />
+        <Link button href={base}>
+          Back to Home
+        </Link>
+      </>
+    );
   const renderItem = (item: Item) => (
     <a
       key={item.path}
@@ -191,7 +227,11 @@ export default function Workspace({
     >
       <img src={item.icon} alt="" />
       <span>{item.label}</span>
-      {item.path === '/notifications' && unread > 0 && <span className="dw-unread-badge" aria-label={`${unread} unread`}>{unread}</span>}
+      {item.path === '/notifications' && unread > 0 && (
+        <span className="dw-unread-badge" aria-label={`${unread} unread`}>
+          {unread}
+        </span>
+      )}
     </a>
   );
 
@@ -253,28 +293,7 @@ export default function Workspace({
             )}
           </div>
         ) : (
-          <div className="dw-legacy dw-legacy-flow">
-            {role === 'tenant' && route === '/maintenance/new' ? (
-              <div className="dw-desktop-form">
-                <div className="dw-desktop-form-body">{fallback}</div>
-                <aside className="dw-panel dw-desktop-form-guide">
-                  <h2>Before submitting</h2>
-                  <h3>Show the issue</h3>
-                  <p>
-                    Optionally include up to 20 photos of the affected area.
-                  </p>
-                  <h3>Add context</h3>
-                  <p>Describe the problem and when it began.</p>
-                  <h3>Share with your landlord</h3>
-                  <p>
-                    Your landlord can review the request once you submit it.
-                  </p>
-                </aside>
-              </div>
-            ) : (
-              fallback
-            )}
-          </div>
+          <div className="dw-legacy dw-legacy-flow">{fallback}</div>
         )}
       </main>
     </div>
