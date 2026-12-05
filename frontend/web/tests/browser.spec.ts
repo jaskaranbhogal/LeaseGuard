@@ -1341,6 +1341,12 @@ for (const desktop of [false, true]) {
                   weekdayDescriptions: ['Monday: 8 AM to 6 PM'],
                 },
               },
+              ...Array.from({ length: desktop ? 12 : 0 }, (_, i) => ({
+                id: 'extra-' + i,
+                displayName: { text: 'Fixture extra ' + i },
+                location: { latitude: 40.011, longitude: -73 },
+                miles: 0.8,
+              })),
               {
                 id: 'nearby-b',
                 displayName: { text: 'Fixture Plumbing B' },
@@ -1375,6 +1381,14 @@ for (const desktop of [false, true]) {
       .click();
     await expect(map).toHaveAttribute('data-center', '40.02');
     await expect(page.getByText('Monday: 8 AM to 6 PM')).toHaveCount(0);
+    if (desktop) {
+      const panel = page.locator('#professional-map-results');
+      await panel.evaluate(el => { el.scrollTop = 0; });
+      await map.getByRole('button', { name: 'Marker Fixture Plumbing B' }).click();
+      await expect.poll(() => panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(map).toBeInViewport();
+    }
   });
 }
 
@@ -1495,6 +1509,7 @@ test('desktop baseline can start from an existing unit and template', async ({ p
   await page.route('**/api/guided-inspections/units/unit1/baselines/', route =>
     route.fulfill({ json: { status: 'missing', drafts: [], versions: [] } }),
   );
+  await page.waitForLoadState('networkidle');
   await page.goto('/landlord/baseline/unit1');
   await expect(page.getByRole('heading', { name: 'Move-in baseline' })).toBeVisible();
   await expect(page.getByLabel('Property and unit')).toHaveValue('unit1');
@@ -1528,3 +1543,30 @@ for (const role of ['landlord', 'tenant'] as const) {
     }
   });
 }
+
+test('compact Properties Map reveals the selected confirmed property card', async ({ page }) => {
+  test.skip(!process.env.VITE_GOOGLE_MAPS_KEY, 'Run with a placeholder key and the intercepted SDK.');
+  await fixtureLogin(page, 'landlord');
+  await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForLoadState('networkidle');
+  await page.route('**/api/landlord/state/', route => route.fulfill({
+    json: {
+      consented: true, activity: [],
+      properties: ['One', 'Two'].map((name, i) => ({
+        id: name, street: name + ' rental', city: 'Test', placeId: name,
+        location: { latitude: 40 + i, longitude: -73 }, units: [],
+      })),
+    },
+  }));
+  await interceptMaps(page);
+  await page.goto('/landlord/properties');
+  await page.getByRole('button', { name: 'Map view', exact: true }).click();
+  const map = page.getByLabel('Interactive Google map');
+  await expect(map).toBeInViewport();
+  await map.getByRole('button', { name: 'Marker Two rental' }).click();
+  await expect(page.getByTestId('property-card-Two')).toBeVisible();
+  await expect(page.getByTestId('property-card-One')).toHaveCount(0);
+  await page.getByRole('button', { name: 'List view', exact: true }).click();
+  await expect(page.getByTestId('property-card-One')).toBeVisible();
+});

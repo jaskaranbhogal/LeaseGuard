@@ -140,7 +140,7 @@ export default function PropertiesScreen({
             .filter(Boolean)
             .join(', ');
           return (
-            <View key={p.id} style={layout.card}>
+            <View key={p.id} testID={`property-card-${p.id}`} style={layout.card}>
               <View style={styles.row}>
                 <View style={styles.flex}>
                   <Text style={styles.street}>{p.street}</Text>
