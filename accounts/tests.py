@@ -28,6 +28,20 @@ class AuthenticationTests(TestCase):
         return (client or self.client).post('/api/auth/' + path + '/',
                                             json.dumps(data), content_type='application/json', **extra)
 
+    def test_profile_updates_only_authenticated_users_display_name(self):
+        data = {'name': 'Updated Resident', 'userId': str(self.user.pk)}
+        self.assertEqual(self.post('profile', data).status_code, 401)
+        self.client.force_login(self.user)
+        self.assertEqual(self.post('profile', {**data, 'userId': 'another-account'}).status_code, 409)
+        self.assertEqual(self.post('profile', {**data, 'email': 'replacement@example.invalid'}).status_code, 400)
+        self.assertEqual(self.post('profile', {**data, 'name': ' '}).status_code, 400)
+        self.assertEqual(self.post('profile', data).json()['user']['name'], 'Updated Resident')
+        self.client.logout()
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get('/api/auth/session/').json()['user']['name'], 'Updated Resident')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'resident@example.com')
+
     def test_real_login_and_logout(self):
         response = self.post('login', {'email': ' RESIDENT@example.com ', 'password': self.password})
         self.assertEqual(response.status_code, 200)

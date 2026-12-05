@@ -373,15 +373,20 @@ def notifications(request):
     if role(request) == 'landlord' and request.GET.get('include_maintenance') == '1':
         allowed |= Q(maintenance_request__unit_id__in=allowed_units)
     authorized = InspectionNotification.objects.filter(recipient=request.user).filter(allowed)
+    if request.method == 'GET' and request.GET.get('count_only') == '1':
+        return JsonResponse({'unread_count': authorized.filter(read_at__isnull=True).count()})
     if request.method == 'POST':
         data = body(request)
         target = authorized.filter(event_key=data.get('id')).first()
-        if target:
+        if target is None:
+            return missing()
+        if target.read_at is None:
             # MongoDB update cannot use a joined filter; authorize first, then
             # update the recipient-scoped document by its primary key.
-            InspectionNotification.objects.filter(pk=target.pk, recipient=request.user).update(read_at=timezone.now())
+            InspectionNotification.objects.filter(pk=target.pk, recipient=request.user, read_at__isnull=True).update(read_at=timezone.now())
     records = authorized.order_by('-created_at')[:100]
-    return JsonResponse({'notifications': [dict(id=n.event_key, inspection_id=n.inspection.public_id if n.inspection_id else '',
+    return JsonResponse({'unread_count': authorized.filter(read_at__isnull=True).count(),
+                        'notifications': [dict(id=n.event_key, inspection_id=n.inspection.public_id if n.inspection_id else '',
                                                 maintenance_request_id=n.maintenance_request.public_id if n.maintenance_request_id else '', message=n.message,
                                                 created_at=n.created_at.isoformat(), read=n.read_at is not None) for n in records]})
 
