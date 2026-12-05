@@ -20,7 +20,7 @@ from accounts import views
 from inspections import views as inspection_views
 from django.urls import path, include
 from maintenance import views as maintenance_views
-from maintenance import housing, documents
+from maintenance import housing, documents, maps
 from . import health
 from accounts.invitation_links import preflight
 
@@ -35,6 +35,10 @@ urlpatterns = [
     path('api/housing/consent/', housing.consent),
     path('api/housing/documents/', documents.documents),
     path('api/housing/documents/<str:document_id>/', documents.download),
+    path('api/landlord/maps/suggestions/', maps.suggestions),
+    path('api/landlord/maps/address/', maps.address),
+    path('api/landlord/properties/<str:property_id>/location/', maps.property_location),
+    path('api/landlord/maintenance/<str:request_id>/professionals/', maps.professionals),
     path('api/landlord/state/', housing.state, {'actor': 'landlord'}),
     path('api/tenant/state/', housing.state, {'actor': 'tenant'}),
     path('api/landlord/properties/', housing.properties),

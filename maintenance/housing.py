@@ -110,10 +110,15 @@ def unit_json(unit):
 
 
 def landlord_state(request):
+    from inspections.storage import database
+    properties = list(Property.objects.filter(managers=request.user))
+    ids = [p.place_id for p in properties if p.place_id]
+    points = {r['_id']: r['point'] for r in database().property_map_points.find(
+        {'_id': {'$in': ids}, 'expires': {'$gt': timezone.now()}})} if ids else {}
     return dict(consented=consented(request), properties=[dict(id=str(p.pk), street=p.name, city=p.city,
-                name=p.display_name, state=p.state, postalCode=p.postal_code,
+                placeId=p.place_id, location=points.get(p.place_id), name=p.display_name, state=p.state, postalCode=p.postal_code,
                 units=[unit_json(u) for u in Unit.objects.filter(property=p)[:100]])
-                for p in Property.objects.filter(managers=request.user)[:100]], activity=[])
+                for p in properties], activity=[])
 
 
 def tenant_state(request):
@@ -181,7 +186,10 @@ def property_fields(data):
         raise ValueError('Enter a two-letter state code.')
     if details['postal_code'] and not re.fullmatch(r'[0-9]{5}(?:-[0-9]{4})?', details['postal_code']):
         raise ValueError('Enter a valid ZIP code.')
-    return dict(name=street, **details)
+    place_id = data.get('placeId', '')
+    if not isinstance(place_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{0,255}', place_id):
+        raise ValueError('Invalid location identifier.')
+    return dict(name=street, place_id=place_id, **details)
 
 
 @endpoint(['POST'])

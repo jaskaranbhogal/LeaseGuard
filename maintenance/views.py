@@ -179,7 +179,15 @@ def detail(request, request_id):
             return JsonResponse({'detail': 'Tenant access required.'}, status=403)
         store.editable(record)
         record = store.change(record, fields(body(request)))
-    return JsonResponse({'request': serialize(record)})
+    result = serialize(record)
+    if role(request) == 'landlord':
+        from django.contrib.auth import get_user_model
+        ids = [e['actor'] for e in record['history'] if e.get('actor')]
+        users = {str(u.pk): u.get_full_name() or u.email for u in
+                 get_user_model().objects.filter(pk__in=[record['tenant_id'], *ids])}
+        result['tenant'] = users.get(str(record['tenant_id']), '')
+        result['history'] = [dict(e, actor_name=users.get(e.get('actor'), '')) for e in record['history']]
+    return JsonResponse({'request': result})
 
 
 @endpoint(['POST'])

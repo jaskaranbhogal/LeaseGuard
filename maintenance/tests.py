@@ -385,3 +385,67 @@ class MediaRecoveryTests(TransactionTestCase):
         destroy.return_value = {'result': 'ok'}
         media.delete(ref)
         destroy.assert_called_once()
+
+
+class MapLookupTests(TransactionTestCase):
+    def setUp(self):
+        from .housing import POLICY_VERSION
+        from .models import PolicyConsent
+        self.manager = get_user_model().objects.create_user(username='manager')
+        self.tenant = get_user_model().objects.create_user(username='resident')
+        for user, role in [(self.manager, 'landlord'), (self.tenant, 'tenant')]:
+            AccountProfile.objects.create(user=user, role=role)
+            PolicyConsent.objects.create(consent_key=str(user.pk), user=user, role=role, policy_version=POLICY_VERSION)
+        self.client.force_login(self.manager)
+        self.prop = Property.objects.create(name='Test address', place_id='selected-id')
+        self.prop.managers.add(self.manager)
+        self.unit = Unit.objects.create(property=self.prop, label='1')
+        self.record = MaintenanceRequest.objects.create(unit=self.unit, tenant=self.tenant, area='Sink',
+            description='Leak', status='submitted', creation_key='maps-test')
+        self.search = f'/api/landlord/maintenance/{self.record.public_id}/professionals/'
+
+    def post(self, url, data):
+        return self.client.post(url, json.dumps(data), content_type='application/json')
+
+    @patch('maintenance.maps.google')
+    def test_selection_caches_coordinates_and_legacy_property_has_no_marker(self, google):
+        from .maps import cached_point
+        point = {'latitude': 40, 'longitude': -73}
+        google.return_value = {'addressComponents': [{'types':['route'], 'longText':'Test Street'}], 'location':point}
+        response = self.post('/api/landlord/maps/address/', {'placeId':'selected-id', 'session':'fixture_session_token'})
+        self.assertEqual(response.json()['street'], 'Test Street')
+        self.assertEqual(cached_point('selected-id'), point)
+        legacy = Property.objects.create(name='Legacy')
+        legacy.managers.add(self.manager)
+        rows = self.client.get('/api/landlord/state/').json()['properties']
+        self.assertEqual({p['street']:p['location'] for p in rows}, {'Legacy':None, 'Test address':point})
+
+    @patch('maintenance.maps.google')
+    def test_property_center_radius_and_manager_scope(self, google):
+        from .maps import cache_point
+        point = {'latitude': 40, 'longitude': -73}
+        cache_point('selected-id', point)
+        inside = dict(id='inside', displayName={'text':'Test business'}, location=point)
+        outside = dict(inside, id='outside', location={'latitude':41,'longitude':-73})
+        google.return_value = {'places':[outside,inside]}
+        params = dict(category='HVAC technicians', radius=25)
+        response = self.post(self.search, params)
+        self.assertEqual([p['id'] for p in response.json()['places']], ['inside'])
+        self.assertEqual(google.call_args.args[2]['locationBias']['circle'],dict(center=point,radius=40233.6))
+        google.return_value = {}
+        self.assertEqual(self.post(self.search, params).json()['places'], [])
+        self.assertEqual(self.post(self.search, dict(params, radius=100)).status_code, 400)
+        self.prop.managers.remove(self.manager)
+        self.assertEqual(self.post(self.search, params).status_code, 404)
+        self.client.force_login(self.tenant)
+        self.assertEqual(self.post(self.search, params).status_code, 403)
+        self.assertEqual(google.call_count, 2)
+
+    @patch.dict('os.environ', {'GOOGLE_PLACES_SERVER_KEY':''})
+    def test_missing_credentials_manual_address_survives(self):
+        response = self.post('/api/landlord/maps/suggestions/', {'query':'Test', 'session':'fixture_session_token'})
+        self.assertEqual(response.status_code, 503)
+        response = self.post(f'/api/landlord/properties/{self.prop.pk}/', {'street':'New address'})
+        self.assertEqual(response.status_code, 200)
+        self.prop.refresh_from_db()
+        self.assertEqual(self.prop.place_id, '')

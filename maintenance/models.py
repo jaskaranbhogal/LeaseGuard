@@ -9,6 +9,7 @@ def request_id():
 
 
 class Property(models.Model):
+    place_id = models.CharField(max_length=255, blank=True, default="")
     name = models.CharField(max_length=160)
     display_name = models.CharField(max_length=160, blank=True, default="")
     state = models.CharField(max_length=2, blank=True, default="")
