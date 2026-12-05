@@ -41,6 +41,9 @@ const landlord = {
     initialRouteName: 'Dashboard',
     screens: {
       Dashboard: '',
+      Properties: 'properties',
+      EditProperty: 'properties/:propertyId/edit',
+      FindProfessionals: 'maintenance/:requestId/professionals',
       AddProperty: 'property/new',
       EditUnit: 'property/:propertyId/unit/:unitId',
       MoveInBaseline: 'baseline/:unitId',

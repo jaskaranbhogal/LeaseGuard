@@ -41,3 +41,10 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
   },
   statusCodes: { SIGN_IN_CANCELLED: 'SIGN_IN_CANCELLED' },
 }));
+
+jest.mock('react-native-maps', () => ({
+  __esModule: true,
+  default: 'MapView',
+  Marker: 'Marker',
+  PROVIDER_GOOGLE: 'google',
+}));

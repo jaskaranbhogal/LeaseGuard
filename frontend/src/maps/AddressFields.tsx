@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, Text, View } from 'react-native';
+import Field from '../components/Field';
+import { authPost } from '../services/api';
+import { colors } from '../theme/colors';
+import type { Address, Attribution } from './types';
+
+type Suggestion = { placeId: string; text: { text: string } };
+const token = () =>
+  Date.now().toString(36) +
+  Math.random().toString(36).slice(2) +
+  Math.random().toString(36).slice(2);
+
+export default function AddressFields({
+  value,
+  change,
+}: {
+  value: Address;
+  change: (a: Address) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [options, setOptions] = useState<Suggestion[]>([]);
+  const [notice, setNotice] = useState('');
+  const [credits, setCredits] = useState<Attribution[]>([]);
+  const session = useRef(token());
+  const revision = useRef(0);
+  useEffect(
+    () => () => {
+      revision.current++;
+    },
+    [],
+  );
+  useEffect(() => {
+    const version = revision.current;
+    if (query.trim().length < 3) return;
+    const timer = setTimeout(async () => {
+      try {
+        const data = await authPost<{ suggestions: Suggestion[] }>(
+          '/landlord/maps/suggestions/',
+          { query, session: session.current },
+        );
+        if (version === revision.current) {
+          setOptions(data.suggestions);
+          if (!data.suggestions.length)
+            setNotice(
+              'No address matches. You can enter the address manually.',
+            );
+        }
+      } catch {
+        if (version === revision.current)
+          setNotice(
+            'Address suggestions unavailable. You can enter the address manually.',
+          );
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [query]);
+  function edit(field: keyof Address, text: string) {
+    revision.current++;
+    setOptions([]);
+    setNotice('');
+    setCredits([]);
+    setQuery(field === 'street' ? text : '');
+    change({ ...value, [field]: text, placeId: '' });
+  }
+  async function select(option: Suggestion) {
+    const version = ++revision.current;
+    const current = session.current;
+    session.current = token();
+    setQuery('');
+    setOptions([]);
+    try {
+      const result = await authPost<Address & { attributions: Attribution[] }>(
+        '/landlord/maps/address/',
+        { placeId: option.placeId, session: current },
+      );
+      if (version === revision.current) {
+        change({
+          ...result,
+          street: result.street || option.text.text.split(',')[0],
+        });
+        setCredits(result.attributions);
+        setNotice('Check the address before saving.');
+      }
+    } catch {
+      if (version === revision.current)
+        setNotice('Address lookup unavailable. Enter the address manually.');
+    }
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      <Field
+        label="Street address"
+        autoComplete="street-address"
+        value={value.street}
+        maxLength={160}
+        onChangeText={v => edit('street', v)}
+      />
+      {options.map(o => (
+        <Pressable
+          accessibilityRole="button"
+          key={o.placeId}
+          onPress={() => select(o)}
+        >
+          <Text style={{ color: colors.brand, paddingVertical: 8 }}>
+            {o.text.text}
+          </Text>
+        </Pressable>
+      ))}
+      {(options.length > 0 || !!value.placeId) && (
+        <Text style={{ color: colors.muted }}>Google Maps</Text>
+      )}
+      {credits.map(c => (
+        <Text
+          key={c.provider}
+          onPress={() => c.providerUri && Linking.openURL(c.providerUri)}
+        >
+          {c.provider}
+        </Text>
+      ))}
+      {!!notice && (
+        <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>
+          {notice}
+        </Text>
+      )}
+      <Field
+        label="City"
+        value={value.city}
+        maxLength={160}
+        onChangeText={v => edit('city', v)}
+      />
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Field
+          containerStyle={{ flex: 1 }}
+          label="State"
+          value={value.state}
+          autoCapitalize="characters"
+          maxLength={2}
+          onChangeText={v => edit('state', v.toUpperCase())}
+        />
+        <Field
+          containerStyle={{ flex: 2 }}
+          label="ZIP code"
+          value={value.postalCode}
+          maxLength={10}
+          onChangeText={v => edit('postalCode', v)}
+        />
+      </View>
+    </View>
+  );
+}

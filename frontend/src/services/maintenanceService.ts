@@ -10,6 +10,7 @@ export type MaintenancePhoto = {
 };
 export type MaintenanceRequest = {
   id: string;
+  tenant?: string;
   unit_id: string;
   property: string;
   unit: string;
@@ -21,7 +22,13 @@ export type MaintenanceRequest = {
   updated_at: string;
   submitted_at: string | null;
   photos: MaintenancePhoto[];
-  history: Array<{ status: string; at: string; actor: string }>;
+  history: Array<{
+    status: string;
+    at: string;
+    actor: string;
+    actor_name?: string;
+    note?: string;
+  }>;
   comparison_available: boolean;
   comparison_limitation: string;
 };

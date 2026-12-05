@@ -261,6 +261,11 @@ export default function LandlordDashboardScreen({ navigation }: Props) {
               </View>
             ))}
 
+            <ActionButton
+              title="View all properties"
+              variant="secondary"
+              onPress={() => navigation.navigate('Properties')}
+            />
             {needsBaseline && (
               <View style={styles.nextCard}>
                 <Text style={styles.nextTitle}>

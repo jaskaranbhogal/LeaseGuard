@@ -64,7 +64,7 @@ require `X-CSRFToken` from `GET /api/auth/csrf/` and the same session cookies.
 | POST | `/api/maintenance/{id}/photos/` | Single multipart `photo` upload |
 | GET | `/api/maintenance/{id}/photos/{photoId}/` | Authorized JPEG byte proxy |
 | DELETE | `/api/maintenance/{id}/photos/{photoId}/` | Remove from unsubmitted draft; retain provider evidence |
-| POST | `/api/maintenance/{id}/submit/` | Atomically finalize 5–20 confirmed photos |
+| POST | `/api/maintenance/{id}/submit/` | Atomically submit with 0–20 confirmed photos |
 | POST | `/api/maintenance/{id}/status/` | Authorized manager's next status |
 
 Draft creation JSON: `unit_id`, `area` (1–100 characters), `description`
@@ -179,7 +179,7 @@ No Cloudinary failure can transition a draft with an unconfirmed photo to submit
    simulator Photos app, select several, and verify individual X/checkmark review.
    The simulator may have no camera: test camera permission, capture, retake and
    orientation on a physical device separately.
-4. Try four accepted photos (submission disabled/rejected), then five (success).
+4. Submit one request without photos and another with four accepted photos.
    Verify removal/replacement, twenty accepted photos, and rejection of photo 21
    through the API. Inspect live progress and server confirmation separately.
 5. Save a draft, terminate/relaunch and logout/login. Resume it from history.

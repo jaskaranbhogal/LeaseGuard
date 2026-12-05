@@ -8,7 +8,10 @@ import {
   type LandlordState,
 } from '../../src/services/leaseService';
 import type { Property, Unit } from '../../src/types/housing';
-import { PropertyTable, tenancyPath } from './Home';
+import AddressFields from '../../src/maps/AddressFields';
+import { emptyAddress } from '../../src/maps/types';
+import PropertyMap from '../../src/maps/PropertyMap';
+import { tenancyPath } from './Home';
 import {
   Badge,
   Button,
@@ -35,6 +38,7 @@ const propertyName = (property: Property) => property.name || property.street;
 
 export function Properties({ route }: { route: string }) {
   const resource = useResource(landlordApi.state);
+  const [selected, setSelected] = useState('');
   const [search, setSearch] = useState('');
   const [, , propertyId, segment, unitId, action] = route.split('/');
   const property = resource.value?.properties.find(
@@ -75,7 +79,46 @@ export function Properties({ route }: { route: string }) {
             onChange={event => setSearch(event.target.value)}
           />
         </div>
-        <PropertyTable properties={properties} />
+        <div className="dw-map-columns">
+          <div className="dw-stack">
+            {properties.map(p => (
+              <section
+                className="dw-panel dw-stack-tight"
+                key={p.id}
+                aria-label={p.street}
+              >
+                <Button
+                  aria-pressed={selected === p.id}
+                  onClick={() => setSelected(p.id)}
+                >
+                  {propertyName(p)}
+                </Button>
+                <p>{[p.street, location(p)].filter(Boolean).join(', ')}</p>
+                {p.units.map(u => (
+                  <Link key={u.id} href={tenancyPath(p.id, u.id)}>
+                    Unit {u.name} · {u.bedrooms} bed · {u.bathrooms} bath ·{' '}
+                    {u.tenant?.status === 'joined'
+                      ? u.tenant.name || u.tenant.email
+                      : 'Vacant'}
+                  </Link>
+                ))}
+                <div className="dw-actions">
+                  <Link href={tenancyPath(p.id)}>View property</Link>
+                  <Link href={tenancyPath(p.id) + '/edit'}>Edit property</Link>
+                  <Link href={tenancyPath(p.id, 'new')}>Add unit</Link>
+                </div>
+              </section>
+            ))}
+            {!properties.length && <p>No matching properties.</p>}
+          </div>
+          <div className="dw-panel">
+            <PropertyMap
+              properties={properties}
+              selected={selected}
+              onSelect={setSelected}
+            />
+          </div>
+        </div>
       </div>
     );
   }
@@ -145,12 +188,33 @@ export function Properties({ route }: { route: string }) {
 
 function PropertyForm({ property }: { property?: Property }) {
   const action = useAction();
+  const [address, setAddress] = useState({
+    ...emptyAddress,
+    street: property?.street || '',
+    city: property?.city || '',
+    state: property?.state || '',
+    postalCode: property?.postalCode || '',
+    placeId: property?.placeId || '',
+  });
   const key = useRef(crypto.randomUUID());
   const back = property ? tenancyPath(property.id) : '/landlord/properties';
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const data = {
+      ...Object.fromEntries(new FormData(event.currentTarget)),
+      ...address,
+      postal_code: address.postalCode,
+    };
     action.run(async () => {
+      if (
+        !address.street.trim() ||
+        !address.city.trim() ||
+        !/^[A-Z]{2}$/.test(address.state) ||
+        !/^\d{5}(-\d{4})?$/.test(address.postalCode)
+      )
+        throw new Error(
+          'Enter a street address, city, two-letter state and ZIP code.',
+        );
       const result = property
         ? await authPost<LandlordState>(
             `/landlord/properties/${property.id}/`,
@@ -194,50 +258,7 @@ function PropertyForm({ property }: { property?: Property }) {
               defaultValue={property?.name}
             />
           </label>
-          <label>
-            Street address
-            <input
-              name="street"
-              required
-              maxLength={160}
-              autoComplete="street-address"
-              defaultValue={property?.street}
-            />
-          </label>
-          <div className="dw-address">
-            <label>
-              City
-              <input
-                name="city"
-                required
-                maxLength={160}
-                autoComplete="address-level2"
-                defaultValue={property?.city}
-              />
-            </label>
-            <label>
-              State
-              <input
-                name="state"
-                required
-                maxLength={2}
-                pattern="[A-Za-z]{2}"
-                autoComplete="address-level1"
-                defaultValue={property?.state}
-              />
-            </label>
-            <label>
-              ZIP code
-              <input
-                name="postal_code"
-                required
-                maxLength={10}
-                pattern="[0-9]{5}(-[0-9]{4})?"
-                autoComplete="postal-code"
-                defaultValue={property?.postalCode}
-              />
-            </label>
-          </div>
+          <AddressFields value={address} change={setAddress} />
           {!property && (
             <>
               <hr />

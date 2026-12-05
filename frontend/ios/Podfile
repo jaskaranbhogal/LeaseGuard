@@ -16,6 +16,7 @@ use_frameworks! :linkage => :static
 $RNFirebaseAsStaticFramework = true
 
 target 'frontend' do
+  pod 'react-native-maps/Google', :path => '../node_modules/react-native-maps'
   config = use_native_modules!
 
   # Firebase Auth's Swift pods import these Objective-C dependencies as modules.

@@ -27,6 +27,10 @@ export const DEFAULT_AREAS = [
 ];
 export type NewProperty = {
   address: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  placeId?: string;
   unit: string;
   bedrooms: string;
   bathrooms: string;
@@ -121,12 +125,14 @@ function useHousing() {
       }
     },
     addProperty: async (input: NewProperty, key: string) => {
-      const [street, ...rest] = input.address.split(',');
       let createdUnitId: string | undefined;
       const ok = await persist(async () => {
         const result = await landlordApi.addProperty({
-          street: street.trim(),
-          city: rest.join(',').trim(),
+          street: input.address.trim(),
+          city: input.city,
+          state: input.state,
+          postal_code: input.postalCode,
+          placeId: input.placeId,
           unit: input.unit,
           bedrooms: input.bedrooms,
           bathrooms: input.bathrooms,

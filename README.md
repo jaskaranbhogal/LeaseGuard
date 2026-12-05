@@ -42,7 +42,7 @@ Property/unit setup, tenant invitations, durable consent, and in-person appointm
 ## Sprint 3 — Maintenance workflow
 
 Tenants with verified unit assignments can save drafts, review camera/gallery
-photos individually, submit **5–20** private photos, and retrieve real maintenance
+photos individually, submit requests with **0–20** private photos, and retrieve real maintenance
 history. Authorized property managers can view requests/photos and advance status.
 MongoDB persists housing relationships, drafts, photo references and review history;
 Cloudinary stores authenticated images with at least 90-day retention. Maintenance

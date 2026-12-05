@@ -968,7 +968,7 @@ test('multiple maintenance photos remain reviewable after an upload failure and 
   ).toBeInViewport();
   await page.getByRole('button', { name: 'Accept photo', exact: true }).click();
   await expect(
-    page.getByText('2 of 20 photos saved • minimum 5', { exact: true }),
+    page.getByText('2 of 20 photos saved • optional', { exact: true }),
   ).toBeVisible();
   expect(attempts).toBe(3);
 });

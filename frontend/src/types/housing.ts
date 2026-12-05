@@ -80,6 +80,8 @@ export type Unit = {
 };
 
 export type Property = {
+  placeId?: string;
+  location?: { latitude: number; longitude: number } | null;
   id: string;
   street: string;
   city: string;

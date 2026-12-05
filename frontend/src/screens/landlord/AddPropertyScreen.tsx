@@ -1,3 +1,5 @@
+import AddressFields from '../../maps/AddressFields';
+import { emptyAddress } from '../../maps/types';
 import { useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { layout } from '../../theme/layout';
@@ -24,7 +26,10 @@ export default function AddPropertyScreen({ navigation, route }: Props) {
   const existingProperty = properties.find(
     p => p.id === route.params?.propertyId,
   );
-  const [address, setAddress] = useState(existingProperty?.street || '');
+  const [address, setAddress] = useState({
+    ...emptyAddress,
+    street: existingProperty?.street || '',
+  });
   const [unit, setUnit] = useState('');
   const [bedrooms, setBedrooms] = useState('');
   const [bathrooms, setBathrooms] = useState('');
@@ -32,7 +37,7 @@ export default function AddPropertyScreen({ navigation, route }: Props) {
   const [submitted, setSubmitted] = useState(false);
 
   const errors = {
-    address: address.trim() ? undefined : 'Enter the property address.',
+    address: address.street.trim() ? undefined : 'Enter the property address.',
     unit: unit.trim() ? undefined : 'Enter a unit name or number.',
     bedrooms: bedroomCountError(bedrooms),
     bathrooms: bathroomCountError(bathrooms),
@@ -45,7 +50,14 @@ export default function AddPropertyScreen({ navigation, route }: Props) {
     setSubmitted(true);
     if (hasErrors) return;
     Keyboard.dismiss();
-    const input = { address, unit, bedrooms, bathrooms, tenantEmail };
+    const input = {
+      ...address,
+      address: address.street,
+      unit,
+      bedrooms,
+      bathrooms,
+      tenantEmail,
+    };
     const saved = existingProperty
       ? await addUnit(existingProperty.id, input, key.current)
       : await addProperty(input, key.current);
@@ -64,16 +76,14 @@ export default function AddPropertyScreen({ navigation, route }: Props) {
           {error}
         </Text>
       )}
-      <Field
-        editable={!existingProperty}
-        label="Property address"
-        placeholder="18 Cedar Ave, Farmingdale, NY"
-        value={address}
-        onChangeText={setAddress}
-        error={show(errors.address)}
-        autoCapitalize="words"
-        autoComplete="street-address"
-      />
+      {existingProperty ? (
+        <Text>{existingProperty.street}</Text>
+      ) : (
+        <AddressFields value={address} change={setAddress} />
+      )}
+      {!!show(errors.address) && (
+        <Text style={layout.error}>{errors.address}</Text>
+      )}
       <Field
         label="Unit"
         placeholder="1A"

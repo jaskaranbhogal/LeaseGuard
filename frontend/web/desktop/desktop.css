@@ -937,3 +937,7 @@ body,
     grid-template-columns: 1fr;
   }
 }
+
+.dw-map-columns { display:grid; grid-template-columns:minmax(240px, 2fr) minmax(300px, 3fr); gap:20px; align-items:start; }
+.dw-map-columns > .dw-stack {max-height:70vh;overflow:auto;}
+.dw-map-columns [aria-pressed="true"] {outline:2px solid currentColor;}

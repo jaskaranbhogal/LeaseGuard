@@ -1,3 +1,4 @@
+import Professionals from '../../src/maps/Professionals';
 import { StyleSheet } from 'react-native';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { authPost } from '../../src/services/api';
@@ -754,6 +755,7 @@ const nextStatus: Record<string, string> = {
   'in-progress': 'resolved',
 };
 export function MaintenanceDetail({ role, id }: { role: Role; id: string }) {
+  const [tab, setTab] = useState('Request details');
   const resource = useResource(useCallback(() => getMaintenance(id), [id]));
   const action = useAction();
   const item = resource.value;
@@ -769,11 +771,46 @@ export function MaintenanceDetail({ role, id }: { role: Role; id: string }) {
         }
       />
       <LoadState {...resource} />
-      {item && (
+      {item && role === 'landlord' && (
+        <div className="dw-actions" aria-label="Maintenance request sections">
+          {['Request details', 'Find professionals', 'Activity'].map(t => (
+            <Button
+              key={t}
+              aria-pressed={tab === t}
+              primary={tab === t}
+              onClick={() => setTab(t)}
+            >
+              {t}
+            </Button>
+          ))}
+        </div>
+      )}
+      {item && role === 'landlord' && tab === 'Find professionals' && (
+        <Professionals key={id} id={id} desktop />
+      )}
+      {item && role === 'landlord' && tab === 'Activity' && (
+        <Section title="Activity">
+          {!item.history.length && <p>No activity recorded.</p>}
+          {item.history
+            .slice()
+            .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+            .map((e, i) => (
+              <div key={i}>
+                <strong>{label(e.status)}</strong>
+                <p>
+                  {new Date(e.at).toLocaleString()} · {e.actor_name || e.actor}
+                  {e.note && ' · ' + e.note}
+                </p>
+              </div>
+            ))}
+        </Section>
+      )}
+      {item && (role !== 'landlord' || tab === 'Request details') && (
         <div className="dw-columns">
           <div className="dw-stack">
             <Section title="Request details">
               <p>{item.description}</p>
+              {item.tenant && <p>Tenant · {item.tenant}</p>}
             </Section>
             <Section title="Submitted photos">
               <div className="dw-photo-grid">
@@ -820,14 +857,18 @@ export function MaintenanceDetail({ role, id }: { role: Role; id: string }) {
               </Button>
             )}
             <Feedback error={action.error} notice={action.notice} />
-            <h3>History</h3>
-            {item.history
-              .filter(entry => entry.status)
-              .map((entry, index) => (
-                <p key={`${entry.at}-${index}`}>
-                  {label(entry.status)} · {date(entry.at)}
-                </p>
-              ))}
+            {role === 'tenant' && (
+              <>
+                <h3>History</h3>
+                {item.history
+                  .filter(entry => entry.status)
+                  .map((entry, index) => (
+                    <p key={`${entry.at}-${index}`}>
+                      {label(entry.status)} · {date(entry.at)}
+                    </p>
+                  ))}
+              </>
+            )}
           </aside>
         </div>
       )}

@@ -11,6 +11,9 @@ export type AuthStackParamList = {
 
 export type LandlordStackParamList = {
   Notifications: undefined;
+  Properties: undefined;
+  FindProfessionals: { requestId: string };
+  EditProperty: { propertyId: string };
   Dashboard: undefined;
   AddProperty: { propertyId?: string } | undefined;
   ScheduleInspection: { propertyId?: string; unitId?: string } | undefined;

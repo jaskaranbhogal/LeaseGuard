@@ -407,7 +407,7 @@ it.each(['unknown', undefined])(
     expect(navigation.getCurrentRoute()?.name).toBe('History');
   },
 );
-it('validates fields and requires five securely saved photos', async () => {
+it('validates required fields even when photos are omitted', async () => {
   await mount();
   await press('Report maintenance');
   const form = app.root.findByType(ReportMaintenanceScreen);
@@ -418,7 +418,8 @@ it('validates fields and requires five securely saved photos', async () => {
     .find(node =>
       node.findAllByType(Text).some(t => t.props.children === 'Submit request'),
     )!;
-  expect(submit.props.disabled).toBe(true);
+  expect(submit.props.disabled).toBe(false);
+  await press('Submit request', form);
   expect(maintenance.submitMaintenance).not.toHaveBeenCalled();
   expect(JSON.stringify(app.toJSON())).not.toContain('Preview demo request');
 });

@@ -45,6 +45,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     factory.startReactNative(
       withModuleName: "frontend",
       in: window,
+      initialProperties: ["mapsEnabled": !(Bundle.main.object(forInfoDictionaryKey: "GoogleMapsKey") as? String ?? "").isEmpty],
       launchOptions: nil
     )
   }

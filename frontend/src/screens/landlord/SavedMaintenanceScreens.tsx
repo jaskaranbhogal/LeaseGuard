@@ -1,3 +1,4 @@
+import Professionals from '../../maps/Professionals';
 import { layout } from '../../theme/layout';
 import { colors } from '../../theme/colors';
 import React from 'react';
@@ -50,6 +51,14 @@ export function SavedMaintenanceDetail({
         />
         <MaintenanceRecord id={route.params.requestId} landlord />
         <Button
+          title="Find nearby professionals"
+          onPress={() =>
+            navigation.navigate('FindProfessionals', {
+              requestId: route.params.requestId,
+            })
+          }
+        />
+        <Button
           title="Back"
           variant="outline"
           onPress={() => navigation.goBack()}
@@ -62,3 +71,17 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { gap: 16 },
 });
+
+export function FindProfessionals({
+  route,
+  navigation,
+}: NativeStackScreenProps<LandlordStackParamList, 'FindProfessionals'>) {
+  return (
+    <SafeAreaView style={styles.screen}>
+      <ScrollView contentContainerStyle={layout.content}>
+        <ScreenTitle title="Find professionals" onBack={navigation.goBack} />
+        <Professionals id={route.params.requestId} />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
