@@ -12,6 +12,7 @@ urlpatterns = [
     path('baseline-drafts/<str:draft_id>/photos/<str:photo_id>/', baselines.photo),
     path('options/', views.options),
     path('templates/', views.templates),
+    path('templates/<str:template_id>/', views.templates),
     path('notifications/', views.notifications),
     path('', views.inspections),
     path('<str:inspection_id>/', views.detail),

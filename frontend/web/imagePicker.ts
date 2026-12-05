@@ -125,9 +125,12 @@ export function launchImageLibrary(
 }
 export function launchCamera(
   _options: CameraOptions,
+  signal?: AbortSignal,
 ): Promise<ImagePickerResponse> {
+  if (signal?.aborted) return Promise.resolve({ didCancel: true });
   return new Promise(resolve => {
     const dialog = document.createElement('dialog');
+    dialog.className = 'dw-camera-dialog';
     dialog.setAttribute('aria-label', 'Take inspection photo');
     const heading = document.createElement('h2');
     heading.textContent = 'Take photo';
@@ -137,11 +140,8 @@ export function launchCamera(
     video.autoplay = true;
     video.muted = true;
     video.playsInline = true;
-    video.style.cssText =
-      'width:100%;max-height:60vh;object-fit:contain;background:#2A3342;border-radius:12px';
     const preview = document.createElement('img');
     preview.alt = 'Captured photo preview';
-    preview.style.cssText = video.style.cssText;
     preview.hidden = true;
     let stream: MediaStream | undefined,
       captured: Blob | undefined,
@@ -157,6 +157,7 @@ export function launchCamera(
       stop();
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       window.removeEventListener('pagehide', cancel);
+      signal?.removeEventListener('abort', cancel);
       dialog.close();
       dialog.remove();
       resolve(result);
@@ -226,6 +227,7 @@ export function launchCamera(
           'Frame the required area, then capture your photo.';
         capture.disabled = false;
       } catch (e) {
+        stop();
         message.textContent =
           (e as Error).name === 'NotAllowedError'
             ? 'Camera permission denied. Allow camera access in browser settings and retry.'
@@ -256,21 +258,17 @@ export function launchCamera(
     retake.hidden = true;
     confirm.hidden = true;
     capture.disabled = true;
-    dialog.append(
-      heading,
-      message,
-      video,
-      preview,
-      capture,
-      retake,
-      confirm,
-      button('Cancel', cancel),
-    );
+    const actions = document.createElement('div');
+    actions.className = 'dw-camera-actions';
+    capture.className = confirm.className = 'dw-camera-primary';
+    actions.append(button('Cancel', cancel), retake, capture, confirm);
+    dialog.append(heading, message, video, preview, actions);
     dialog.addEventListener('cancel', e => {
       e.preventDefault();
       cancel();
     });
     window.addEventListener('pagehide', cancel);
+    signal?.addEventListener('abort', cancel, { once: true });
     document.body.append(dialog);
     dialog.showModal();
     start();

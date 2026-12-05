@@ -2,7 +2,7 @@ import { layout } from '../../theme/layout';
 import StateCard from '../../components/StateCard';
 import StatusBadge from '../../components/StatusBadge';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, Text, View, StyleSheet } from 'react-native';
+import { Platform, Pressable, Text, View, StyleSheet } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import ScreenContainer from '../../components/ScreenContainer';
 import ScreenTitle from '../../components/ScreenTitle';
@@ -38,13 +38,17 @@ export default function AppointmentsScreen() {
   const [dates, setDates] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const refresh = useCallback(async () => {
     try {
       setRecords((await listAppointments()).appointments);
       if (landlord) setOptions(await getAssignmentOptions());
+      setError('');
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setLoading(false);
     }
   }, [landlord]);
   useFocusEffect(
@@ -159,7 +163,10 @@ export default function AppointmentsScreen() {
           />
         </View>
       )}
-      {!records.length && !error && (
+      {loading && Platform.OS === 'web' && (
+        <StateCard title="Loading appointments…" loading />
+      )}
+      {!records.length && !error && (!loading || Platform.OS !== 'web') && (
         <StateCard
           title="No appointments scheduled."
           message={
@@ -178,7 +185,12 @@ export default function AppointmentsScreen() {
               <StatusBadge status={a.status} />
             </View>
             <Text style={styles.meta}>Time zone: {a.timezone}</Text>
-            <View style={styles.slots}>
+            <View
+              testID={
+                Platform.OS === 'web' ? 'web-appointment-slots' : undefined
+              }
+              style={styles.slots}
+            >
               {a.slots.map(s => {
                 const when = new Date(s.at).toLocaleString(undefined, {
                   timeZone: a.timezone,
@@ -191,9 +203,9 @@ export default function AppointmentsScreen() {
                     <Pressable
                       key={s.id}
                       accessibilityRole="checkbox"
-                      accessibilityLabel={`${
-                        picked ? '✓ ' : ''
-                      }Available at this time`}
+                      accessibilityLabel={`${picked ? '✓ ' : ''}Available at ${
+                        Platform.OS === 'web' ? when : 'this time'
+                      }`}
                       accessibilityState={{ checked: picked, disabled: busy }}
                       disabled={busy}
                       onPress={() =>

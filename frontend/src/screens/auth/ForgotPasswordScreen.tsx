@@ -57,7 +57,7 @@ export default function ForgotPasswordScreen({ navigation, route }: Props) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scroll}
         >
-          <View style={styles.header}>
+          <View testID={Platform.OS === 'web' ? 'web-account-reset-heading' : undefined} style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>
               Reset password
             </Text>

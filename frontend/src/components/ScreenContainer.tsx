@@ -27,7 +27,10 @@ export default function ScreenContainer({
           keyboardDismissMode="on-drag"
           contentContainerStyle={styles.scroll}
         >
-          <View style={[layout.content, styles.content, style]}>
+          <View
+            testID={Platform.OS === 'web' ? 'web-screen-content' : undefined}
+            style={[layout.content, styles.content, style]}
+          >
             {children}
           </View>
         </ScrollView>

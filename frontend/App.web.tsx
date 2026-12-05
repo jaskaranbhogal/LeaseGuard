@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   NavigationContainer,
   type LinkingOptions,
@@ -5,9 +6,14 @@ import {
 } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
-import LoadingView from './src/components/LoadingView';
+import { Button, Feedback } from './web/desktop/ui';
 import RootNavigator from './src/navigation/RootNavigator';
+import Account, { AccountPrivacy } from './web/desktop/Account';
 import InvitationAcceptance from './web/InvitationAcceptance';
+import Workspace, {
+  useDesktopLocation,
+  useDesktopWidth,
+} from './web/desktop/Workspace';
 const acceptingInvitation = window.location.pathname === '/invite/accept';
 const tenant = {
   TenantTabs: {
@@ -60,8 +66,27 @@ const landlord = {
   },
 };
 function BrowserNavigation() {
-  const { user, checking } = useAuth();
-  if (checking && !user) return <LoadingView />;
+  const { user, checking, sessionError, refreshSession, showLogin, signOut } =
+    useAuth();
+  const path = useDesktopLocation();
+  const wide = useDesktopWidth();
+  const [initialized, setInitialized] = useState(false);
+  useEffect(() => {
+    if (!checking || user) setInitialized(true);
+  }, [checking, user]);
+
+  // Resolve the initial session before routing, then keep active forms mounted
+  // when Firebase checks an identity after a user action.
+  if (!initialized && checking && !user) {
+    return (
+      <Account path={path} onboarding>
+        <div className="dw-session-card" role="status">
+          <h1>Checking your session</h1>
+          <p>Please wait while we reconnect to LeaseGuard.</p>
+        </div>
+      </Account>
+    );
+  }
   const screens =
     user?.role === 'tenant'
       ? tenant
@@ -90,8 +115,11 @@ function BrowserNavigation() {
           : 'Login',
     },
   };
-  return (
+  const navigator = (
     <NavigationContainer
+      onStateChange={() =>
+        window.dispatchEvent(new Event('leaseguard:navigation'))
+      }
       linking={linking}
       documentTitle={{
         formatter: options =>
@@ -101,12 +129,71 @@ function BrowserNavigation() {
       <RootNavigator />
     </NavigationContainer>
   );
+  const role = user?.role;
+  const compact =
+    new URLSearchParams(window.location.search).get('compact') === '1';
+  if (user && wide && !compact && (role === 'landlord' || role === 'tenant')) {
+    const suspended = checking || Boolean(sessionError);
+    return (
+      <div className="dw-auth-guard" key={user.id}>
+        <div inert={suspended} aria-hidden={suspended || undefined}>
+          <Workspace role={role} path={path} fallback={navigator} />
+        </div>
+        {suspended && (
+          <div
+            className="dw-session-overlay"
+            role="region"
+            aria-label="Session status"
+          >
+            {checking ? (
+              <div className="dw-session-card" role="status">
+                <h1>Checking your session</h1>
+                <p>Please wait while we reconnect to LeaseGuard.</p>
+              </div>
+            ) : (
+              <>
+                <Feedback error={sessionError} />
+                <div className="dw-actions">
+                  <Button primary onClick={() => refreshSession()}>
+                    Retry session check
+                  </Button>
+                  <Button onClick={showLogin}>Return to sign in</Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+  if (!role && !compact) {
+    return (
+      <Account
+        path={path}
+        onboarding={Boolean(user)}
+        onSignOut={user && !sessionError ? signOut : undefined}
+      >
+        {navigator}
+      </Account>
+    );
+  }
+  return navigator;
 }
 export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        {acceptingInvitation ? <InvitationAcceptance /> : <BrowserNavigation />}
+        {window.location.pathname === '/privacy-policy' ? (
+          <Account path="/privacy-policy">
+            <AccountPrivacy />
+          </Account>
+        ) : acceptingInvitation ? (
+          <Account path="/invite/accept">
+            <InvitationAcceptance />
+          </Account>
+        ) : (
+          <BrowserNavigation />
+        )}
       </AuthProvider>
     </SafeAreaProvider>
   );

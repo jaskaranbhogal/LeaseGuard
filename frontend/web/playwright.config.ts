@@ -1,4 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
+const port = process.env.PLAYWRIGHT_WEB_PORT || '5173';
+const url = `http://localhost:${port}`;
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -6,10 +9,10 @@ export default defineConfig({
   expect: { timeout: 15000 },
   retries: 0,
   timeout: 30000,
-  use: { baseURL: 'http://localhost:5173', trace: 'off' },
+  use: { baseURL: url, trace: 'off' },
   webServer: {
-    command: 'npm run web',
-    url: 'http://localhost:5173',
+    command: `npm run web -- --port ${port}`,
+    url,
     reuseExistingServer: !process.env.CI,
   },
   projects: [

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -50,16 +51,16 @@ export default function ChooseYourRoleScreen() {
       <View style={styles.screen}>
         <View style={styles.content}>
           <View style={styles.introduction}>
-            <Text style={styles.brand}>LeaseGuard</Text>
+            <Text testID={Platform.OS === 'web' ? 'web-account-brand' : undefined} style={styles.brand}>LeaseGuard</Text>
             <View style={styles.prompt}>
-              <Text style={styles.title}>How will you use LeaseGuard?</Text>
+              <Text accessibilityRole={Platform.OS === 'web' ? 'header' : undefined} style={styles.title}>How will you use LeaseGuard?</Text>
               <Text style={styles.subtitle}>
                 Choose your role to personalize your experience.
               </Text>
             </View>
           </View>
 
-          <View style={styles.roleList} accessibilityRole="radiogroup">
+          <View testID={Platform.OS === 'web' ? 'web-role-options' : undefined} style={styles.roleList} accessibilityRole="radiogroup">
             {roles.map(role => {
               const isSelected = selected === role.id;
               const Icon = role.id === 'landlord' ? LandlordIcon : TenantIcon;
@@ -112,6 +113,7 @@ export default function ChooseYourRoleScreen() {
 
         <Pressable
           accessibilityRole="button"
+          testID={Platform.OS === 'web' ? 'web-role-continue' : undefined}
           accessibilityLabel="Continue"
           accessibilityState={{
             disabled: !selected || request.loading,
