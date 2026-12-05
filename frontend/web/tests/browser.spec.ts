@@ -1,7 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 import { guidedFixture } from '../../testFixtures/guided';
 const pageErrors = new WeakMap<Page, string[]>();
-async function fixtureLogin(page: Page, role: 'landlord' | 'tenant') {
+async function fixtureLogin(
+  page: Page,
+  role: 'landlord' | 'tenant',
+  desktop = false,
+  needsConsent = false,
+) {
+  if (!desktop) await page.setViewportSize({ width: 704, height: 900 });
   const email = `${role}@example.invalid`,
     uid = `web-${role}-fixture`;
   const part = (value: object) =>
@@ -42,6 +48,7 @@ async function fixtureLogin(page: Page, role: 'landlord' | 'tenant') {
     });
   });
   const requests: string[] = [];
+  let consented = !needsConsent;
   await page.route(
     'https://leaseguard-api-dyrb.onrender.com/api/**',
     async route => {
@@ -60,11 +67,15 @@ async function fixtureLogin(page: Page, role: 'landlord' | 'tenant') {
             role,
           },
         };
-      else if (path === '/api/landlord/state/')
-        data = { consented: true, properties: [], activity: [] };
+      else if (path === '/api/housing/consent/') {
+        expect(r.method()).toBe('POST');
+        consented = true;
+        data = { consented };
+      } else if (path === '/api/landlord/state/')
+        data = { consented, properties: [], activity: [] };
       else if (path === '/api/tenant/state/')
         data = {
-          consented: true,
+          consented,
           welcomed: true,
           baselineReviewed: false,
           movePhotos: {},
@@ -72,22 +83,26 @@ async function fixtureLogin(page: Page, role: 'landlord' | 'tenant') {
           details: null,
           pendingInvite: null,
         };
-      else if (path.includes('/guided-inspections/'))
-        data = { inspections: [], next: null };
       else if (path.includes('notifications'))
         data = { notifications: [], next: null, unread_count: 0 };
+      else if (path.includes('/guided-inspections/'))
+        data = { inspections: [], next: null };
+      else if (path === '/api/housing/documents/')
+        data = { documents: [], next: null };
       else if (path.includes('maintenance'))
         data = { requests: [], next: null, units: [] };
       await route.fulfill({ json: data });
     },
   );
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page
     .getByLabel('Password', { exact: true })
     .fill('synthetic-fixture-only');
-  await page.getByRole('button', { name: 'Login', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   return requests;
 }
 test('shared forms, validation, browser history and protected URLs', async ({
@@ -96,8 +111,10 @@ test('shared forms, validation, browser history and protected URLs', async ({
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/tenant/inspection/unknown');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Login', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(
     page.getByText('Enter your email address.', { exact: true }),
   ).toBeVisible();
@@ -106,7 +123,9 @@ test('shared forms, validation, browser history and protected URLs', async ({
   await page.reload();
   await expect(page.getByLabel('Full name', { exact: true })).toBeVisible();
   await page.goBack();
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
   await page.goForward();
   await expect(page.getByLabel('Full name', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
@@ -115,8 +134,12 @@ test('existing login design fits six mobile/tablet/desktop widths', async ({
   page,
 }, info) => {
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
   for (const width of [375, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(
@@ -144,7 +167,9 @@ test('landlord bearer transport, navigation, refresh and logout', async ({
   await page.reload();
   await expect(page.getByText('Log out', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
   expect(requests.some(u => u.includes('/landlord/state/'))).toBe(true);
 });
 test('tenant bearer transport and empty assignment states', async ({
@@ -159,11 +184,233 @@ test('tenant bearer transport and empty assignment states', async ({
   await page.reload();
   await expect(page.getByText('Need a repair?', { exact: true })).toBeVisible();
 });
+test('desktop landlord navigation and property address fields', async ({
+  page,
+}, info) => {
+  await fixtureLogin(page, 'landlord', true);
+  const nav = page.getByRole('navigation', { name: 'Workspace' });
+  await expect(
+    nav.getByRole('link', { name: 'Home', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Needs your attention' }),
+  ).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Help & Support' })).toHaveCount(
+    0,
+  );
+  if (info.project.name === 'chromium')
+    await page.screenshot({
+      path: 'test-results/desktop-landlord-home.png',
+      fullPage: true,
+    });
+  await page.getByRole('link', { name: 'Add property' }).click();
+  await expect(page.getByLabel('State', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('ZIP code', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Create property' }),
+  ).toBeEnabled();
+  await nav.getByRole('link', { name: 'AI review' }).click();
+  await expect(page.getByRole('heading', { name: 'AI review' })).toBeVisible();
+  await expect(page.getByText('No matching inspections.')).toBeVisible();
+  await page.goBack();
+  await expect(
+    page.getByRole('heading', { name: 'Add property' }),
+  ).toBeVisible();
+});
+
+test('desktop tenant sees their own workspace and private document empty state', async ({
+  page,
+}, info) => {
+  await fixtureLogin(page, 'tenant', true);
+  const nav = page.getByRole('navigation', { name: 'Workspace' });
+  await expect(nav.getByRole('link', { name: 'My unit' })).toBeVisible();
+  await expect(
+    nav.getByRole('link', { name: 'Tenants', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'No assigned inspections yet' }),
+  ).toBeVisible();
+  if (info.project.name === 'chromium')
+    await page.screenshot({
+      path: 'test-results/desktop-tenant-home.png',
+      fullPage: true,
+    });
+  for (const width of [768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      )
+      .toBe(true);
+  }
+  await nav.getByRole('link', { name: 'Documents' }).click();
+  await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible();
+  await expect(
+    page.getByText('No shared documents are available.'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Upload document' }),
+  ).toHaveCount(0);
+  await page.goto('/landlord/tenants');
+  await expect(
+    page.getByRole('heading', { name: 'Home', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Tenant directory' }),
+  ).toHaveCount(0);
+});
+
+function onePagePdf() {
+  const paint = '0.05 0.46 0.43 rg 10 10 100 55 re f';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 120 80] /Resources << >> /Contents 4 0 R >>',
+    `<< /Length ${paint.length} >>\nstream\n${paint}\nendstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((object, index) => {
+    const offset = pdf.length;
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return String(offset).padStart(10, '0');
+  });
+  const xref = pdf.length;
+  pdf +=
+    'xref\n0 5\n0000000000 65535 f \n' +
+    offsets.map(offset => `${offset} 00000 n \n`).join('');
+  pdf += `trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf);
+}
+
+test('desktop AI review records each decision and opens the finalized report', async ({
+  page,
+}) => {
+  await fixtureLogin(page, 'landlord', true);
+  await expect(
+    page.getByRole('heading', { name: 'Home', exact: true }),
+  ).toBeVisible();
+  const photo = {
+    id: 'photo-current',
+    step_id: guidedFixture.steps[0].id,
+    slot: 0,
+    state: 'ready',
+  };
+  const before = { ...photo, id: 'photo-baseline' };
+  let inspection = {
+    ...guidedFixture,
+    status: 'submitted',
+    photos: [photo],
+    baseline_photos: [before],
+    progress: 1,
+    baseline_available: true,
+    has_report: false,
+    comparisons: [
+      {
+        id: 'comparison-1',
+        photo_id: photo.id,
+        status: 'completed',
+        decision: null as string | null,
+        finding_decisions: [null, null] as (string | null)[],
+        baseline_photo_id: before.id,
+        current_photo_id: photo.id,
+        result: {
+          summary: 'Compare the photographed surface.',
+          classification: 'damage',
+          severity: 'medium',
+          confidence: 'medium',
+          findings: [
+            { description: 'Possible wall mark' },
+            { description: 'Possible surface change' },
+          ],
+        },
+      },
+    ],
+  };
+  await page.route(
+    new RegExp('/api/guided-inspections/' + inspection.id + '/(?:.*)?$'),
+    async route => {
+      if (route.request().url().includes('/photos/')) {
+        return route.fulfill({
+          contentType: 'image/png',
+          body: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+RdsEAAAAASUVORK5CYII=',
+            'base64',
+          ),
+        });
+      }
+      if (route.request().method() === 'POST') {
+        const values = route.request().postDataJSON();
+        expect(values.revision).toBe(inspection.revision);
+        if (route.request().url().endsWith('/decision/')) {
+          inspection.comparisons[0].finding_decisions[values.finding_index] =
+            values.decision;
+        } else {
+          expect(inspection.comparisons[0].finding_decisions).toEqual([
+            'confirmed',
+            'dismissed',
+          ]);
+          expect(values.observations).toBe('Synthetic review note');
+          inspection = { ...inspection, status: 'reviewed', has_report: true };
+        }
+        inspection.revision += 1;
+      }
+      return route.fulfill({ json: { inspection } });
+    },
+  );
+  await page.goto('/landlord/review/' + inspection.id);
+  const finalize = page.getByRole('button', {
+    name: 'Finalize inspection',
+    exact: true,
+  });
+  await expect(finalize).toBeDisabled();
+  await page
+    .getByRole('button', { name: 'Confirm finding', exact: true })
+    .click();
+  await expect(page.getByText('Decision saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Dismiss finding', exact: true })
+    .click();
+  await expect(finalize).toBeEnabled();
+  await page.getByLabel('Landlord observations').fill('Synthetic review note');
+  await finalize.click();
+  await page.getByRole('button', { name: 'Finalize and save report' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Finalized inspection' }),
+  ).toBeVisible();
+  await expect(page.getByText('Possible wall mark')).toBeVisible();
+  await expect(page.getByText('Possible surface change')).toHaveCount(0);
+  await page.route(
+    '**/api/housing/documents/' + inspection.id + '/',
+    async route => {
+      expect(route.request().headers().authorization).toMatch(/^Bearer /);
+      await route.fulfill({
+        contentType: 'application/pdf',
+        body: onePagePdf(),
+      });
+    },
+  );
+  await page.getByRole('button', { name: 'Preview PDF', exact: true }).click();
+  await expect(
+    page.getByRole('img', { name: 'PDF page 1', exact: false }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Close preview', exact: true })
+    .click();
+  await expect(page.getByRole('dialog', { name: 'PDF preview' })).toHaveCount(
+    0,
+  );
+});
+
 test('camera denial is visible; camera-only capture has no file chooser', async ({
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
   await page.evaluate(async () => {
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
       configurable: true,
@@ -183,7 +430,9 @@ test('photo validation rejects invalid types and oversized files', async ({
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
   const result = await page.evaluate(async () => {
     const { validatePhoto } = await import('/imagePicker.ts');
     const messages = [];
@@ -213,7 +462,9 @@ test('synthetic webcam capture, retake and confirmation', async ({
   );
   await page.context().grantPermissions(['camera']);
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
   await page.evaluate(async () => {
     const { launchCamera } = await import('/imagePicker.ts');
     (window as unknown as { cameraResult: unknown }).cameraResult =
@@ -245,7 +496,9 @@ test('permitted file selection returns a validated photo preview', async ({
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
   const jpeg = await page.evaluate(async () => {
     const c = document.createElement('canvas');
     c.width = 32;
@@ -257,6 +510,7 @@ test('permitted file selection returns a validated photo preview', async ({
     const picker = await import('/imagePicker.ts');
     const button = document.createElement('button');
     button.textContent = 'Select synthetic photo';
+    Object.assign(button.style, { position: 'fixed', top: '8px', left: '8px' });
     button.onclick = () => {
       (window as unknown as { selected: unknown }).selected =
         picker.launchImageLibrary({ mediaType: 'photo', selectionLimit: 1 });
@@ -364,7 +618,9 @@ test('private baseline image retries with bearer auth and is revoked on logout',
     .click();
   await page.getByRole('tab', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
   expect(
     await page.evaluate(async uri => {
       try {
@@ -381,7 +637,9 @@ test('cancelled camera request stops a late permission stream', async ({
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('Welcome back', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Sign in', exact: true }),
+  ).toBeVisible();
   await page.evaluate(async () => {
     const state = window as unknown as {
       releaseCamera: () => void;
@@ -504,73 +762,101 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('guided camera review stays onscreen and saves the accepted photo', async ({
-  page,
-  browserName,
-}) => {
-  test.skip(
-    browserName !== 'chromium',
-    'Deterministic synthetic camera is Chromium-only.',
-  );
-  await page.setViewportSize({ width: 390, height: 900 });
-  await fixtureLogin(page, 'tenant');
-  await expect(
-    page.getByRole('tab', { name: 'Settings', exact: true }),
-  ).toBeVisible();
-  const record = {
-    ...guidedFixture,
-    baseline_available: true,
-    baseline_photos: [
-      { id: 'baseline', step_id: 'step-0', slot: 0, state: 'ready' },
-    ],
-  };
-  const api = '**/api/guided-inspections/' + record.id + '/';
-  await page.route(api, route =>
-    route.fulfill({ json: { inspection: record } }),
-  );
-  await page.route(api + 'photos/baseline/**', route =>
-    route.fulfill({
-      contentType: 'image/png',
-      body: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1ioAAAAASUVORK5CYII=',
-        'base64',
-      ),
-    }),
-  );
-  let saved = false;
-  await page.route(api + 'photos/', async route => {
-    if (route.request().method() === 'POST') saved = true;
-    await route.fulfill({
-      json: {
-        inspection: {
-          ...record,
-          progress: 1,
-          revision: 1,
-          photos: [{ id: 'photo', step_id: 'step-0', slot: 0, state: 'ready' }],
-        },
-      },
+for (const desktop of [false, true]) {
+  test(`${
+    desktop ? 'desktop' : 'compact'
+  } guided camera review saves the accepted photo`, async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'Deterministic synthetic camera is Chromium-only.',
+    );
+    await fixtureLogin(page, 'tenant', desktop);
+    if (desktop)
+      await expect(
+        page.getByRole('navigation', { name: 'Workspace' }),
+      ).toBeVisible();
+    else
+      await expect(
+        page.getByRole('tab', { name: 'Settings', exact: true }),
+      ).toBeVisible();
+    let record = {
+      ...guidedFixture,
+      required: desktop ? 1 : guidedFixture.required,
+      steps: desktop ? guidedFixture.steps.slice(0, 1) : guidedFixture.steps,
+      baseline_available: true,
+      baseline_photos: [
+        { id: 'baseline', step_id: 'step-0', slot: 0, state: 'ready' },
+      ],
+    };
+    const api = '**/api/guided-inspections/' + record.id + '/';
+    await page.route(api, route =>
+      route.fulfill({ json: { inspection: record } }),
+    );
+    await page.route(api + 'photos/baseline/**', route =>
+      route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1ioAAAAASUVORK5CYII=',
+          'base64',
+        ),
+      }),
+    );
+    let saved = false;
+    await page.route(api + 'photos/', async route => {
+      if (route.request().method() === 'POST') saved = true;
+      record = {
+        ...record,
+        progress: 1,
+        revision: 1,
+        photos: [{ id: 'photo', step_id: 'step-0', slot: 0, state: 'ready' }],
+      };
+      await route.fulfill({ json: { inspection: record } });
     });
+    await page.route(api + 'submit/', async route => {
+      expect(route.request().postDataJSON()).toEqual({ revision: 1 });
+      record = { ...record, status: 'submitted', revision: 2 };
+      await route.fulfill({ json: { inspection: record } });
+    });
+    await page.goto('/tenant/inspection/' + record.id);
+    await page
+      .getByRole('button', { name: 'Capture photo', exact: true })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Take inspection photo' })
+      .getByRole('button', { name: 'Capture photo', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'Use photo', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Review photo', exact: true }),
+    ).toBeInViewport();
+    await page
+      .getByRole('button', { name: 'Use this photo', exact: true })
+      .click();
+    await expect(
+      page.getByText(
+        desktop ? '1 of 1 photos saved' : '1 of 5 photos securely saved',
+        { exact: false },
+      ),
+    ).toBeVisible();
+    expect(saved).toBe(true);
+    if (desktop) {
+      await expect(
+        page.getByRole('heading', { name: 'Review your photos' }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Submit inspection' }).click();
+      await page
+        .getByRole('dialog', { name: 'Submit inspection?' })
+        .getByRole('button', { name: 'Submit inspection' })
+        .click();
+      await expect(
+        page.getByRole('heading', { name: 'Inspection submitted' }),
+      ).toBeVisible();
+    }
   });
-  await page.goto('/tenant/inspection/' + record.id);
-  await page
-    .getByRole('button', { name: 'Capture photo', exact: true })
-    .click();
-  await page
-    .getByRole('dialog', { name: 'Take inspection photo' })
-    .getByRole('button', { name: 'Capture photo', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Use photo', exact: true }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Review photo', exact: true }),
-  ).toBeInViewport();
-  await page
-    .getByRole('button', { name: 'Use this photo', exact: true })
-    .click();
-  await expect(
-    page.getByText('1 of 5 photos securely saved', { exact: false }),
-  ).toBeVisible();
-  expect(saved).toBe(true);
-});
+}
 
 test('multiple maintenance photos remain reviewable after an upload failure and retry', async ({
   page,
@@ -685,4 +971,59 @@ test('multiple maintenance photos remain reviewable after an upload failure and 
     page.getByText('2 of 20 photos saved • minimum 5', { exact: true }),
   ).toBeVisible();
   expect(attempts).toBe(3);
+});
+
+test('desktop settings keeps private role details and support links available', async ({
+  page,
+}) => {
+  await fixtureLogin(page, 'landlord', true);
+  await page
+    .getByRole('navigation', { name: 'Account' })
+    .getByRole('link', { name: 'Settings' })
+    .click();
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue(
+    'landlord@example.invalid',
+  );
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Help & support' })
+    .click();
+  await page.getByText('Where are my account details?').click();
+  await expect(
+    page.getByRole('link', { name: 'Email support' }),
+  ).toHaveAttribute('href', /^mailto:/);
+  await expect(page.getByText('Change theme')).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Privacy & security' })
+    .click();
+  await page.getByRole('link', { name: 'Read privacy policy' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Privacy policy', exact: true }),
+  ).toBeVisible();
+});
+
+test('website consent gates dashboard access until acknowledgment is saved', async ({
+  page,
+}) => {
+  await fixtureLogin(page, 'tenant', true, true);
+  await expect(
+    page.getByRole('heading', { name: 'Consent and privacy' }),
+  ).toBeVisible();
+  const accept = page.getByRole('button', { name: 'Accept and continue' });
+  await expect(accept).toBeDisabled();
+  await page.getByText('Evidence and access', { exact: true }).click();
+  await expect(page.getByText(/are stored privately/)).toBeVisible();
+  await page
+    .getByRole('checkbox', {
+      name: 'I agree to the privacy and consent policy.',
+    })
+    .check();
+  await accept.click();
+  await expect(
+    page.getByRole('navigation', { name: 'Workspace' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Home', exact: true }),
+  ).toBeVisible();
 });

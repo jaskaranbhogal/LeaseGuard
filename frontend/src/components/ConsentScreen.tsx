@@ -5,19 +5,7 @@ import Icon from './Icon';
 import ScreenContainer from './ScreenContainer';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
-
-export type ConsentSection = { title: string; body: string };
-
-type Props = {
-  intro: string;
-  sections: ConsentSection[];
-  footnote: string;
-  onAccept: () => void;
-  onReadPolicy?: () => void;
-  error?: string;
-  busy?: boolean;
-  onRetry?: () => void;
-};
+import type { ConsentProps } from './consentTypes';
 
 export default function ConsentScreen({
   intro,
@@ -28,7 +16,7 @@ export default function ConsentScreen({
   error,
   busy = false,
   onRetry,
-}: Props) {
+}: ConsentProps) {
   const [agreed, setAgreed] = useState(false);
 
   return (

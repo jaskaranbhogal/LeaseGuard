@@ -2,6 +2,7 @@ import Header from '../../components/Header';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -155,79 +156,84 @@ export default function RegisterScreen({ navigation }: Props) {
     navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
   }
 
+  const verifyingOnWeb = Platform.OS === 'web' && pendingVerification;
   return (
     <ScreenContainer style={styles.container}>
-      <Text style={styles.brand}>LeaseGuard</Text>
-      <Header title="Create an account" titleStyle={styles.title} />
-      <Text style={styles.subtitle}>Get started with LeaseGuard</Text>
+      <Text testID={Platform.OS === 'web' ? 'web-account-brand' : undefined} style={styles.brand}>LeaseGuard</Text>
+      <Header title={verifyingOnWeb ? 'Verify your email' : 'Create an account'} titleStyle={styles.title} />
+      {!verifyingOnWeb && <Text style={styles.subtitle}>Get started with LeaseGuard</Text>}
       <View style={styles.form}>
-        <Input
-          label="Full name"
-          placeholder="Enter your full name"
-          value={name}
-          onChangeText={value => {
-            setName(value);
-          }}
-          error={submitted ? invalidName : undefined}
-          autoCapitalize="words"
-          autoComplete="name"
-          textContentType="name"
-          editable={!pendingVerification && !loading}
-          returnKeyType="next"
-          onSubmitEditing={() => emailInput.current?.focus()}
-        />
-        <Input
-          ref={emailInput}
-          label="Email"
-          placeholder="Enter your email"
-          value={email}
-          onChangeText={value => {
-            setEmail(value);
-          }}
-          error={submitted ? invalidEmail : undefined}
-          keyboardType="email-address"
-          autoComplete="email"
-          textContentType="emailAddress"
-          editable={!pendingVerification && !loading}
-          returnKeyType="next"
-          onSubmitEditing={() => passwordInput.current?.focus()}
-        />
-        <Input
-          ref={passwordInput}
-          label="Password"
-          placeholder="Create a password"
-          value={password}
-          onChangeText={value => {
-            setPassword(value);
-          }}
-          error={submitted ? invalidPassword : undefined}
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          editable={!pendingVerification && !loading}
-          returnKeyType="next"
-          onSubmitEditing={() => confirmInput.current?.focus()}
-        />
-        <Text style={styles.hint}>
-          Use at least 8 characters. Avoid common passwords, only numbers, and
-          passwords similar to your name or email.
-        </Text>
-        <Input
-          ref={confirmInput}
-          label="Confirm password"
-          placeholder="Re-enter your password"
-          value={confirmPassword}
-          onChangeText={value => {
-            setConfirmPassword(value);
-          }}
-          error={submitted ? invalidConfirmation : undefined}
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          editable={!pendingVerification && !loading}
-          returnKeyType="go"
-          onSubmitEditing={submit}
-        />
+        {!verifyingOnWeb && (
+          <>
+            <Input
+              label="Full name"
+              placeholder="Enter your full name"
+              value={name}
+              onChangeText={value => {
+                setName(value);
+              }}
+              error={submitted ? invalidName : undefined}
+              autoCapitalize="words"
+              autoComplete="name"
+              textContentType="name"
+              editable={!pendingVerification && !loading}
+              returnKeyType="next"
+              onSubmitEditing={() => emailInput.current?.focus()}
+            />
+            <Input
+              ref={emailInput}
+              label="Email"
+              placeholder="Enter your email"
+              value={email}
+              onChangeText={value => {
+                setEmail(value);
+              }}
+              error={submitted ? invalidEmail : undefined}
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+              editable={!pendingVerification && !loading}
+              returnKeyType="next"
+              onSubmitEditing={() => passwordInput.current?.focus()}
+            />
+            <Input
+              ref={passwordInput}
+              label="Password"
+              placeholder="Create a password"
+              value={password}
+              onChangeText={value => {
+                setPassword(value);
+              }}
+              error={submitted ? invalidPassword : undefined}
+              secureTextEntry
+              autoComplete="new-password"
+              textContentType="newPassword"
+              editable={!pendingVerification && !loading}
+              returnKeyType="next"
+              onSubmitEditing={() => confirmInput.current?.focus()}
+            />
+            <Text style={styles.hint}>
+              Use at least 8 characters. Avoid common passwords, only numbers, and
+              passwords similar to your name or email.
+            </Text>
+            <Input
+              ref={confirmInput}
+              label="Confirm password"
+              placeholder="Re-enter your password"
+              value={confirmPassword}
+              onChangeText={value => {
+                setConfirmPassword(value);
+              }}
+              error={submitted ? invalidConfirmation : undefined}
+              secureTextEntry
+              autoComplete="new-password"
+              textContentType="newPassword"
+              editable={!pendingVerification && !loading}
+              returnKeyType="go"
+              onSubmitEditing={submit}
+            />
+          </>
+        )}
         {pendingVerification ? (
           <View style={styles.verification}>
             <Text style={styles.notice}>

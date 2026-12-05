@@ -8,7 +8,7 @@ import { colors } from '../../theme/colors';
 import EvidenceNotes from '../../components/EvidenceNotes';
 import ProgressBar from '../../components/ProgressBar';
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { ChoiceList } from '../../components/ChoiceList';
 import { typography } from '../../theme/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -134,6 +134,7 @@ export default function MoveInBaselineScreen({
   return (
     <SafeAreaView style={styles.root}>
       <ScrollView
+        testID={Platform.OS === 'web' ? 'web-baseline-scroll' : undefined}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={layout.content}
       >
@@ -239,8 +240,43 @@ export default function MoveInBaselineScreen({
             )}
           </View>
         )}
+        {Platform.OS === 'web' && draft && (
+          <View testID="web-baseline-areas" style={layout.card}>
+            <Text accessibilityRole="header" style={layout.sectionTitle}>
+              Required areas
+            </Text>
+            <Text style={layout.muted}>
+              {draft.progress} of {draft.required} photos saved
+            </Text>
+            {draft.steps.map(area => {
+              const firstIndex = slots.findIndex(slot => slot.id === area.id);
+              const count = draft.photos.filter(
+                photo => photo.step_id === area.id && photo.state === 'ready',
+              ).length;
+              return (
+                <Pressable
+                  key={area.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: step?.id === area.id && !review }}
+                  disabled={busy || firstIndex < 0}
+                  onPress={() => {
+                    setIndex(firstIndex);
+                    setRetryAsset(undefined);
+                    setReview(false);
+                  }}
+                >
+                  <Text style={layout.body}>{area.room}</Text>
+                  <Text style={layout.muted}>{count} of {area.count} photos</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
         {draft && (
-          <View style={layout.card}>
+          <View
+            testID={Platform.OS === 'web' ? 'web-baseline-capture' : undefined}
+            style={layout.card}
+          >
             <ProgressBar value={draft.progress / draft.required} />
             <Text style={layout.body}>
               {draft.status} · {draft.progress}/{draft.required} photos securely

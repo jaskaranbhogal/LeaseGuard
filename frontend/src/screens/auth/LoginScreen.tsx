@@ -2,6 +2,7 @@ import Header from '../../components/Header';
 import { useRef, useState, type ComponentRef } from 'react';
 import {
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -195,9 +196,11 @@ export default function LoginScreen({ navigation }: Props) {
 
   return (
     <ScreenContainer style={styles.container}>
-      <Text style={styles.brand}>LeaseGuard</Text>
-      <Header title="Welcome back" titleStyle={styles.title} />
-      <Text style={styles.subtitle}>Sign in to your account</Text>
+      <Text testID={Platform.OS === 'web' ? 'web-account-brand' : undefined} style={styles.brand}>LeaseGuard</Text>
+      <Header title={Platform.OS === 'web' ? 'Sign in' : 'Welcome back'} titleStyle={styles.title} />
+      <Text style={styles.subtitle}>
+        {Platform.OS === 'web' ? 'Welcome back to LeaseGuard.' : 'Sign in to your account'}
+      </Text>
       <View style={styles.form}>
         <Input
           label="Email"
@@ -251,7 +254,7 @@ export default function LoginScreen({ navigation }: Props) {
           <Text style={styles.link}>Reset a legacy LeaseGuard password</Text>
         </Pressable>
         <Button
-          title="Login"
+          title={Platform.OS === 'web' ? 'Sign in' : 'Login'}
           disabled={loading}
           loading={loading}
           onPress={submit}
@@ -262,7 +265,11 @@ export default function LoginScreen({ navigation }: Props) {
             {notice}
           </Text>
         ) : null}
+        {Platform.OS === 'web' && (
+          <View testID="web-account-divider"><Text>or</Text></View>
+        )}
         <Pressable
+          testID={Platform.OS === 'web' ? 'web-account-google' : undefined}
           accessibilityRole="button"
           accessibilityLabel="Continue with Google"
           accessibilityState={{

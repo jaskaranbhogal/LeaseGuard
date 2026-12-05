@@ -10,6 +10,9 @@ def request_id():
 
 class Property(models.Model):
     name = models.CharField(max_length=160)
+    display_name = models.CharField(max_length=160, blank=True, default="")
+    state = models.CharField(max_length=2, blank=True, default="")
+    postal_code = models.CharField(max_length=10, blank=True, default="")
     city = models.CharField(max_length=160, blank=True, default="")
     creation_key = models.CharField(max_length=64, null=True, unique=True)
     managers = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='managed_properties')
@@ -101,3 +104,20 @@ class InspectionAppointment(models.Model):
     revision = models.PositiveIntegerField(default=0)
     history = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class UnitDocument(models.Model):
+    public_id = models.CharField(max_length=32, unique=True, default=request_id)
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT)
+    tenant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+                               related_name='shared_unit_documents')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                   related_name='created_unit_documents')
+    inspection_id = models.CharField(max_length=32, null=True, unique=True)
+    name = models.CharField(max_length=160)
+    kind = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+    content = models.BinaryField()
+
+    class Meta:
+        indexes = [models.Index(fields=['unit', 'created_at'])]

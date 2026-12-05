@@ -59,13 +59,22 @@ def serialize(record, detail=True):
                   upcoming=timezone.now() <= due <= timezone.now()+timedelta(days=7) and record['status'] in store.EDITABLE,
                   revision=record['revision'], progress=len(store.active(record)),
                   required=sum(s['count'] for s in record['steps']), steps=record['steps'],
-                  template_version=record['template_version'], recurrence_days=record['recurrence_days'])
+                  template_version=record['template_version'], recurrence_days=record['recurrence_days'],
+                  submitted_at=record.get('submitted_at'), reviewed_at=record.get('reviewed_at'),
+                  finding_count=sum(len((c.get('result') or {}).get('findings', [])) for c in record['comparisons']))
     if detail:
+        from maintenance.models import UnitDocument
         base = store.baseline(record)
         compatible = bool(base and base['inspection_id'] != record['public_id'] and
                           base['template_id'] == str(record['template_id']) and base['template_version'] == record['template_version'])
-        result.update(active_baseline_id=base['id'] if base else '',
+        result.update(has_report=record['status'] == 'reviewed' and UnitDocument.objects.filter(inspection_id=record['public_id']).exists(),
+                      active_baseline_id=base['id'] if base else '',
                       baseline_source_id=base['inspection_id'] if base else '',
+                      baseline_approved_at=base['approved_at'] if base else None,
+                      review_observations=next((entry.get('observations', '') for entry in reversed(record['history'])
+                                                if entry['action'] == 'review-completed'), ''),
+                      reviewer_name=next((entry.get('reviewer', '') for entry in reversed(record['history'])
+                                          if entry['action'] == 'review-completed'), ''),
                       photos=[photo_json(p) for p in store.active(record)],
                       uploads=[photo_json(p) for p in record['photos'] if p['state'] in {'uploading', 'failed'} and not p.get('replaced_at')],
                       history=record['history'], baseline_available=compatible,
@@ -103,20 +112,43 @@ def options(request):
                                  tenants=[dict(id=str(a.tenant_id), label=a.tenant.get_full_name() or a.tenant.get_username())
                                           for a in UnitAssignment.objects.filter(unit=unit, active=True).select_related('tenant')[:100]]))
     templates = available_templates(request)
-    return JsonResponse({'units': eligible, 'templates': [dict(id=t.public_id, name=t.name, version=t.version, steps=t.steps) for t in templates[:100]],
+    return JsonResponse({'units': eligible, 'templates': [dict(id=t.public_id, name=t.name, version=t.version, steps=t.steps, editable=t.owner_id == request.user.pk) for t in templates[:100]],
                          'default_steps': store.DEFAULT_STEPS})
 
 
 @endpoint(['POST'])
-def templates(request):
+def templates(request, template_id=None):
     if role(request) != 'landlord':
         return missing()
     data = body(request)
-    name = data.get('name', '').strip()
-    if not 1 <= len(name) <= 100:
-        raise ValueError
+    name = data.get('name', '')
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
+        raise ValueError('Enter a template name.')
+    name = name.strip()
     steps = store.validate_steps(data.get('steps', store.DEFAULT_STEPS))
-    template = InspectionTemplate.objects.create(owner=request.user, name=name, steps=steps)
+    owned = InspectionTemplate.objects.filter(owner=request.user, active=True)
+    previous = owned.filter(public_id=template_id).first() if template_id else None
+    if template_id and not previous:
+        return missing()
+    if previous:
+        if type(data.get('version')) is not int or data['version'] != previous.version:
+            raise Conflict('Template changed. Reload it before saving.')
+        # Inspection and baseline evidence stores matching template IDs and versions.
+        # Preserve both pointers by saving edits as a new named template.
+        if previous.name.casefold() == name.casefold():
+            raise Conflict('Enter a new name to save this revision without changing historical inspections.')
+    if owned.filter(name__iexact=name).exists():
+        raise Conflict('A template already uses this name.')
+    from pymongo.errors import DuplicateKeyError
+    # A unique creation key also protects against simultaneous saves by this owner.
+    key = hashlib.sha256(f'{request.user.pk}:{name.casefold()}'.encode()).hexdigest()
+    try:
+        template = InspectionTemplate.objects.create(
+            owner=request.user, name=name, steps=steps, creation_key=key,
+            version=(previous.version + 1) if previous else 1,
+        )
+    except (DuplicateKeyError, IntegrityError):
+        raise Conflict('A template already uses this name.') from None
     return JsonResponse({'id': template.public_id}, status=201)
 
 
@@ -260,6 +292,14 @@ def action(request, inspection_id, action):
         store.check_revision(record, data.get('revision'))
         record = store.compare(record, data.get('photo_id'), actor)
         notify_high_severity(record)
+    elif landlord and action == 'finalize-report':
+        from maintenance.models import UnitDocument
+        if UnitDocument.objects.filter(inspection_id=record['public_id']).exists():
+            return JsonResponse({'inspection': serialize(record)})
+        store.check_revision(record, data.get('revision'))
+        from . import reports
+        record = reports.finalize(record, request.user, data.get('observations', ''), review_complete)
+        notify(record, 'Your inspection review is complete.', record['tenant_id'], 'review-completed:' + record['history'][-1]['at'])
     elif landlord and action in {'retake', 'finalize', 'decision', 'maintenance'}:
         store.check_revision(record, data.get('revision'))
         if record['status'] != 'submitted' and not (action == 'decision' and data.get('decision') == 'resolved' and record['status'] == 'reviewed'):
@@ -275,7 +315,11 @@ def action(request, inspection_id, action):
         elif action == 'finalize':
             if any(not review_complete(c) for c in record['comparisons']):
                 raise Conflict('Record a human decision for each analysis before finalizing.')
-            record = store.change(record, dict(status='reviewed', reviewed_at=timezone.now(), history=store.audit(record, 'review-completed', actor)))
+            observations = data.get('observations', '')
+            if not isinstance(observations, str) or len(observations) > 2000:
+                raise ValueError('Observations must be at most 2000 characters.')
+            record = store.change(record, dict(status='reviewed', reviewed_at=timezone.now(),
+                history=store.audit(record, 'review-completed', actor, observations=observations.strip())))
             notify(record, 'Your inspection review is complete.', record['tenant_id'], 'review-completed:' + record['history'][-1]['at'])
         else:
             comparison = next((c for c in record['comparisons'] if c['id'] == data.get('comparison_id')), None)
