@@ -14,10 +14,9 @@ export function writeBrowser(surface: 'mobile' | 'desktop', value: string) {
 export function useDesktopSurface(width: number) {
   if (new URLSearchParams(window.location.search).get('compact') === '1')
     return false;
-  return (
-    width >= 760 ||
-    /^(?:\/landlord\/(?:properties|tenants|inspections|review|documents)|\/tenant\/(?:unit|documents))(?:\/|$)/.test(
-      window.location.pathname,
-    )
-  );
+  if (width >= 760) return true;
+  const path = window.location.pathname;
+  // Properties and its edit form have compact screens; other desktop-only links still open.
+  if (/^\/landlord\/properties(?:\/[^/]+\/edit)?\/?$/.test(path)) return false;
+  return /^(?:\/landlord\/(?:properties|tenants|inspections|review|documents)|\/tenant\/(?:unit|documents))(?:\/|$)/.test(path);
 }

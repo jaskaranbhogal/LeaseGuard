@@ -1065,6 +1065,8 @@ test('property list, confirmed address selection and legacy map recovery', async
   await expect(
     page.getByRole('button', { name: 'Get directions' }),
   ).toBeVisible();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme-surface', 'mobile');
   await page.getByRole('button', { name: 'Map view' }).click();
   await expect(
     page.getByText(/Choose an address suggestion in Edit property/),
