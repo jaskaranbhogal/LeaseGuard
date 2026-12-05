@@ -1,5 +1,7 @@
 import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import Professionals from '../../maps/Professionals';
+import { getMaintenance } from '../../services/maintenanceService';
+import { landlordApi } from '../../services/leaseService';
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -87,7 +89,29 @@ export function FindProfessionals({
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={layout.content}>
         <ScreenTitle title="Find professionals" onBack={navigation.goBack} />
-        <Professionals id={route.params.requestId} />
+        <Professionals
+          id={route.params.requestId}
+          onConfirmAddress={async () => {
+            try {
+              const [request, housing] = await Promise.all([
+                getMaintenance(route.params.requestId),
+                landlordApi.state(),
+              ]);
+              const property = housing.properties.find(item =>
+                item.units.some(unit => unit.id === request.unit_id),
+              );
+              if (property) {
+                navigation.navigate('EditProperty', {
+                  propertyId: property.id,
+                });
+                return;
+              }
+            } catch {
+              // The full list is still a recovery path when the unit cannot be resolved.
+            }
+            navigation.navigate('Properties');
+          }}
+        />
       </ScrollView>
     </SafeAreaView>
   );

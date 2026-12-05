@@ -32,7 +32,8 @@ def landlord_lookup(fn):
             return JsonResponse({'detail': 'Landlord access required.'}, status=403)
         require_consent(request)
         try:
-            return JsonResponse(fn(request, **kwargs))
+            result = fn(request, **kwargs)
+            return result if isinstance(result, JsonResponse) else JsonResponse(result)
         except MapsError as exc:
             return JsonResponse({'detail': str(exc)}, status=503)
     return wrapped
@@ -142,7 +143,10 @@ def professionals(request, request_id):
     if category not in CATEGORIES or radius not in (5, 10, 15, 25):
         raise ValueError
     if not prop.place_id:
-        raise MapsError('Confirm the rental address in Properties before searching nearby.')
+        return JsonResponse({
+            'detail': 'Confirm the rental address in Properties before searching nearby.',
+            'code': 'property_address_unconfirmed',
+        }, status=503)
     point = locate(prop.place_id)
     mask = ','.join('places.' + key for key in ('id','displayName','location','rating','nationalPhoneNumber',
         'regularOpeningHours','websiteUri','attributions'))

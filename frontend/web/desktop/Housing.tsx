@@ -11,6 +11,7 @@ import type { Property, Unit } from '../../src/types/housing';
 import AddressFields from '../../src/maps/AddressFields';
 import { emptyAddress } from '../../src/maps/types';
 import PropertyMap from '../../src/maps/PropertyMap';
+import { revealMapResult } from '../../src/maps/revealMapResult';
 import { tenancyPath } from './Home';
 import {
   Badge,
@@ -61,7 +62,7 @@ export function Properties({ route }: { route: string }) {
         .includes(search.trim().toLowerCase()),
     );
     return (
-      <div className="dw-stack">
+      <div className="dw-stack dw-map-page">
         <Title
           title="Properties"
           description="Manage your rental properties and units."
@@ -80,7 +81,13 @@ export function Properties({ route }: { route: string }) {
           />
         </div>
         <div className="dw-map-columns">
-          <div className="dw-stack">
+          <div
+            className="dw-stack dw-map-results"
+            id="property-map-results"
+            aria-label="Property results"
+            role="region"
+            tabIndex={0}
+          >
             {properties.map(p => (
               <section
                 className="dw-panel dw-stack-tight"
@@ -112,15 +119,13 @@ export function Properties({ route }: { route: string }) {
             ))}
             {!properties.length && <p>No matching properties.</p>}
           </div>
-          <div className="dw-panel">
+          <div className="dw-panel dw-map-pane">
             <PropertyMap
               properties={properties}
               selected={selected}
               onSelect={id => {
                 setSelected(id);
-                document
-                  .getElementById('property-card-' + id)
-                  ?.scrollIntoView({ block: 'nearest' });
+                revealMapResult('property-map-results', 'property-card-' + id);
               }}
             />
           </div>

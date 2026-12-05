@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { authPost } from '../services/api';
+import { ApiError, authPost } from '../services/api';
+import { revealMapResult } from './revealMapResult';
 import Button from '../components/Button';
 import ActionButton from '../components/ActionButton';
 import { themedStyles, useLayout } from '../theme/ThemeProvider';
@@ -67,9 +68,11 @@ function Selector({
 export default function Professionals({
   id,
   desktop = false,
+  onConfirmAddress,
 }: {
   id: string;
   desktop?: boolean;
+  onConfirmAddress?: () => void;
 }) {
   const styles = useStyles();
   const layout = useLayout();
@@ -78,6 +81,7 @@ export default function Professionals({
   const [selected, setSelected] = useState('');
   const [data, setData] = useState<Results>();
   const [error, setError] = useState('');
+  const [needsAddress, setNeedsAddress] = useState(false);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   useEffect(
@@ -92,6 +96,7 @@ export default function Professionals({
     setSelected('');
     setData(undefined);
     setError('');
+    setNeedsAddress(false);
   }
   async function search() {
     clear();
@@ -104,7 +109,12 @@ export default function Professionals({
       );
       if (version === generation.current) setData(results);
     } catch (e) {
-      if (version === generation.current) setError((e as Error).message);
+      if (version === generation.current) {
+        setError((e as Error).message);
+        setNeedsAddress(
+          e instanceof ApiError && e.code === 'property_address_unconfirmed',
+        );
+      }
     } finally {
       if (version === generation.current) setBusy(false);
     }
@@ -133,18 +143,31 @@ export default function Professionals({
     [data, radius],
   );
   const map = (
-    <View style={desktop && styles.map}>
+    <View
+      nativeID={desktop ? 'professional-map-pane' : undefined}
+      style={desktop && styles.map}
+    >
       <RentalMap
         searchArea={searchArea}
         pins={pins}
         selected={selected}
-        onSelect={setSelected}
+        onSelect={pin => {
+          setSelected(pin);
+          if (desktop)
+            revealMapResult(
+              'professional-map-results',
+              'professional-result-' + pin,
+            );
+        }}
       />
       {data && <Text style={styles.meta}>Rental property · {data.street}</Text>}
     </View>
   );
   return (
-    <View style={styles.stack}>
+    <View
+      nativeID={desktop ? 'professional-map-page' : undefined}
+      style={styles.stack}
+    >
       <View style={styles.filters}>
         <Selector
           label="Service category"
@@ -175,10 +198,24 @@ export default function Professionals({
           {error}
         </Text>
       )}
+      {needsAddress && onConfirmAddress && (
+        <ActionButton
+          title="Confirm rental address"
+          onPress={onConfirmAddress}
+        />
+      )}
       {data && (
-        <View style={[styles.stack, desktop && styles.columns]}>
+        <View
+          nativeID={desktop ? 'professional-map-columns' : undefined}
+          style={[styles.stack, desktop && styles.columns]}
+        >
           {!desktop && map}
-          <View style={[styles.results, desktop && styles.list]}>
+          <View
+            nativeID={desktop ? 'professional-map-results' : undefined}
+            focusable={desktop}
+            accessibilityLabel={desktop ? 'Professional results' : undefined}
+            style={[styles.results, desktop && styles.list]}
+          >
             <Text style={layout.sectionTitle}>Nearby professionals</Text>
             {!data.places.length && (
               <Text style={styles.meta}>
@@ -188,6 +225,7 @@ export default function Professionals({
             {data.places.map(p => (
               <View
                 key={p.id}
+                nativeID={desktop ? 'professional-result-' + p.id : undefined}
                 style={[layout.card, p.id === selected && styles.selected]}
               >
                 <Pressable

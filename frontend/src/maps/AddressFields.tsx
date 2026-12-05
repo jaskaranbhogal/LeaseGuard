@@ -87,7 +87,7 @@ export default function AddressFields({
           street: result.street || option.text.text.split(',')[0],
         });
         setCredits(result.attributions);
-        setNotice('Check the address before saving.');
+        setNotice('');
       }
     } catch {
       if (version === revision.current)
@@ -103,17 +103,19 @@ export default function AddressFields({
         maxLength={160}
         onChangeText={v => edit('street', v)}
       />
-      {options.map(o => (
-        <Pressable
-          accessibilityRole="button"
-          key={o.placeId}
-          onPress={() => select(o)}
-        >
-          <Text style={styles.suggestion}>{o.text.text}</Text>
-        </Pressable>
-      ))}
-      {(options.length > 0 || !!value.placeId) && (
-        <Text style={{ color: colors.muted }}>Google Maps</Text>
+      {options.length > 0 && (
+        <View style={styles.predictions}>
+          {options.map(o => (
+            <Pressable
+              accessibilityRole="button"
+              key={o.placeId}
+              onPress={() => select(o)}
+            >
+              <Text style={styles.suggestion}>{o.text.text}</Text>
+            </Pressable>
+          ))}
+          <Text style={styles.attribution}>Google Maps</Text>
+        </View>
       )}
       {credits.map(c => (
         <Text
@@ -158,6 +160,19 @@ export default function AddressFields({
 const useStyles = themedStyles(colors =>
   StyleSheet.create({
     fields: { gap: 10 },
+    predictions: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      backgroundColor: colors.surface,
+    },
+    attribution: {
+      fontSize: 12,
+      color: colors.ink,
+      alignSelf: 'flex-end',
+      paddingVertical: 6,
+    },
     suggestion: { color: colors.brand, paddingVertical: 8 },
     row: { flexDirection: 'row', gap: 12 },
     state: { flex: 1 },

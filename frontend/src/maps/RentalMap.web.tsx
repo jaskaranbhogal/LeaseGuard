@@ -5,6 +5,7 @@ import { useThemePreference } from '../theme/ThemeProvider';
 import './rentalMap.css';
 
 let loading: Promise<void> | undefined;
+let authorizationDenied = false;
 function loadMaps() {
   if (window.google?.maps?.Map) return Promise.resolve();
   if (!loading)
@@ -27,8 +28,10 @@ function loadMaps() {
         window.clearTimeout(timer);
         resolve();
       };
-      api.gm_authFailure = () =>
+      api.gm_authFailure = () => {
+        authorizationDenied = true;
         window.dispatchEvent(new Event('leaseguard-map-auth-error'));
+      };
       script.src =
         'https://maps.googleapis.com/maps/api/js?loading=async&callback=leaseguardMapsReady&key=' +
         encodeURIComponent(key);
@@ -54,7 +57,7 @@ export default function RentalMap({
   const { palette, selected: theme } = useThemePreference();
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map>();
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'load' | 'authorization'>();
   const [retry, setRetry] = useState(0);
   const select = useRef(onSelect);
   select.current = onSelect;
@@ -62,10 +65,11 @@ export default function RentalMap({
   useEffect(() => {
     let active = true;
     function failed() {
-      if (active) setError(true);
+      if (active) setError('authorization');
     }
     window.addEventListener('leaseguard-map-auth-error', failed);
-    if (hasPins)
+    if (hasPins && authorizationDenied) failed();
+    else if (hasPins)
       loadMaps()
         .then(() => {
           if (active && host.current)
@@ -78,7 +82,9 @@ export default function RentalMap({
               }),
             );
         })
-        .catch(failed);
+        .catch(() => {
+          if (active) setError('load');
+        });
     return () => {
       active = false;
       window.removeEventListener('leaseguard-map-auth-error', failed);
@@ -145,11 +151,17 @@ export default function RentalMap({
         <p className="rental-map-status" role="status">
           {!pins.length
             ? 'No confirmed locations to display.'
+            : error === 'authorization'
+            ? 'Google Maps is unavailable. This website address is not authorized for Google Maps.'
             : 'Google Maps is unavailable.'}{' '}
           {error && import.meta.env.VITE_GOOGLE_MAPS_KEY && (
             <button
               onClick={() => {
-                setError(false);
+                if (error === 'authorization') {
+                  window.location.reload();
+                  return;
+                }
+                setError(undefined);
                 setRetry(n => n + 1);
               }}
             >
@@ -162,7 +174,11 @@ export default function RentalMap({
         aria-label="Interactive Google map"
         ref={host}
         className="rental-map-canvas"
-        hidden={!pins.length || error || !import.meta.env.VITE_GOOGLE_MAPS_KEY}
+        hidden={
+          !pins.length ||
+          Boolean(error) ||
+          !import.meta.env.VITE_GOOGLE_MAPS_KEY
+        }
       />
     </div>
   );
