@@ -1,3 +1,4 @@
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import ActionButton from '../../components/ActionButton';
@@ -13,14 +14,14 @@ import {
 } from '../../services/baselineService';
 import EvidenceNotes from '../../components/EvidenceNotes';
 import type { TenantStackParamList } from '../../navigation/types';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { layout } from '../../theme/layout';
 import StateCard from '../../components/StateCard';
 
 type Props = NativeStackScreenProps<TenantStackParamList, 'TenantBaseline'>;
 
 export default function TenantBaselineScreen({ navigation, route }: Props) {
+  const styles = useStyles();
+  const layout = useLayout();
   const [baseline, setBaseline] = useState<ApprovedBaseline | null>();
   const [error, setError] = useState('');
   const refresh = useCallback(async () => {
@@ -117,7 +118,7 @@ export default function TenantBaselineScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   photoWithNotes: { flexGrow: 1, flexBasis: '45%', minWidth: 0, gap: 8 },
   content: { gap: 16 },
   link: { fontSize: 14, fontWeight: typography.semibold, color: colors.brand },
@@ -137,4 +138,4 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   cardBody: { fontSize: 13, lineHeight: 19, color: colors.muted },
-});
+}));

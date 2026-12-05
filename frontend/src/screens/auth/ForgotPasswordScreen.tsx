@@ -1,3 +1,4 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import { useState } from 'react';
 import {
   Keyboard,
@@ -16,13 +17,13 @@ import type { AuthStackParamList } from '../../navigation/types';
 import { ApiError } from '../../services/api';
 import { firebaseErrorMessage, sendPasswordReset } from '../../services/firebaseAuthService';
 import { requestPasswordReset } from '../../services/authService';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { emailError } from '../../utils/validation';
 import { useAuthRequest } from '../../utils/useAuthRequest';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>;
 export default function ForgotPasswordScreen({ navigation, route }: Props) {
+  const styles = useStyles();
   const [email, setEmail] = useState(route.params?.email ?? '');
   const [submitted, setSubmitted] = useState(false);
   const request = useAuthRequest();
@@ -111,7 +112,7 @@ export default function ForgotPasswordScreen({ navigation, route }: Props) {
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.headerNavy },
   flex: { flex: 1 },
   scroll: { flexGrow: 1, backgroundColor: colors.background },
@@ -145,4 +146,4 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     textAlign: 'center',
   },
-});
+}));

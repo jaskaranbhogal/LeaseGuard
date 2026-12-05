@@ -1,8 +1,8 @@
 import AddressFields from '../../maps/AddressFields';
 import { emptyAddress } from '../../maps/types';
+import { useLayout } from '../../theme/ThemeProvider';
 import { useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
-import { layout } from '../../theme/layout';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import ActionButton from '../../components/ActionButton';
 import Field from '../../components/Field';
@@ -19,6 +19,7 @@ import { emailError } from '../../utils/validation';
 type Props = NativeStackScreenProps<LandlordStackParamList, 'AddProperty'>;
 
 export default function AddPropertyScreen({ navigation, route }: Props) {
+  const layout = useLayout();
   const key = useRef(
     `property_${Date.now()}_${Math.random().toString(36).slice(2)}`,
   );

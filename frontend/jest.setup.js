@@ -48,3 +48,8 @@ jest.mock('react-native-maps', () => ({
   Marker: 'Marker',
   PROVIDER_GOOGLE: 'google',
 }));
+
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+}));

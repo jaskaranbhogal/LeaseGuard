@@ -1,16 +1,17 @@
+import ThemeChoices from '../../components/ThemeChoices';
+import { themedStyles, useColors, useThemePreference } from '../../theme/ThemeProvider';
 import Button from '../../components/Button';
 import Header from '../../components/Header';
 import ScreenContainer from '../../components/ScreenContainer';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import React, { useState } from 'react';
 import {
+  Platform,
   StyleSheet,
   Text,
   View,
   Switch,
-  StatusBar,
   TouchableOpacity,
   Linking,
 } from 'react-native';
@@ -18,9 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAuthRequest } from '../../utils/useAuthRequest';
 // Colors that are not in colors.ts yet (same values as before).
 const SWITCH_OFF = '#D1D5DB';
-const CHEVRON = colors.placeholder;
 const LOGOUT_BORDER = '#F04444';
-const LOGOUT_BACKGROUND = '#FFF5F5';
 const SUPPORT_EMAIL = 'leaseguard.testing@gmail.com';
 
 const HELP_TOPICS = [
@@ -48,6 +47,10 @@ export default function SettingsScreen({
   onPrivacySecurity,
   onProfile,
 }: SettingsScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
+  const { selected } = useThemePreference();
+  const webThumb = Platform.OS === 'web' && selected !== 'original' ? { activeThumbColor: '#FFFFFF' } : {};
   const { signOut } = useAuth();
   const request = useAuthRequest();
 
@@ -58,13 +61,13 @@ export default function SettingsScreen({
 
   return (
     <ScreenContainer style={styles.content}>
-      <StatusBar barStyle="dark-content" />
       <Header
         title="Settings"
         titleStyle={styles.title}
         style={styles.header}
       />
 
+      <ThemeChoices />
       <Text style={styles.notice}>
         Notification preferences are a preview and are not saved. They reset
         when you leave this screen or restart the app. Email and push delivery
@@ -97,7 +100,8 @@ export default function SettingsScreen({
             false: SWITCH_OFF,
             true: colors.primary,
           }}
-          thumbColor={colors.white}
+          {...webThumb}
+          thumbColor="#FFFFFF"
           ios_backgroundColor={SWITCH_OFF}
         />
       </View>
@@ -113,7 +117,8 @@ export default function SettingsScreen({
             false: SWITCH_OFF,
             true: colors.primary,
           }}
-          thumbColor={colors.white}
+          {...webThumb}
+          thumbColor="#FFFFFF"
           ios_backgroundColor={SWITCH_OFF}
         />
       </View>
@@ -129,7 +134,8 @@ export default function SettingsScreen({
             false: SWITCH_OFF,
             true: colors.primary,
           }}
-          thumbColor={colors.white}
+          {...webThumb}
+          thumbColor="#FFFFFF"
           ios_backgroundColor={SWITCH_OFF}
         />
       </View>
@@ -192,7 +198,7 @@ export default function SettingsScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   content: {
     gap: 0,
     paddingHorizontal: spacing.lg,
@@ -278,7 +284,7 @@ const styles = StyleSheet.create({
   chevron: {
     fontSize: 26,
     fontWeight: '300',
-    color: CHEVRON,
+    color: colors.placeholder,
     lineHeight: 28,
   },
 
@@ -289,7 +295,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: LOGOUT_BORDER,
-    backgroundColor: LOGOUT_BACKGROUND,
+    backgroundColor: colors.dangerSurface,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.lg,
@@ -301,4 +307,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
     color: colors.error,
   },
-});
+}));

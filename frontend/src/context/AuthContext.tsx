@@ -25,6 +25,7 @@ type AuthState = {
   refreshSession: () => Promise<void>;
   signOut: () => Promise<void>;
   showLogin: () => void;
+  applyProfile: (user: User) => void;
 };
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -315,6 +316,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refreshSession,
         signOut,
         showLogin,
+        applyProfile: edited => {
+          if (currentUser.current?.id === edited.id) updateUser(edited);
+        },
       }}
     >
       {children}

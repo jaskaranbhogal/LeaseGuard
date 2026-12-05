@@ -238,3 +238,12 @@ GridFS transition and manual verification](docs/CLOUDINARY_STORAGE.md).
 
 Final merge and stable publication require owner approval in Stage 5. Do not treat
 emulator/browser automation as physical camera or home-screen installation acceptance.
+
+
+### Appearance and account settings
+
+Open **Settings → Appearance** to switch themes. iOS, Android and the compact website offer Original, Website and Dark. The desktop website offers Original and Dark. Native preferences are stored on the device. Browser and PWA preferences are saved separately for compact and desktop layouts.
+
+Reuse `useColors()` for themed component colors and `themedStyles()` for React Native styles. Both are exported from `frontend/src/theme/ThemeProvider.tsx`. Desktop CSS can use the `--lg-*` variables from the same palettes. Original colors remain in `frontend/src/theme/originalColors.ts` and `frontend/src/theme/colors.web.ts`.
+
+The Profile screen saves the display name. The email address and account role stay tied to the existing account. Notification badges reflect unread in-app updates. Opening a notification marks it as read.

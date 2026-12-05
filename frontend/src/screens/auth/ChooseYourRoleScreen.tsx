@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from '../../theme/ThemeProvider';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -12,7 +13,6 @@ import TenantIcon from '../../assets/icons/role-tenant.svg';
 import CheckIcon from '../../assets/icons/role-check.svg';
 import { useAuth } from '../../context/AuthContext';
 import { chooseRole } from '../../services/authService';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import type { UserRole } from '../../types/user';
@@ -34,6 +34,8 @@ const roles: { id: UserRole; title: string; description: string }[] = [
 ];
 
 export default function ChooseYourRoleScreen() {
+  const styles = useStyles();
+  const colors = useColors();
   const [selected, setSelected] = useState<UserRole | null>(null);
   const { completeSignIn } = useAuth();
   const request = useAuthRequest();
@@ -144,7 +146,7 @@ export default function ChooseYourRoleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { maxWidth: 560, flex: 1, paddingHorizontal: spacing.lg },
   screen: {
     flex: 1,
@@ -232,4 +234,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
   },
   continueLabelEnabled: { color: colors.white },
-});
+}));

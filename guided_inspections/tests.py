@@ -360,9 +360,13 @@ class GuidedTests(TransactionTestCase):
         self.assertEqual(InspectionNotification.objects.count(), count+1)
         reconcile(); self.assertEqual(InspectionNotification.objects.count(), count+1)
         self.client.force_login(self.tenant)
-        notifications = self.client.get(self.base+'notifications/').json()['notifications']
+        data = self.client.get(self.base+'notifications/').json()
+        notifications = data['notifications']
         self.assertTrue(notifications)
-        self.assertEqual(self.post('notifications/', {'id': notifications[0]['id']}).status_code, 200)
+        self.assertEqual(data['unread_count'], len(notifications))
+        self.assertEqual(self.client.get(self.base+'notifications/?count_only=1').json(), {'unread_count': len(notifications)})
+        self.assertEqual(self.post('notifications/', {'id': notifications[0]['id']}).json()['unread_count'], len(notifications)-1)
+        self.assertEqual(self.post('notifications/', {'id': notifications[0]['id']}).json()['unread_count'], len(notifications)-1)
         self.assertIsNotNone(InspectionNotification.objects.get(event_key=notifications[0]['id']).read_at)
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(self.base+'notifications/').json()['notifications'], [])

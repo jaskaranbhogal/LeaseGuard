@@ -1,3 +1,5 @@
+import { useNotifications } from '../../context/NotificationContext';
+import { themedStyles, useColors, useLayout } from '../../theme/ThemeProvider';
 import React, { useCallback, useState } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -12,13 +14,13 @@ import Icon from '../../components/Icon';
 import ScreenTitle from '../../components/ScreenTitle';
 import StateCard from '../../components/StateCard';
 import { typography } from '../../theme/typography';
-import { layout } from '../../theme/layout';
-import { colors } from '../../theme/colors';
 import {
   guidedNotifications,
-  readNotification,
 } from '../../services/guidedInspectionService';
 export default function NotificationsScreen() {
+  const styles = useStyles();
+  const layout = useLayout();
+  const colors = useColors();
   const navigation =
     useNavigation<
       NativeStackNavigationProp<
@@ -27,6 +29,7 @@ export default function NotificationsScreen() {
       >
     >();
   const { user } = useAuth();
+  const { markRead, refresh } = useNotifications();
   const [records, setRecords] = useState<
     Awaited<ReturnType<typeof guidedNotifications>>['notifications']
   >([]);
@@ -37,13 +40,14 @@ export default function NotificationsScreen() {
     setLoading(true);
     try {
       setRecords((await guidedNotifications()).notifications);
+      refresh();
       setError('');
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refresh]);
   useFocusEffect(
     useCallback(() => {
       load();
@@ -53,8 +57,8 @@ export default function NotificationsScreen() {
     if (marking) return;
     setMarking(id);
     try {
-      await readNotification(id);
-      await load();
+      await markRead(id);
+      setRecords(items => items.map(item => item.id === id ? { ...item, read: true } : item));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -68,6 +72,11 @@ export default function NotificationsScreen() {
       );
       return;
     }
+    if (maintenanceRequestId && user?.role === 'tenant') {
+      (navigation as NativeStackNavigationProp<TenantStackParamList>).navigate('MaintenanceDetail', { requestId: maintenanceRequestId });
+      return;
+    }
+    if (!inspectionId) return;
     if (user?.role === 'landlord')
       (
         navigation as NativeStackNavigationProp<LandlordStackParamList>
@@ -138,7 +147,11 @@ export default function NotificationsScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={n.maintenance_request_id ? 'Open maintenance request' : 'Open inspection'}
-                onPress={() => open(n.inspection_id, n.maintenance_request_id)}
+                disabled={Boolean(marking)}
+                onPress={async () => {
+                  if (!n.read) await mark(n.id);
+                  open(n.inspection_id, n.maintenance_request_id);
+                }}
                 style={({ pressed }) => [styles.row, pressed && styles.dim]}
               >
                 <View style={[styles.dot, n.read && styles.dotRead]} />
@@ -174,7 +187,7 @@ export default function NotificationsScreen() {
     </ScreenContainer>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   content: { gap: 14 },
   note: { fontSize: 13, lineHeight: 19, color: colors.muted },
   link: { fontSize: 14, fontWeight: typography.semibold, color: colors.brand },
@@ -209,4 +222,4 @@ const styles = StyleSheet.create({
   bold: { fontWeight: typography.semibold },
   time: { fontSize: 12, color: colors.muted },
   markRead: { alignSelf: 'flex-start', marginLeft: 19 },
-});
+}));

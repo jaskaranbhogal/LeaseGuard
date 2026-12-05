@@ -1,8 +1,9 @@
+import ProfileFields from '../../src/components/ProfileFields';
+import ThemeChoices from '../../src/components/ThemeChoices';
 import { useState } from 'react';
 import { useAuth } from '../../src/context/AuthContext';
 import { AccountPrivacy } from './Account';
 import {
-  Badge,
   Button,
   Confirm,
   Feedback,
@@ -64,24 +65,8 @@ export function Settings({
           {section === 'profile' ? (
             <section className="dw-panel">
               <h2>Profile</h2>
-              <p className="dw-muted">
-                These are your current account details. Profile editing is
-                currently unavailable.
-              </p>
-              <div className="dw-profile-fields">
-                <label>
-                  Full name
-                  <input readOnly value={user?.name || 'Not set'} />
-                </label>
-                <label>
-                  Email
-                  <input readOnly value={user?.email || 'Not set'} />
-                </label>
-                <p className="dw-setting-row">
-                  <span>Role</span>
-                  <Badge value={role} />
-                </p>
-              </div>
+              <ThemeChoices />
+              <ProfileFields />
             </section>
           ) : section === 'privacy' ? (
             <section className="dw-panel">

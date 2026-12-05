@@ -1,4 +1,5 @@
 import Professionals from '../../src/maps/Professionals';
+import { useNotifications } from '../../src/context/NotificationContext';
 import { StyleSheet } from 'react-native';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { authPost } from '../../src/services/api';
@@ -7,7 +8,6 @@ import {
   getAssignmentOptions,
   guidedNotifications,
   listGuided,
-  readNotification,
   type GuidedInspection,
   type Step,
   type AssignmentOptions,
@@ -879,12 +879,20 @@ export function MaintenanceDetail({ role, id }: { role: Role; id: string }) {
 export function Notifications({ role }: { role: Role }) {
   const resource = useResource(guidedNotifications);
   const action = useAction();
+  const { unread: unreadCount, markRead } = useNotifications();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [selectedId, setSelectedId] = useState('');
   const all = resource.value?.notifications || [];
   const records = all.filter(item => !unreadOnly || !item.read);
   const selected = records.find(item => item.id === selectedId) || records[0];
-  const unreadCount = all.filter(item => !item.read).length;
+
+
+  async function mark(id: string) {
+    await markRead(id);
+    resource.setValue(current => current && ({
+      ...current, notifications: current.notifications.map(item => item.id === id ? { ...item, read: true } : item),
+    }));
+  }
 
   return (
     <>
@@ -911,7 +919,11 @@ export function Notifications({ role }: { role: Role }) {
                   <button
                     type="button"
                     aria-pressed={item.id === selected?.id}
-                    onClick={() => setSelectedId(item.id)}
+                    disabled={action.busy}
+                    onClick={() => {
+                      setSelectedId(item.id);
+                      if (!item.read) action.run(() => mark(item.id));
+                    }}
                   >
                     <span>{item.message}</span>
                     <small>
@@ -948,6 +960,15 @@ export function Notifications({ role }: { role: Role }) {
                     selected.inspection_id) && (
                     <Link
                       primary
+                      onClick={event => {
+                        if (selected.read) return;
+                        event.preventDefault();
+                        const href = event.currentTarget.href;
+                        action.run(async () => {
+                          await mark(selected.id);
+                          window.location.assign(href);
+                        });
+                      }}
                       href={
                         selected.maintenance_request_id
                           ? `/${role}/maintenance/${selected.maintenance_request_id}`
@@ -962,22 +983,7 @@ export function Notifications({ role }: { role: Role }) {
                   {!selected.read && (
                     <Button
                       disabled={action.busy}
-                      onClick={() =>
-                        action.run(async () => {
-                          await readNotification(selected.id);
-                          resource.setValue(
-                            current =>
-                              current && {
-                                ...current,
-                                notifications: current.notifications.map(item =>
-                                  item.id === selected.id
-                                    ? { ...item, read: true }
-                                    : item,
-                                ),
-                              },
-                          );
-                        })
-                      }
+                      onClick={() => action.run(() => mark(selected.id))}
                     >
                       Mark as read
                     </Button>

@@ -1,18 +1,20 @@
+import { themedStyles, useColors, useLayout } from '../../theme/ThemeProvider';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import ActionButton from '../../components/ActionButton';
 import Icon from '../../components/Icon';
 import ScreenContainer from '../../components/ScreenContainer';
 import { useTenantDemo } from '../../context/TenantDemoContext';
 import Field from '../../components/Field';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { layout } from '../../theme/layout';
 
 function rooms(count: string, word: string) {
   return `${count} ${word}${count === '1' ? '' : 's'}`;
 }
 
 export default function TenantInvitePromptScreen() {
+  const styles = useStyles();
+  const colors = useColors();
+  const layout = useLayout();
   const {
     pendingInvite,
     refresh,
@@ -130,7 +132,7 @@ export default function TenantInvitePromptScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   content: {
     paddingHorizontal: 24,
     paddingTop: 24,
@@ -190,4 +192,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.muted,
   },
-});
+}));

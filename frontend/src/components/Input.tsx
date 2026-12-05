@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from '../theme/ThemeProvider';
 import { forwardRef, type ComponentRef } from 'react';
 import {
   StyleSheet,
@@ -6,7 +7,6 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
-import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 
 interface Props extends TextInputProps {
@@ -16,6 +16,8 @@ interface Props extends TextInputProps {
 
 const Input = forwardRef<ComponentRef<typeof TextInput>, Props>(
   function LabeledInput({ label, error, style, ...props }, ref) {
+  const styles = useStyles();
+  const colors = useColors();
     return (
       <View style={styles.container}>
         <Text style={styles.label}>{label}</Text>
@@ -39,11 +41,11 @@ const Input = forwardRef<ComponentRef<typeof TextInput>, Props>(
 );
 
 export default Input;
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { gap: spacing.sm },
   label: { color: colors.label, fontSize: 14 },
   input: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.input,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 14,
@@ -55,4 +57,4 @@ const styles = StyleSheet.create({
   },
   invalid: { borderColor: colors.error },
   error: { color: colors.error, fontSize: 13, lineHeight: 18 },
-});
+}));

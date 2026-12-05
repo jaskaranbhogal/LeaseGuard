@@ -1,8 +1,9 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 export default function StatusBadge({ status }: { status: string }) {
+  const styles = useStyles();
   const complete = [
     'reviewed',
     'resolved',
@@ -39,7 +40,7 @@ export default function StatusBadge({ status }: { status: string }) {
     </View>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
     paddingHorizontal: 10,
@@ -58,4 +59,4 @@ const styles = StyleSheet.create({
   completeText: { color: colors.successText },
   attention: { backgroundColor: colors.warnBg },
   attentionText: { color: colors.warnText },
-});
+}));

@@ -105,3 +105,20 @@ dialog button:disabled {
   opacity: 0.55;
   cursor: default;
 }
+
+html[data-theme] #root { background: var(--lg-background, transparent); }
+html[data-theme='dark'] body,
+html[data-theme='dark'] dialog,
+html[data-theme='dark'] .pwa-install,
+html[data-theme='dark'] .pwa-status {
+  color: var(--lg-text);
+  background: var(--lg-surface, #101722);
+  border-color: var(--lg-border);
+}
+html[data-theme='dark'] :is(dialog button, .pwa-install button, .pwa-status button) {
+  color: var(--lg-brand);
+  background: var(--lg-brandSoft);
+  border-color: var(--lg-border);
+}
+html[data-theme='dark'] :is(.pwa-install summary, a) { color: var(--lg-brand); }
+html[data-theme='dark'] :focus-visible { outline-color: var(--lg-brand); }

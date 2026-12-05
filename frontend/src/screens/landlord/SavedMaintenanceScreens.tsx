@@ -1,6 +1,5 @@
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import Professionals from '../../maps/Professionals';
-import { layout } from '../../theme/layout';
-import { colors } from '../../theme/colors';
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +15,8 @@ import {
 export function SavedMaintenanceList({
   navigation,
 }: NativeStackScreenProps<LandlordStackParamList, 'MaintenanceRequests'>) {
+  const styles = useStyles();
+  const layout = useLayout();
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={[layout.content, styles.content]}>
@@ -42,6 +43,8 @@ export function SavedMaintenanceDetail({
   route,
   navigation,
 }: NativeStackScreenProps<LandlordStackParamList, 'SavedMaintenanceDetail'>) {
+  const styles = useStyles();
+  const layout = useLayout();
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={[layout.content, styles.content]}>
@@ -67,15 +70,19 @@ export function SavedMaintenanceDetail({
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { gap: 16 },
-});
+const useStyles = themedStyles(colors =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    content: { gap: 16 },
+  }),
+);
 
 export function FindProfessionals({
   route,
   navigation,
 }: NativeStackScreenProps<LandlordStackParamList, 'FindProfessionals'>) {
+  const styles = useStyles();
+  const layout = useLayout();
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={layout.content}>

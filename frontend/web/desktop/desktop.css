@@ -941,3 +941,69 @@ body,
 .dw-map-columns { display:grid; grid-template-columns:minmax(240px, 2fr) minmax(300px, 3fr); gap:20px; align-items:start; }
 .dw-map-columns > .dw-stack {max-height:70vh;overflow:auto;}
 .dw-map-columns [aria-pressed="true"] {outline:2px solid currentColor;}
+html[data-theme='dark'] body,
+html[data-theme='dark'] .dw-shell,
+html[data-theme='dark'] .dw-account-shell,
+html[data-theme='dark'] .dw-dialog,
+html[data-theme='dark'] .dw-session-overlay {
+  --ink: var(--lg-ink);
+  --muted: var(--lg-muted);
+  --accent: var(--lg-brand);
+  --accent-soft: var(--lg-brandSoft);
+  --line: var(--lg-border);
+  --workspace: var(--lg-background);
+  --surface: var(--lg-surface);
+}
+html[data-theme='dark'] .dw-sidebar {
+  background: var(--lg-navigation);
+  color: var(--lg-navigationText);
+}
+html[data-theme='dark'] :is(.dw-sidebar a:hover, .dw-sidebar a[aria-current='page'], .dw-account, .dw-button.dw-primary, .dw-camera-primary) {
+  background: var(--lg-primary);
+  border-color: var(--lg-primary);
+  color: var(--lg-onPrimary);
+}
+html[data-theme='dark'] .dw-sidebar a[aria-current='page'] img,
+html[data-theme='dark'] .dw-sidebar a:hover img {
+  filter: brightness(0);
+}
+html[data-theme='dark'] :is(.dw-session-overlay, .dw-session-card, .dw-settings-session, .dw-desktop-form-guide, .dw-consent-confirmation, .dw-consent-documents details, .dw-invitation-help) {
+  background: var(--lg-surface);
+  color: var(--lg-ink);
+}
+html[data-theme='dark'] :is(input:not([type='checkbox']):not([type='radio']), textarea, select) {
+  background: var(--lg-input);
+  color: var(--lg-text);
+}
+html[data-theme='dark'] :is(.dw-error, .dw-danger) { color: var(--lg-error); }
+html[data-theme='dark'] :is(.dw-feedback.dw-error, .dw-badge.dw-danger) { background: var(--lg-errorTint); }
+html[data-theme='dark'] :is(.dw-warning, .dw-guided-warning) { background: var(--lg-warnBg); color: var(--lg-warnText); }
+html[data-theme='dark'] :is(.dw-positive, .dw-good, .dw-success) { background: var(--lg-successTint); color: var(--lg-successText); }
+html[data-theme='dark'] :is(.dw-neutral, .dw-table th) { background: var(--lg-readOnly); color: var(--lg-muted); }
+
+.dw-unread-badge {
+  margin-left: auto;
+  border-radius: 12px;
+  padding: 0 6px;
+  color: #fff;
+  background: #b42318;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme='dark'] .dw-button.dw-primary:hover:not(:disabled) {
+  background: var(--lg-hovered);
+  color: var(--lg-onPrimary);
+}
+html[data-theme='dark'] .dw-account small {
+  color: var(--lg-onPrimary);
+}
+html[data-theme='dark'] .dw-account-main [data-testid='web-account-google'] {
+  background: var(--lg-surface);
+}
+html[data-theme='dark'] .dw-account-main [data-testid='web-account-google'] * {
+  color: var(--lg-ink);
+}
+
+html[data-theme='dark'] .dw-shell { background: var(--lg-background); }
+html[data-theme='dark'] :is(.dw-panel, .dw-metrics) { background: var(--lg-surface); }
+html[data-theme='dark'] .dw-sidebar a:not(:hover):not([aria-current='page']) { color: var(--lg-navigationText); }

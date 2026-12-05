@@ -1,9 +1,8 @@
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import EvidenceImage from '../../components/EvidenceImage';
-import { layout } from '../../theme/layout';
 import StateCard from '../../components/StateCard';
 import StatusBadge from '../../components/StatusBadge';
 import ScreenTitle from '../../components/ScreenTitle';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import EvidenceNotes from '../../components/EvidenceNotes';
 import React, { useCallback, useState } from 'react';
@@ -34,6 +33,8 @@ export default function AIInspectionReviewScreen({
   route,
   navigation,
 }: NativeStackScreenProps<LandlordStackParamList, 'AIInspectionReview'>) {
+  const styles = useStyles();
+  const layout = useLayout();
   const id = route.params?.inspectionId;
   const [record, setRecord] = useState<GuidedInspection>();
   const [error, setError] = useState('');
@@ -547,6 +548,7 @@ function Chip({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -563,7 +565,7 @@ function Chip({
     </Pressable>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   title: { ...layout.sectionTitle },
   card: { ...layout.card, gap: 10 },
@@ -643,4 +645,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
     color: colors.brand,
   },
-});
+}));

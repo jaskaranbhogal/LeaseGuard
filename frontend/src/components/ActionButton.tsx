@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from '../theme/ThemeProvider';
 import {
   Platform,
   Pressable,
@@ -7,7 +8,6 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 type Variant = 'primary' | 'secondary' | 'dangerOutline' | 'danger' | 'link';
@@ -31,6 +31,9 @@ export default function ActionButton({
   loading = false,
   style,
 }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
+  const labelStyles = useLabelStyles();
   return (
     <Pressable
       testID={Platform.OS === 'web' ? `web-action-${variant}` : undefined}
@@ -68,7 +71,7 @@ export default function ActionButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   base: {
     minHeight: 52,
     paddingVertical: 13,
@@ -102,12 +105,12 @@ const styles = StyleSheet.create({
   },
   compactLabel: { fontSize: 14 },
   disabledLabel: { color: colors.disabledText },
-});
+}));
 
-const labelStyles = StyleSheet.create({
-  primary: { color: colors.white },
+const useLabelStyles = themedStyles((colors) => StyleSheet.create({
+  primary: { color: colors.onPrimary },
   secondary: { color: colors.brand },
   dangerOutline: { color: colors.error },
   danger: { color: colors.error, fontSize: 14 },
   link: { color: colors.brand, fontSize: 14 },
-});
+}));

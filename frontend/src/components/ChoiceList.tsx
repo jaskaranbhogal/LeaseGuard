@@ -1,5 +1,5 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 export type Choice = { key: string; label: string; detail?: string };
@@ -15,6 +15,7 @@ export function ChoiceList({
   onSelect: (key: string) => void;
   disabled?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.list}>
       {options.map((option, index) => {
@@ -62,6 +63,7 @@ export function ChoiceChips({
   onSelect: (key: string) => void;
   disabled?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.chips}>
       {options.map(option => {
@@ -90,7 +92,7 @@ export function ChoiceChips({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   list: {
     borderWidth: 1,
     borderColor: colors.cardBorder,
@@ -121,7 +123,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.primary,
   },
   text: { flex: 1, minWidth: 0, gap: 2 },
   label: { fontSize: 15, color: colors.ink },
@@ -140,4 +142,4 @@ const styles = StyleSheet.create({
   chipOn: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
   chipText: { fontSize: 14, color: colors.ink },
   chipTextOn: { fontWeight: typography.semibold, color: colors.brand },
-});
+}));

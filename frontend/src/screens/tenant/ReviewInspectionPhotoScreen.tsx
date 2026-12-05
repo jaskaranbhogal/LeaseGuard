@@ -1,3 +1,4 @@
+import { useLayout } from '../../theme/ThemeProvider';
 import React from 'react';
 import { Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -5,10 +6,10 @@ import type { TenantStackParamList } from '../../navigation/types';
 import Button from '../../components/Button';
 import ScreenContainer from '../../components/ScreenContainer';
 import ScreenTitle from '../../components/ScreenTitle';
-import { layout } from '../../theme/layout';
 export default function ReviewInspectionPhotoScreen({
   navigation,
 }: NativeStackScreenProps<TenantStackParamList, 'ReviewInspectionPhoto'>) {
+  const layout = useLayout();
   return (
     <ScreenContainer>
       <ScreenTitle

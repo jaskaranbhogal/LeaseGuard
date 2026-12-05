@@ -1,3 +1,4 @@
+import { themedStyles, useColors, useLayout } from '../../theme/ThemeProvider';
 import Image from '../../components/PrivateImage';
 import Icon from '../../components/Icon';
 import Field from '../../components/Field';
@@ -5,7 +6,6 @@ import StateCard from '../../components/StateCard';
 import ProgressBar from '../../components/ProgressBar';
 import StatusBadge from '../../components/StatusBadge';
 import ScreenContainer from '../../components/ScreenContainer';
-import { layout } from '../../theme/layout';
 import ScreenTitle from '../../components/ScreenTitle';
 import ActionButton from '../../components/ActionButton';
 import { typography } from '../../theme/typography';
@@ -32,12 +32,14 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TenantStackParamList } from '../../navigation/types';
 import * as maintenance from '../../services/maintenanceService';
 import { normalizePhotoAsset } from '../../services/photoAsset';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 
 type Props = NativeStackScreenProps<TenantStackParamList, 'ReportMaintenance'>;
 
 export default function ReportMaintenanceScreen({ navigation, route }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
+  const layout = useLayout();
   const [area, setArea] = useState('');
   const [description, setDescription] = useState('');
   const [urgency, setUrgency] = useState<'normal' | 'urgent'>('normal');
@@ -580,7 +582,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.background },
   content: { ...layout.content },
@@ -731,4 +733,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
   },
-});
+}));

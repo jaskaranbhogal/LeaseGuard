@@ -1,4 +1,4 @@
-import { colors } from '../theme/colors';
+import { themedStyles, useColors, useLayout } from '../theme/ThemeProvider';
 import React, { useCallback, useState } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -8,7 +8,6 @@ import { typography } from '../theme/typography';
 import StateCard from './StateCard';
 import StatusBadge from './StatusBadge';
 import ProgressBar from './ProgressBar';
-import { layout } from '../theme/layout';
 import {
   listGuided,
   GuidedInspection,
@@ -22,6 +21,9 @@ export default function GuidedRecords({
   tenant?: boolean;
   showTitle?: boolean;
 }) {
+  const styles = useStyles();
+  const layout = useLayout();
+  const colors = useColors();
   const [records, setRecords] = useState<GuidedInspection[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -162,7 +164,7 @@ const TYPE_TITLES: Record<string, string> = {
   'follow-up': 'Follow-up',
 };
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   list: { gap: 12 },
   headerRow: {
     flexDirection: 'row',
@@ -196,4 +198,4 @@ const styles = StyleSheet.create({
   },
   openRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   more: { alignSelf: 'center', paddingVertical: 8 },
-});
+}));

@@ -1,4 +1,4 @@
-import { layout } from '../../theme/layout';
+import { themedStyles, useColors, useLayout } from '../../theme/ThemeProvider';
 import StateCard from '../../components/StateCard';
 import StatusBadge from '../../components/StatusBadge';
 import { useCallback, useRef, useState } from 'react';
@@ -22,8 +22,10 @@ import {
   getAssignmentOptions,
   type AssignmentOptions,
 } from '../../services/guidedInspectionService';
-import { colors } from '../../theme/colors';
 export default function AppointmentsScreen() {
+  const styles = useStyles();
+  const layout = useLayout();
+  const colors = useColors();
   const navigation = useNavigation();
   const { user } = useAuth();
   const landlord = user?.role === 'landlord';
@@ -313,7 +315,7 @@ export default function AppointmentsScreen() {
     </ScreenContainer>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   content: { gap: 16 },
   link: { fontSize: 14, fontWeight: typography.semibold, color: colors.brand },
   dim: { opacity: 0.6 },
@@ -372,4 +374,4 @@ const styles = StyleSheet.create({
   },
   boxOn: { borderColor: colors.brand, backgroundColor: colors.brand },
   history: { fontSize: 12, lineHeight: 18, color: colors.muted },
-});
+}));

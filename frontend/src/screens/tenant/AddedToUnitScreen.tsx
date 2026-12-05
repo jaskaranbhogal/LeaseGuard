@@ -1,10 +1,10 @@
+import { themedStyles, useColors } from '../../theme/ThemeProvider';
 import { StyleSheet, Text, View } from 'react-native';
 import ActionButton from '../../components/ActionButton';
 import Icon from '../../components/Icon';
 import ScreenContainer from '../../components/ScreenContainer';
 import { useAuth } from '../../context/AuthContext';
 import { useTenantDemo } from '../../context/TenantDemoContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
 function rooms(count: string, word: string) {
@@ -12,6 +12,8 @@ function rooms(count: string, word: string) {
 }
 
 export default function AddedToUnitScreen() {
+  const styles = useStyles();
+  const colors = useColors();
   const { user } = useAuth();
   const { unit, finishWelcome } = useTenantDemo();
   const first = user?.name?.trim().split(' ')[0];
@@ -67,7 +69,7 @@ export default function AddedToUnitScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   content: {
     flexGrow: 1,
     justifyContent: 'space-between',
@@ -118,4 +120,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.medium,
     color: colors.ink,
   },
-});
+}));

@@ -115,6 +115,7 @@ export const guidedPhotoUrl = (id: string, photo: string, baseline = false) =>
   }`;
 export const guidedNotifications = () =>
   request<{
+    unread_count?: number;
     notifications: {
       id: string;
       inspection_id: string;
@@ -124,8 +125,10 @@ export const guidedNotifications = () =>
       created_at: string;
     }[];
   }>(root + 'notifications/?include_maintenance=1');
+export const notificationCount = () =>
+  request<{ unread_count: number }>(root + 'notifications/?include_maintenance=1&count_only=1');
 export const readNotification = (id: string) =>
-  authPost(root + 'notifications/?include_maintenance=1', { id });
+  authPost<{ unread_count: number }>(root + 'notifications/?include_maintenance=1', { id });
 export function uploadGuided(
   record: GuidedInspection,
   step: string,

@@ -1,3 +1,4 @@
+import { themedStyles, useColors, useLayout } from '../../theme/ThemeProvider';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -10,8 +11,6 @@ import {
   GuidedInspection,
 } from '../../services/guidedInspectionService';
 import ScreenContainer from '../../components/ScreenContainer';
-import { layout } from '../../theme/layout';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
 const TYPE_TITLES: Record<string, string> = {
@@ -25,6 +24,9 @@ export default function InspectionSubmittedScreen({
   route,
   navigation,
 }: NativeStackScreenProps<TenantStackParamList, 'InspectionSubmitted'>) {
+  const styles = useStyles();
+  const colors = useColors();
+  const layout = useLayout();
   const [record, setRecord] = useState<GuidedInspection>();
   const [message, setMessage] = useState('Checking server confirmation…');
   useEffect(() => {
@@ -100,6 +102,7 @@ function Row({
   value: string;
   last?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <View style={[styles.row, !last && styles.divider]}>
       <Text style={styles.rowLabel}>{label}</Text>
@@ -108,7 +111,7 @@ function Row({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   content: { flexGrow: 1, alignItems: 'stretch', paddingTop: 72, gap: 14 },
   check: {
     alignSelf: 'center',
@@ -149,4 +152,4 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   spacer: { flex: 1, minHeight: 24 },
-});
+}));
