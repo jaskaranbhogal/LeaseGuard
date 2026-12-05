@@ -1122,6 +1122,7 @@ test('desktop maintenance activity and nearby search use the open request', asyn
   await expect(
     page.getByRole('navigation', { name: 'Workspace' }),
   ).toBeVisible();
+  await expect(page.getByText('No recent inspection or maintenance activity.')).toBeVisible();
   const id = 'b'.repeat(32);
   await page.route('**/api/maintenance/' + id + '/', r =>
     r.fulfill({
@@ -1182,6 +1183,39 @@ test('desktop maintenance activity and nearby search use the open request', asyn
   await expect(page.getByText('Google Maps is unavailable.')).toBeVisible();
 });
 
+async function interceptMaps(page: Page) {
+  await page.route('https://maps.googleapis.com/maps/api/js**', route =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `
+        class FixtureMap {
+          constructor(host) { this.host = host; }
+          setCenter(point) { this.host.dataset.center = point.lat; }
+          setZoom() {}
+          fitBounds() {}
+        }
+        class Marker {
+          constructor(opts) {
+            this.element = document.createElement('button');
+            this.element.textContent = 'Marker ' + opts.title;
+            opts.map.host.append(this.element);
+          }
+          addListener(_, fn) { this.element.onclick = fn; }
+          setMap(value) { if (!value) this.element.remove(); }
+        }
+        class Circle {
+          constructor(opts) { this.host = opts.map.host; this.host.dataset.radius = opts.radius; }
+          getBounds() { return {}; }
+          setMap(value) { if (!value) delete this.host.dataset.radius; }
+        }
+        window.google = { maps: { Map: FixtureMap, Marker, Circle,
+          LatLngBounds: class { extend() {} }, event: { clearInstanceListeners() {} } } };
+        window.leaseguardMapsReady();
+      `,
+    }),
+  );
+}
+
 test('desktop search keeps property markers and list selection in sync', async ({
   page,
 }, info) => {
@@ -1209,15 +1243,7 @@ test('desktop search keeps property markers and list selection in sync', async (
       },
     }),
   );
-  await page.route('https://maps.googleapis.com/maps/api/js**', r =>
-    r.fulfill({
-      contentType: 'text/javascript',
-      body: `
-    class FixtureMap { constructor(host){this.host=host} setCenter(p){this.host.dataset.center=p.lat} setZoom(){} fitBounds(){} }
-    class Marker { constructor(opts){this.element=document.createElement('button');this.element.textContent='Marker '+opts.title;opts.map.host.append(this.element)} addListener(_,fn){this.element.onclick=fn} setMap(value){if(!value)this.element.remove()} }
-    window.google={maps:{Map:FixtureMap,Marker,LatLngBounds:class{extend(){}},event:{clearInstanceListeners(){}}}};window.leaseguardMapsReady();`,
-    }),
-  );
+  await interceptMaps(page);
   await page.goto('/landlord/properties');
   await page.getByRole('button', { name: 'Marker South rental' }).click();
   await expect(
@@ -1238,3 +1264,96 @@ test('desktop search keeps property markers and list selection in sync', async (
   if (info.project.name === 'chromium')
     await page.screenshot({ path: 'test-results/maps-desktop-properties.png' });
 });
+
+for (const desktop of [false, true]) {
+  test(`${
+    desktop ? 'desktop' : 'compact'
+  } professional selection synchronizes with the rental map`, async ({
+    page,
+  }) => {
+    test.skip(
+      !process.env.VITE_GOOGLE_MAPS_KEY,
+      'Run with a placeholder browser key and the intercepted SDK.',
+    );
+    await fixtureLogin(page, 'landlord', desktop);
+    await expect(
+      page.getByRole('heading', {
+        name: desktop ? 'Home' : /Good (morning|afternoon|evening)/,
+      }),
+    ).toBeVisible();
+    const id = 'd'.repeat(32);
+    await page.route('**/api/maintenance/' + id + '/', route =>
+      route.fulfill({
+        json: {
+          request: {
+            id,
+            unit_id: 'unit',
+            unit: '1A',
+            property: 'Fixture rental',
+            area: 'Kitchen',
+            description: 'Fixture repair',
+            status: 'submitted',
+            urgency: 'normal',
+            photos: [],
+            history: [],
+          },
+        },
+      }),
+    );
+    await page.route(
+      '**/api/landlord/maintenance/' + id + '/professionals/',
+      route => {
+        expect(route.request().postDataJSON()).toEqual({
+          category: 'Plumbers',
+          radius: 10,
+        });
+        return route.fulfill({
+          json: {
+            street: 'Fixture rental',
+            location: { latitude: 40, longitude: -73 },
+            places: [
+              {
+                id: 'nearby-a',
+                displayName: { text: 'Fixture Plumbing A' },
+                location: { latitude: 40.01, longitude: -73 },
+                miles: 0.7,
+                regularOpeningHours: {
+                  weekdayDescriptions: ['Monday: 8 AM to 6 PM'],
+                },
+              },
+              {
+                id: 'nearby-b',
+                displayName: { text: 'Fixture Plumbing B' },
+                location: { latitude: 40.02, longitude: -73 },
+                miles: 1.4,
+              },
+            ],
+          },
+        });
+      },
+    );
+    await interceptMaps(page);
+    await page.goto('/landlord/maintenance/' + id);
+    await page
+      .getByRole('button', {
+        name: desktop ? 'Find professionals' : 'Find nearby professionals',
+        exact: true,
+      })
+      .click();
+    await page.getByRole('button', { name: 'Search nearby' }).click();
+    const map = page.getByLabel('Interactive Google map');
+    await expect(map).toHaveAttribute('data-radius', '16093.44');
+    await expect(
+      map.getByRole('button', { name: 'Marker Fixture rental' }),
+    ).toBeVisible();
+    await map
+      .getByRole('button', { name: 'Marker Fixture Plumbing A' })
+      .click();
+    await expect(page.getByText('Monday: 8 AM to 6 PM')).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Fixture Plumbing B', exact: true })
+      .click();
+    await expect(map).toHaveAttribute('data-center', '40.02');
+    await expect(page.getByText('Monday: 8 AM to 6 PM')).toHaveCount(0);
+  });
+}
