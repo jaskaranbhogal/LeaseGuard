@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Field from '../components/Field';
 import { authPost } from '../services/api';
 import { colors } from '../theme/colors';
@@ -33,11 +33,13 @@ export default function AddressFields({
   useEffect(() => {
     const version = revision.current;
     if (query.trim().length < 3) return;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const data = await authPost<{ suggestions: Suggestion[] }>(
           '/landlord/maps/suggestions/',
           { query, session: session.current },
+          controller.signal,
         );
         if (version === revision.current) {
           setOptions(data.suggestions);
@@ -53,7 +55,10 @@ export default function AddressFields({
           );
       }
     }, 400);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query]);
   function edit(field: keyof Address, text: string) {
     revision.current++;
@@ -88,7 +93,7 @@ export default function AddressFields({
     }
   }
   return (
-    <View style={{ gap: 10 }}>
+    <View style={styles.fields}>
       <Field
         label="Street address"
         autoComplete="street-address"
@@ -102,9 +107,7 @@ export default function AddressFields({
           key={o.placeId}
           onPress={() => select(o)}
         >
-          <Text style={{ color: colors.brand, paddingVertical: 8 }}>
-            {o.text.text}
-          </Text>
+          <Text style={styles.suggestion}>{o.text.text}</Text>
         </Pressable>
       ))}
       {(options.length > 0 || !!value.placeId) && (
@@ -129,9 +132,9 @@ export default function AddressFields({
         maxLength={160}
         onChangeText={v => edit('city', v)}
       />
-      <View style={{ flexDirection: 'row', gap: 12 }}>
+      <View style={styles.row}>
         <Field
-          containerStyle={{ flex: 1 }}
+          containerStyle={styles.state}
           label="State"
           value={value.state}
           autoCapitalize="characters"
@@ -139,7 +142,7 @@ export default function AddressFields({
           onChangeText={v => edit('state', v.toUpperCase())}
         />
         <Field
-          containerStyle={{ flex: 2 }}
+          containerStyle={styles.zip}
           label="ZIP code"
           value={value.postalCode}
           maxLength={10}
@@ -149,3 +152,11 @@ export default function AddressFields({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  fields: { gap: 10 },
+  suggestion: { color: colors.brand, paddingVertical: 8 },
+  row: { flexDirection: 'row', gap: 12 },
+  state: { flex: 1 },
+  zip: { flex: 2 },
+});

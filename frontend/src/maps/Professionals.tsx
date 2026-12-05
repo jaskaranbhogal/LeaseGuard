@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { authPost } from '../services/api';
 import Button from '../components/Button';
+import ActionButton from '../components/ActionButton';
 import { colors } from '../theme/colors';
 import { layout } from '../theme/layout';
 import RentalMap from './RentalMap';
@@ -41,7 +42,7 @@ function Selector({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <View style={{ gap: 6 }}>
+    <View style={styles.selector}>
       <Text style={{ color: colors.muted }}>{label}</Text>
       <Button
         variant="outline"
@@ -124,22 +125,25 @@ export default function Professionals({
     if (/^(https?:\/\/|tel:)/i.test(url))
       Linking.openURL(url).catch(() => setError('Unable to open link.'));
   }
+  const searchArea = useMemo(
+    () =>
+      data ? { center: data.location, miles: parseInt(radius, 10) } : undefined,
+    [data, radius],
+  );
   const map = (
-    <View style={{ flex: desktop ? 3 : undefined }}>
-      <RentalMap pins={pins} selected={selected} onSelect={setSelected} />
+    <View style={desktop && styles.map}>
+      <RentalMap
+        searchArea={searchArea}
+        pins={pins}
+        selected={selected}
+        onSelect={setSelected}
+      />
       {data && <Text>Rental property · {data.street}</Text>}
     </View>
   );
   return (
-    <View style={{ gap: 16 }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          gap: 12,
-          flexWrap: 'wrap',
-          alignItems: 'flex-end',
-        }}
-      >
+    <View style={styles.stack}>
+      <View style={styles.filters}>
         <Selector
           label="Service category"
           value={category}
@@ -166,9 +170,9 @@ export default function Professionals({
       </View>
       {!!error && <Text accessibilityRole="alert">{error}</Text>}
       {data && (
-        <View style={{ flexDirection: desktop ? 'row' : 'column', gap: 16 }}>
+        <View style={[styles.stack, desktop && styles.columns]}>
           {!desktop && map}
-          <View style={{ flex: desktop ? 2 : undefined, gap: 12 }}>
+          <View style={[styles.results, desktop && styles.list]}>
             <Text style={layout.sectionTitle}>Nearby professionals</Text>
             {!data.places.length && (
               <Text>No businesses found in this radius.</Text>
@@ -176,13 +180,7 @@ export default function Professionals({
             {data.places.map(p => (
               <View
                 key={p.id}
-                style={[
-                  layout.card,
-                  p.id === selected && {
-                    borderColor: colors.brand,
-                    borderWidth: 2,
-                  },
-                ]}
+                style={[layout.card, p.id === selected && styles.selected]}
               >
                 <Pressable
                   accessibilityRole="button"
@@ -195,39 +193,46 @@ export default function Professionals({
                   {p.rating != null ? `★ ${p.rating} · ` : ''}
                   {p.miles.toFixed(1)} mi · approximate straight-line distance
                 </Text>
-                {p.regularOpeningHours?.weekdayDescriptions?.map(day => (
-                  <Text key={day}>{day}</Text>
-                ))}
-                {p.nationalPhoneNumber && (
-                  <Button
-                    variant="outline"
-                    title={'Call ' + p.nationalPhoneNumber}
+                {p.id === selected &&
+                  p.regularOpeningHours?.weekdayDescriptions?.map(day => (
+                    <Text key={day}>{day}</Text>
+                  ))}
+                <View style={styles.actions}>
+                  {p.nationalPhoneNumber && (
+                    <ActionButton
+                      compact
+                      variant="link"
+                      title={'Call ' + p.nationalPhoneNumber}
+                      onPress={() =>
+                        open(
+                          'tel:' +
+                            p.nationalPhoneNumber!.replace(/[^+\d]/g, ''),
+                        )
+                      }
+                    />
+                  )}
+                  {p.websiteUri && (
+                    <ActionButton
+                      compact
+                      variant="link"
+                      title="Website"
+                      onPress={() => open(p.websiteUri!)}
+                    />
+                  )}
+                  <ActionButton
+                    compact
+                    variant="link"
+                    title="Directions"
                     onPress={() =>
                       open(
-                        'tel:' + p.nationalPhoneNumber!.replace(/[^+\d]/g, ''),
+                        'https://www.google.com/maps/dir/?api=1&destination=' +
+                          encodeURIComponent(p.displayName.text) +
+                          '&destination_place_id=' +
+                          encodeURIComponent(p.id),
                       )
                     }
                   />
-                )}
-                {p.websiteUri && (
-                  <Button
-                    variant="outline"
-                    title="Website"
-                    onPress={() => open(p.websiteUri!)}
-                  />
-                )}
-                <Button
-                  variant="outline"
-                  title="Directions"
-                  onPress={() =>
-                    open(
-                      'https://www.google.com/maps/dir/?api=1&destination=' +
-                        encodeURIComponent(p.displayName.text) +
-                        '&destination_place_id=' +
-                        encodeURIComponent(p.id),
-                    )
-                  }
-                />
+                </View>
                 {p.attributions?.map(a => (
                   <Text
                     key={a.provider}
@@ -246,3 +251,25 @@ export default function Professionals({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  selector: { gap: 6 },
+  map: { flex: 3 },
+  list: { flex: 2 },
+  results: { gap: 12 },
+  stack: { gap: 16 },
+  columns: { flexDirection: 'row' },
+  filters: {
+    flexDirection: 'row',
+    gap: 12,
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 4,
+  },
+  selected: { borderWidth: 2, borderColor: colors.brand },
+});

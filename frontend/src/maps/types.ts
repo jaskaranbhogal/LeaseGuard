@@ -2,6 +2,7 @@ export type Point = { latitude: number; longitude: number };
 export type Pin = Point & { id: string; title: string };
 export type MapProps = {
   pins: Pin[];
+  searchArea?: { center: Point; miles: number };
   selected: string;
   onSelect: (id: string) => void;
 };

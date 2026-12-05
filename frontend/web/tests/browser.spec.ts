@@ -1027,3 +1027,214 @@ test('website consent gates dashboard access until acknowledgment is saved', asy
     page.getByRole('heading', { name: 'Home', exact: true }),
   ).toBeVisible();
 });
+
+test('property list, confirmed address selection and legacy map recovery', async ({
+  page,
+}, info) => {
+  await fixtureLogin(page, 'landlord');
+  await expect(
+    page.getByRole('button', { name: '+ Add property', exact: true }),
+  ).toBeVisible();
+  await page.route('**/api/landlord/state/', r =>
+    r.fulfill({
+      json: {
+        consented: true,
+        activity: [],
+        properties: [
+          {
+            id: 'one',
+            street: 'Legacy rental',
+            city: 'Test City',
+            units: [
+              {
+                id: 'a',
+                name: '1A',
+                bedrooms: '2',
+                bathrooms: '1',
+                revision: 0,
+                areas: [],
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/landlord');
+  await page.getByRole('button', { name: 'View all properties' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Get directions' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Map view' }).click();
+  await expect(
+    page.getByText(/Choose an address suggestion in Edit property/),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Edit property', exact: true })
+    .click();
+  await page.route('**/api/landlord/maps/suggestions/', r =>
+    r.fulfill({
+      json: {
+        suggestions: [
+          {
+            placeId: 'fixture-id',
+            text: { text: 'Fixture Street, Test City' },
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/landlord/maps/address/', r =>
+    r.fulfill({
+      json: {
+        street: 'Fixture Street',
+        city: 'Test City',
+        state: 'NY',
+        postalCode: '10001',
+        placeId: 'fixture-id',
+        attributions: [],
+      },
+    }),
+  );
+  await page.getByLabel('Street address', { exact: true }).fill('Fixture');
+  await page.getByRole('button', { name: 'Fixture Street, Test City' }).click();
+  await expect(page.getByLabel('ZIP code', { exact: true })).toHaveValue(
+    '10001',
+  );
+  await page.route('**/api/landlord/properties/one/', async r => {
+    expect(r.request().postDataJSON()).toMatchObject({
+      street: 'Fixture Street',
+      placeId: 'fixture-id',
+      postal_code: '10001',
+    });
+    await r.fulfill({ json: {} });
+  });
+  await page.getByRole('button', { name: 'Save property' }).click();
+  await expect(page.getByRole('button', { name: 'List view' })).toBeVisible();
+  if (info.project.name === 'chromium')
+    await page.screenshot({ path: 'test-results/maps-mobile-properties.png' });
+});
+
+test('desktop maintenance activity and nearby search use the open request', async ({
+  page,
+}) => {
+  await fixtureLogin(page, 'landlord', true);
+  await expect(
+    page.getByRole('navigation', { name: 'Workspace' }),
+  ).toBeVisible();
+  const id = 'b'.repeat(32);
+  await page.route('**/api/maintenance/' + id + '/', r =>
+    r.fulfill({
+      json: {
+        request: {
+          id,
+          unit_id: 'unit',
+          unit: '1A',
+          property: 'Rental',
+          area: 'Sink',
+          description: 'Leaking pipe',
+          status: 'submitted',
+          urgency: 'normal',
+          photos: [],
+          history: [
+            {
+              status: 'submitted',
+              at: '2026-10-01T12:00:00Z',
+              actor: 'tenant-id',
+              actor_name: 'Test resident',
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto('/landlord/maintenance/' + id);
+  await page.getByRole('button', { name: 'Activity', exact: true }).click();
+  await expect(page.getByText(/Test resident/)).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Find professionals', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Plumbers ▾' }).click();
+  await page.getByRole('button', { name: 'Electricians', exact: true }).click();
+  await page.getByRole('button', { name: '10 mi ▾' }).click();
+  await page.getByRole('button', { name: '25 mi', exact: true }).click();
+  await page.route(
+    '**/api/landlord/maintenance/' + id + '/professionals/',
+    async r => {
+      expect(r.request().postDataJSON()).toEqual({
+        category: 'Electricians',
+        radius: 25,
+      });
+      await r.fulfill({
+        json: {
+          location: { latitude: 40, longitude: -73 },
+          street: 'Rental',
+          places: [],
+        },
+      });
+    },
+  );
+  await page.route('https://maps.googleapis.com/**', r => r.abort());
+  await page.getByRole('button', { name: 'Search nearby' }).click();
+  await expect(
+    page.getByText('No businesses found in this radius.'),
+  ).toBeVisible();
+  await expect(page.getByText('Google Maps is unavailable.')).toBeVisible();
+});
+
+test('desktop search keeps property markers and list selection in sync', async ({
+  page,
+}, info) => {
+  test.skip(
+    !process.env.VITE_GOOGLE_MAPS_KEY,
+    'Run with a placeholder browser key and the intercepted SDK.',
+  );
+  await fixtureLogin(page, 'landlord', true);
+  await expect(
+    page.getByRole('navigation', { name: 'Workspace' }),
+  ).toBeVisible();
+  await page.route('**/api/landlord/state/', r =>
+    r.fulfill({
+      json: {
+        consented: true,
+        activity: [],
+        properties: ['North', 'South'].map((s, i) => ({
+          id: s,
+          street: s + ' rental',
+          city: 'Test',
+          placeId: s,
+          location: { latitude: 40 + i, longitude: -73 },
+          units: [],
+        })),
+      },
+    }),
+  );
+  await page.route('https://maps.googleapis.com/maps/api/js**', r =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      body: `
+    class FixtureMap { constructor(host){this.host=host} setCenter(p){this.host.dataset.center=p.lat} setZoom(){} fitBounds(){} }
+    class Marker { constructor(opts){this.element=document.createElement('button');this.element.textContent='Marker '+opts.title;opts.map.host.append(this.element)} addListener(_,fn){this.element.onclick=fn} setMap(value){if(!value)this.element.remove()} }
+    window.google={maps:{Map:FixtureMap,Marker,LatLngBounds:class{extend(){}},event:{clearInstanceListeners(){}}}};window.leaseguardMapsReady();`,
+    }),
+  );
+  await page.goto('/landlord/properties');
+  await page.getByRole('button', { name: 'Marker South rental' }).click();
+  await expect(
+    page.getByRole('button', { name: 'South rental', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'North rental', exact: true }).click();
+  await expect(page.getByLabel('Interactive Google map')).toHaveAttribute(
+    'data-center',
+    '40',
+  );
+  await page.getByLabel('Search properties').fill('South');
+  await expect(
+    page.getByRole('button', { name: 'Marker North rental' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Get directions' }),
+  ).toHaveCount(0);
+  if (info.project.name === 'chromium')
+    await page.screenshot({ path: 'test-results/maps-desktop-properties.png' });
+});

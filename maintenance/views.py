@@ -179,15 +179,19 @@ def detail(request, request_id):
             return JsonResponse({'detail': 'Tenant access required.'}, status=403)
         store.editable(record)
         record = store.change(record, fields(body(request)))
+    return JsonResponse({'request': request_details(record, role(request))})
+
+
+def request_details(record, actor_role):
     result = serialize(record)
-    if role(request) == 'landlord':
+    if actor_role == 'landlord':
         from django.contrib.auth import get_user_model
-        ids = [e['actor'] for e in record['history'] if e.get('actor')]
-        users = {str(u.pk): u.get_full_name() or u.email for u in
+        ids = [e['actor'] for e in record['history'] if re.fullmatch(r'[a-f0-9]{24}', str(e.get('actor', '')))]
+        users = {str(u.pk): u.get_full_name() or u.email or u.get_username() for u in
                  get_user_model().objects.filter(pk__in=[record['tenant_id'], *ids])}
         result['tenant'] = users.get(str(record['tenant_id']), '')
         result['history'] = [dict(e, actor_name=users.get(e.get('actor'), '')) for e in record['history']]
-    return JsonResponse({'request': result})
+    return result
 
 
 @endpoint(['POST'])
@@ -251,9 +255,9 @@ def status(request, request_id):
     target = body(request).get('status')
     transitions = {'submitted': 'in-review', 'in-review': 'in-progress', 'in-progress': 'resolved'}
     if target == record['status']:
-        return JsonResponse({'request': serialize(record)})
+        return JsonResponse({'request': request_details(record, 'landlord')})
     if target != transitions.get(record['status']) or len(record['history']) >= 10:
         raise store.Conflict('Choose the next status in the review process.')
     history = record['history'] + [{'status': target, 'actor': str(request.user.pk),
                                     'at': timezone.now().isoformat()}]
-    return JsonResponse({'request': serialize(store.change(record, {'status': target, 'history': history}))})
+    return JsonResponse({'request': request_details(store.change(record, {'status': target, 'history': history}), 'landlord')})

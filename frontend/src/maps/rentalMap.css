@@ -1,0 +1,3 @@
+.rental-map { width: 100%; min-width: 0; }
+.rental-map-canvas { height: clamp(320px, 58vh, 720px); }
+.rental-map-canvas[hidden] { display: none !important; }

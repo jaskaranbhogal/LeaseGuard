@@ -85,6 +85,7 @@ export function Properties({ route }: { route: string }) {
               <section
                 className="dw-panel dw-stack-tight"
                 key={p.id}
+                id={'property-card-' + p.id}
                 aria-label={p.street}
               >
                 <Button
@@ -115,7 +116,12 @@ export function Properties({ route }: { route: string }) {
             <PropertyMap
               properties={properties}
               selected={selected}
-              onSelect={setSelected}
+              onSelect={id => {
+                setSelected(id);
+                document
+                  .getElementById('property-card-' + id)
+                  ?.scrollIntoView({ block: 'nearest' });
+              }}
             />
           </div>
         </div>

@@ -1,6 +1,7 @@
 /// <reference types="google.maps" />
 import { useEffect, useRef, useState } from 'react';
 import type { MapProps } from './types';
+import './rentalMap.css';
 
 let loading: Promise<void> | undefined;
 function loadMaps() {
@@ -17,13 +18,21 @@ function loadMaps() {
         leaseguardMapsReady?: () => void;
         gm_authFailure?: () => void;
       };
-      api.leaseguardMapsReady = () => resolve();
+      const timer = window.setTimeout(() => {
+        script.remove();
+        reject(Error());
+      }, 15000);
+      api.leaseguardMapsReady = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
       api.gm_authFailure = () =>
         window.dispatchEvent(new Event('leaseguard-map-auth-error'));
       script.src =
         'https://maps.googleapis.com/maps/api/js?loading=async&callback=leaseguardMapsReady&key=' +
         encodeURIComponent(key);
       script.onerror = () => {
+        window.clearTimeout(timer);
         script.remove();
         reject(Error());
       };
@@ -35,7 +44,12 @@ function loadMaps() {
   return loading;
 }
 
-export default function RentalMap({ pins, selected, onSelect }: MapProps) {
+export default function RentalMap({
+  pins,
+  selected,
+  onSelect,
+  searchArea,
+}: MapProps) {
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map>();
   const [error, setError] = useState(false);
@@ -82,21 +96,37 @@ export default function RentalMap({ pins, selected, onSelect }: MapProps) {
       marker.addListener('click', () => select.current(p.id));
       return marker;
     });
+    const circle =
+      searchArea &&
+      new google.maps.Circle({
+        map,
+        center: {
+          lat: searchArea.center.latitude,
+          lng: searchArea.center.longitude,
+        },
+        radius: searchArea.miles * 1609.344,
+        fillOpacity: 0.06,
+        strokeOpacity: 0.45,
+        strokeWeight: 1,
+        clickable: false,
+      });
     const point =
       pins.find(p => p.id === selected) ||
-      (pins.length === 1 ? pins[0] : undefined);
+      (!searchArea && pins.length === 1 ? pins[0] : undefined);
     if (point) {
       map.setCenter({ lat: point.latitude, lng: point.longitude });
       map.setZoom(14);
-    } else map.fitBounds(bounds, 48);
-    return () =>
+    } else map.fitBounds(circle?.getBounds() || bounds, 48);
+    return () => {
+      circle?.setMap(null);
       markers.forEach(m => {
         google.maps.event.clearInstanceListeners(m);
         m.setMap(null);
       });
-  }, [pins, selected, map]);
+    };
+  }, [pins, selected, map, searchArea]);
   return (
-    <div style={{ width: '100%', minWidth: 0 }}>
+    <div className="rental-map">
       {(!pins.length || error || !import.meta.env.VITE_GOOGLE_MAPS_KEY) && (
         <p role="status">
           {!pins.length
@@ -117,13 +147,8 @@ export default function RentalMap({ pins, selected, onSelect }: MapProps) {
       <div
         aria-label="Interactive Google map"
         ref={host}
-        style={{
-          height: 'clamp(320px,58vh,720px)',
-          display:
-            !pins.length || error || !import.meta.env.VITE_GOOGLE_MAPS_KEY
-              ? 'none'
-              : 'block',
-        }}
+        className="rental-map-canvas"
+        hidden={!pins.length || error || !import.meta.env.VITE_GOOGLE_MAPS_KEY}
       />
     </div>
   );

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { LandlordStackParamList } from '../../navigation/types';
 import {
@@ -7,6 +7,8 @@ import {
   useRefreshProperties,
 } from '../../context/LandlordDemoContext';
 import Button from '../../components/Button';
+import ActionButton from '../../components/ActionButton';
+import Field from '../../components/Field';
 import ScreenContainer from '../../components/ScreenContainer';
 import ScreenTitle from '../../components/ScreenTitle';
 import AddressFields from '../../maps/AddressFields';
@@ -70,70 +72,102 @@ export default function PropertiesScreen({
   const [map, setMap] = useState(false);
   const [selected, setSelected] = useState('');
   const [linkError, setLinkError] = useState('');
+  const [query, setQuery] = useState('');
+  const visible = properties.filter(p =>
+    [p.street, p.city, p.state, p.postalCode, ...p.units.map(u => u.name)]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
   return (
-    <ScreenContainer style={[layout.content, { gap: 14 }]}>
-      <ScreenTitle title="Properties" onBack={navigation.goBack} />
-      <Button
-        title="+ Add property"
-        onPress={() => navigation.navigate('AddProperty')}
+    <ScreenContainer style={layout.content}>
+      <ScreenTitle
+        title="Properties"
+        backLabel="Home"
+        onBack={navigation.goBack}
+        right={
+          <ActionButton
+            compact
+            title="+ Add property"
+            onPress={() => navigation.navigate('AddProperty')}
+          />
+        }
       />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Field
+        label="Search properties"
+        placeholder="Search address or unit"
+        value={query}
+        onChangeText={setQuery}
+      />
+      <View style={styles.row}>
         {['List view', 'Map view'].map((title, i) => (
-          <Button
+          <ActionButton
+            compact
             key={title}
             title={title}
-            variant={map === !!i ? 'primary' : 'outline'}
-            onPress={() => setMap(!!i)}
+            style={styles.flex}
+            variant={map === Boolean(i) ? 'primary' : 'secondary'}
+            onPress={() => setMap(Boolean(i))}
           />
         ))}
       </View>
-      {!!(error || linkError) && <Text>{error || linkError}</Text>}
+      {!!(error || linkError) && (
+        <Text accessibilityRole="alert">{error || linkError}</Text>
+      )}
+      {!visible.length && <Text>No matching properties.</Text>}
       {map && (
         <PropertyMap
-          properties={properties}
+          properties={visible}
           selected={selected}
           onSelect={setSelected}
         />
       )}
-      {properties
+      {visible
         .filter(p => !map || p.id === selected || !p.placeId)
         .map(p => {
           const address = [p.street, p.city, p.state, p.postalCode]
             .filter(Boolean)
             .join(', ');
           return (
-            <View
-              key={p.id}
-              style={{
-                padding: 16,
-                gap: 10,
-                backgroundColor: colors.white,
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
-                borderRadius: 12,
-              }}
-            >
-              <Text
-                style={{ fontSize: 18, fontWeight: 'bold', color: colors.navy }}
-              >
-                {p.street}
-              </Text>
-              <Text>
-                {[p.city, p.state, p.postalCode].filter(Boolean).join(' ')}
-              </Text>
+            <View key={p.id} style={layout.card}>
+              <View style={styles.row}>
+                <View style={styles.flex}>
+                  <Text style={styles.street}>{p.street}</Text>
+                  <Text style={styles.meta}>
+                    {[p.city, p.state, p.postalCode].filter(Boolean).join(' ')}
+                  </Text>
+                </View>
+                <ActionButton
+                  compact
+                  variant="link"
+                  title="+ Add unit"
+                  onPress={() =>
+                    navigation.navigate('AddProperty', { propertyId: p.id })
+                  }
+                />
+              </View>
               {p.units.map(u => (
-                <View key={u.id}>
-                  <Text>
-                    Unit {u.name} · {u.bedrooms} bed · {u.bathrooms} bath
-                  </Text>
-                  <Text>
-                    {u.tenant?.status === 'joined'
-                      ? u.tenant.name || u.tenant.email
-                      : 'Vacant'}
-                  </Text>
-                  <Button
+                <View key={u.id} style={styles.unit}>
+                  <View style={styles.flex}>
+                    <Text style={styles.unitName}>Unit {u.name}</Text>
+                    <Text style={styles.meta}>
+                      {[
+                        u.bedrooms && u.bedrooms + ' bed',
+                        u.bathrooms && u.bathrooms + ' bath',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                    <Text>
+                      {u.tenant?.status === 'joined'
+                        ? u.tenant.name || u.tenant.email
+                        : 'Vacant'}
+                    </Text>
+                  </View>
+                  <ActionButton
+                    compact
+                    variant="link"
                     title={'Edit unit ' + u.name}
-                    variant="outline"
                     onPress={() =>
                       navigation.navigate('EditUnit', {
                         propertyId: p.id,
@@ -143,36 +177,50 @@ export default function PropertiesScreen({
                   />
                 </View>
               ))}
-              <Button
-                title="Edit property"
-                variant="outline"
-                onPress={() =>
-                  navigation.navigate('EditProperty', { propertyId: p.id })
-                }
-              />
-              <Button
-                title="Add unit"
-                variant="outline"
-                onPress={() =>
-                  navigation.navigate('AddProperty', { propertyId: p.id })
-                }
-              />
-              <Button
-                title="Get directions"
-                onPress={() =>
-                  Linking.openURL(
-                    'https://www.google.com/maps/dir/?api=1&destination=' +
-                      encodeURIComponent(address) +
-                      (p.placeId
-                        ? '&destination_place_id=' +
-                          encodeURIComponent(p.placeId)
-                        : ''),
-                  ).catch(() => setLinkError('Unable to open Google Maps.'))
-                }
-              />
+              <View style={styles.row}>
+                <ActionButton
+                  compact
+                  style={styles.flex}
+                  variant="secondary"
+                  title="Get directions"
+                  onPress={() =>
+                    Linking.openURL(
+                      'https://www.google.com/maps/dir/?api=1&destination=' +
+                        encodeURIComponent(address) +
+                        (p.placeId
+                          ? '&destination_place_id=' +
+                            encodeURIComponent(p.placeId)
+                          : ''),
+                    ).catch(() => setLinkError('Unable to open Google Maps.'))
+                  }
+                />
+                <ActionButton
+                  compact
+                  style={styles.flex}
+                  variant="secondary"
+                  title="Edit property"
+                  onPress={() =>
+                    navigation.navigate('EditProperty', { propertyId: p.id })
+                  }
+                />
+              </View>
             </View>
           );
         })}
     </ScreenContainer>
   );
 }
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  flex: { flex: 1 },
+  street: { fontSize: 17, fontWeight: '600', color: colors.ink },
+  unitName: { fontSize: 14, fontWeight: '600', color: colors.ink },
+  meta: { fontSize: 13, color: colors.muted },
+  unit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderColor: colors.divider,
+  },
+});
