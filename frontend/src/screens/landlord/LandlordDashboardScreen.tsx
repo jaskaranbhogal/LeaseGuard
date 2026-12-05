@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from '../../theme/ThemeProvider';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { LandlordStackParamList } from '../../navigation/types';
@@ -16,7 +17,6 @@ import {
   type Property,
   type Unit,
 } from '../../context/LandlordDemoContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
 type Props = NativeStackScreenProps<LandlordStackParamList, 'Dashboard'>;
@@ -76,6 +76,10 @@ function unitSummary(unit: Unit): {
 }
 
 export default function LandlordDashboardScreen({ navigation }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
+  const pillStyles = usePillStyles();
+  const pillTextStyles = usePillTextStyles();
   const { user } = useAuth();
   const { properties, activity, error, toast, dismissToast, refresh } =
     useLandlordDemo();
@@ -356,7 +360,7 @@ export default function LandlordDashboardScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingTop: 28, paddingBottom: 96, gap: 18 },
   flex: { flex: 1, minWidth: 0, gap: 3 },
@@ -534,18 +538,18 @@ const styles = StyleSheet.create({
     fontWeight: typography.medium,
     color: colors.ink,
   },
-});
+}));
 
-const pillStyles = StyleSheet.create({
+const usePillStyles = themedStyles((colors) => StyleSheet.create({
   danger: { backgroundColor: colors.errorTint },
   warn: { backgroundColor: colors.warnBg },
   brand: { backgroundColor: colors.brandTint },
   neutral: { backgroundColor: colors.divider },
-});
+}));
 
-const pillTextStyles = StyleSheet.create({
+const usePillTextStyles = themedStyles((colors) => StyleSheet.create({
   danger: { color: colors.error },
   warn: { color: colors.warnText },
   brand: { color: colors.brand },
   neutral: { color: colors.muted },
-});
+}));

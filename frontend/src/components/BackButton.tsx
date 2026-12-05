@@ -1,6 +1,6 @@
+import { useColors } from '../theme/ThemeProvider';
 import { Pressable, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { colors } from '../theme/colors';
 import Icon from './Icon';
 
 type Props = {
@@ -8,6 +8,7 @@ type Props = {
 };
 
 export default function BackButton({ onPress }: Props) {
+  const colors = useColors();
   const navigation = useNavigation();
 
   const handleBack = () => {

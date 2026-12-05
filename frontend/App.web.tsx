@@ -1,3 +1,10 @@
+import { NotificationProvider } from './src/context/NotificationContext';
+import {
+  ThemeProvider,
+  useNavigationTheme,
+  useThemePreference,
+} from './src/theme/ThemeProvider';
+import { ThemeBridge } from './src/theme/ThemeBridge';
 import { useEffect, useState } from 'react';
 import {
   NavigationContainer,
@@ -10,10 +17,7 @@ import { Button, Feedback } from './web/desktop/ui';
 import RootNavigator from './src/navigation/RootNavigator';
 import Account, { AccountPrivacy } from './web/desktop/Account';
 import InvitationAcceptance from './web/InvitationAcceptance';
-import Workspace, {
-  useDesktopLocation,
-  useDesktopWidth,
-} from './web/desktop/Workspace';
+import Workspace, { useDesktopLocation } from './web/desktop/Workspace';
 const acceptingInvitation = window.location.pathname === '/invite/accept';
 const tenant = {
   TenantTabs: {
@@ -66,10 +70,11 @@ const landlord = {
   },
 };
 function BrowserNavigation() {
+  const navigationTheme = useNavigationTheme();
   const { user, checking, sessionError, refreshSession, showLogin, signOut } =
     useAuth();
   const path = useDesktopLocation();
-  const wide = useDesktopWidth();
+  const { desktop: wide } = useThemePreference();
   const [initialized, setInitialized] = useState(false);
   useEffect(() => {
     if (!checking || user) setInitialized(true);
@@ -117,6 +122,7 @@ function BrowserNavigation() {
   };
   const navigator = (
     <NavigationContainer
+      theme={navigationTheme}
       onStateChange={() =>
         window.dispatchEvent(new Event('leaseguard:navigation'))
       }
@@ -181,20 +187,25 @@ function BrowserNavigation() {
 }
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        {window.location.pathname === '/privacy-policy' ? (
-          <Account path="/privacy-policy">
-            <AccountPrivacy />
-          </Account>
-        ) : acceptingInvitation ? (
-          <Account path="/invite/accept">
-            <InvitationAcceptance />
-          </Account>
-        ) : (
-          <BrowserNavigation />
-        )}
-      </AuthProvider>
-    </SafeAreaProvider>
+    <ThemeProvider>
+      <ThemeBridge />
+      <SafeAreaProvider>
+        <AuthProvider>
+          <NotificationProvider>
+            {window.location.pathname === '/privacy-policy' ? (
+              <Account path="/privacy-policy">
+                <AccountPrivacy />
+              </Account>
+            ) : acceptingInvitation ? (
+              <Account path="/invite/accept">
+                <InvitationAcceptance />
+              </Account>
+            ) : (
+              <BrowserNavigation />
+            )}
+          </NotificationProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </ThemeProvider>
   );
 }

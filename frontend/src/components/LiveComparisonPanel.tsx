@@ -1,4 +1,4 @@
-import { colors } from '../theme/colors';
+import { themedStyles } from '../theme/ThemeProvider';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -27,6 +27,7 @@ import {
  * need their own authorization and data model before multi-user sharing.
  */
 export default function LiveComparisonPanel() {
+  const styles = useStyles();
   const [baseline, setBaseline] = useState<Asset | null>(null);
   const [current, setCurrent] = useState<Asset | null>(null);
   const [room, setRoom] = useState('Living room');
@@ -282,7 +283,7 @@ export default function LiveComparisonPanel() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   panel: {
     borderWidth: 1,
     borderColor: colors.cardBorder,
@@ -322,11 +323,11 @@ const styles = StyleSheet.create({
     minHeight: 52,
     justifyContent: 'center',
     padding: 14,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.primary,
     borderRadius: 14,
     alignItems: 'center',
   },
-  primaryText: { color: colors.white, fontSize: 14, fontWeight: '700' },
+  primaryText: { color: colors.onPrimary, fontSize: 14, fontWeight: '700' },
   disabled: { opacity: 0.5 },
   secondary: {
     minHeight: 44,
@@ -342,4 +343,4 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     gap: 10,
   },
-});
+}));

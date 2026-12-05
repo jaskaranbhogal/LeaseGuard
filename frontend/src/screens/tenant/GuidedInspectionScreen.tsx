@@ -1,13 +1,12 @@
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import { allowGuidedGallery } from '../../utils/guidedCapturePolicy';
 import EvidenceImage from '../../components/EvidenceImage';
-import { layout } from '../../theme/layout';
 import StatusBadge from '../../components/StatusBadge';
 import StateCard from '../../components/StateCard';
 import CameraFrame from '../../components/CameraFrame';
 import ScreenTitle from '../../components/ScreenTitle';
 import PhotoTile from '../../components/PhotoTile';
 import ActionButton from '../../components/ActionButton';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import EvidenceNotes from '../../components/EvidenceNotes';
 import ProgressBar from '../../components/ProgressBar';
@@ -51,6 +50,8 @@ export default function GuidedInspectionScreen({
   route,
   navigation,
 }: NativeStackScreenProps<TenantStackParamList, 'GuidedInspection'>) {
+  const styles = useStyles();
+  const layout = useLayout();
   const id = route.params?.inspectionId;
   const [record, setRecord] = useState<GuidedInspection>();
   const [index, setIndex] = useState(0);
@@ -520,7 +521,7 @@ export default function GuidedInspectionScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   summaryText: { flex: 1, fontSize: 13, color: colors.muted },
@@ -576,4 +577,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
     color: colors.ink,
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import Header from '../../components/Header';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -14,7 +15,6 @@ import Button from '../../components/Button';
 import Input from '../../components/Input';
 import ScreenContainer from '../../components/ScreenContainer';
 import type { AuthStackParamList } from '../../navigation/types';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import { emailError } from '../../utils/validation';
@@ -32,6 +32,7 @@ import { ApiError } from '../../services/api';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 export default function RegisterScreen({ navigation }: Props) {
+  const styles = useStyles();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -291,7 +292,7 @@ export default function RegisterScreen({ navigation }: Props) {
     </ScreenContainer>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { maxWidth: 560, paddingTop: 36, paddingBottom: spacing.xl, gap: 0 },
   brand: {
     marginBottom: 2,
@@ -320,4 +321,4 @@ const styles = StyleSheet.create({
   signIn: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   linkMuted: { color: colors.label, fontSize: 14, textAlign: 'center' },
   link: { color: colors.primary, fontWeight: typography.semibold },
-});
+}));

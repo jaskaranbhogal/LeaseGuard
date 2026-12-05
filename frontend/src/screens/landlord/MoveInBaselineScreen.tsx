@@ -1,10 +1,9 @@
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import EvidenceImage from '../../components/EvidenceImage';
-import { layout } from '../../theme/layout';
 import StateCard from '../../components/StateCard';
 import ScreenTitle from '../../components/ScreenTitle';
 import PhotoTile from '../../components/PhotoTile';
 import { View } from 'react-native';
-import { colors } from '../../theme/colors';
 import EvidenceNotes from '../../components/EvidenceNotes';
 import ProgressBar from '../../components/ProgressBar';
 import React, { useCallback, useState } from 'react';
@@ -44,6 +43,8 @@ export default function MoveInBaselineScreen({
   navigation,
   route,
 }: NativeStackScreenProps<LandlordStackParamList, 'MoveInBaseline'>) {
+  const styles = useStyles();
+  const layout = useLayout();
   const [options, setOptions] = useState<AssignmentOptions>();
   const [unit, setUnit] = useState('');
   const [history, setHistory] = useState<BaselineHistory>();
@@ -478,7 +479,7 @@ export default function MoveInBaselineScreen({
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   reviewTile: { width: '47%', minWidth: 130, flexGrow: 1 },
   reviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   root: { flex: 1, backgroundColor: colors.background },
@@ -497,4 +498,4 @@ const styles = StyleSheet.create({
   stack: { gap: 10 },
   row: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
-});
+}));

@@ -1,3 +1,4 @@
+import { useNotifications } from '../../src/context/NotificationContext';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../../src/context/AuthContext';
 import { HousingReadyContext } from '../../src/components/HousingGate';
@@ -92,18 +93,6 @@ export function useDesktopLocation() {
   return location;
 }
 
-export function useDesktopWidth() {
-  // Keep the selected layout mounted while resizing, including during a draft.
-  const [desktop] = useState(
-    () =>
-      window.matchMedia('(min-width: 760px)').matches ||
-      /^(?:\/landlord\/(?:properties|tenants|inspections|review|documents)|\/tenant\/(?:unit|documents))(?:\/|$)/.test(
-        window.location.pathname,
-      ),
-  );
-  return desktop;
-}
-
 export default function Workspace({
   role,
   path,
@@ -114,6 +103,7 @@ export default function Workspace({
   fallback: ReactNode;
 }) {
   const { user, signOut } = useAuth();
+  const { unread } = useNotifications();
   const action = useAction();
   const housing = useResource(role === 'landlord' ? loadLandlord : loadTenant);
   const base = `/${role}`;
@@ -201,6 +191,7 @@ export default function Workspace({
     >
       <img src={item.icon} alt="" />
       <span>{item.label}</span>
+      {item.path === '/notifications' && unread > 0 && <span className="dw-unread-badge" aria-label={`${unread} unread`}>{unread}</span>}
     </a>
   );
 

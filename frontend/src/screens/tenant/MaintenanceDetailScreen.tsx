@@ -1,5 +1,4 @@
-import { layout } from '../../theme/layout';
-import { colors } from '../../theme/colors';
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +10,8 @@ import { MaintenanceRecord } from '../../components/MaintenanceRecords';
 
 type Props = NativeStackScreenProps<TenantStackParamList, 'MaintenanceDetail'>;
 export default function MaintenanceDetailScreen({ route, navigation }: Props) {
+  const styles = useStyles();
+  const layout = useLayout();
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={layout.content}>
@@ -35,6 +36,6 @@ export default function MaintenanceDetailScreen({ route, navigation }: Props) {
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-});
+}));

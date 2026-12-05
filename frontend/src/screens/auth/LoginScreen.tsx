@@ -1,3 +1,4 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import Header from '../../components/Header';
 import { useRef, useState, type ComponentRef } from 'react';
 import {
@@ -14,7 +15,6 @@ import Button from '../../components/Button';
 import Input from '../../components/Input';
 import ScreenContainer from '../../components/ScreenContainer';
 import type { AuthStackParamList } from '../../navigation/types';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import { emailError } from '../../utils/validation';
@@ -51,6 +51,7 @@ function logSignInFailure(
 }
 
 export default function LoginScreen({ navigation }: Props) {
+  const styles = useStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -371,7 +372,7 @@ export default function LoginScreen({ navigation }: Props) {
     </ScreenContainer>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { maxWidth: 560, paddingTop: 36, paddingBottom: spacing.xl, gap: 0 },
   brand: {
     marginBottom: 2,
@@ -428,4 +429,4 @@ const styles = StyleSheet.create({
   error: { color: colors.error, fontSize: 13, lineHeight: 18, textAlign: 'center' },
   disabled: { opacity: 0.65 },
   linkAccount: { gap: spacing.sm },
-});
+}));

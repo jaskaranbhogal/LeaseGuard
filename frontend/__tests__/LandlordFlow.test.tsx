@@ -257,7 +257,9 @@ it('reviews a verified assignment and creates it through Django', async () => {
   await press('Verified property · 101', form);
   await press('Resident', form);
   await press('Apartment v1', form);
-  await fill(form, { 'Due date': '2027-12-01' });
+  const today = new Date();
+  await press('Choose a date', form);
+  await press(today.toDateString(), form);
   await press('Review assignment', form);
   await press('Confirm assignment', form);
   expect(guided.createAssignment).toHaveBeenCalledWith(
@@ -265,6 +267,7 @@ it('reviews a verified assignment and creates it through Django', async () => {
       unit_id: guidedFixture.unit_id,
       template_id: 'template',
       inspection_type: 'move-in',
+      due_at: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59).toISOString(),
     }),
   );
   expect(navigation.getCurrentRoute()?.name).toBe('AIInspectionReview');

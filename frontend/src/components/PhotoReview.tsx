@@ -1,4 +1,4 @@
-import { colors } from '../theme/colors';
+import { themedStyles, useLayout } from '../theme/ThemeProvider';
 import React, { useEffect, useState } from 'react';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import CameraFrame from './CameraFrame';
@@ -6,7 +6,6 @@ import ActionButton from './ActionButton';
 import EvidenceImage from './EvidenceImage';
 import Field from './Field';
 import ScreenTitle from './ScreenTitle';
-import { layout } from '../theme/layout';
 import { typography } from '../theme/typography';
 import {
   Image,
@@ -36,6 +35,8 @@ export default function PhotoReview({
   baselineUri?: string;
   withNote?: boolean;
 }) {
+  const styles = useStyles();
+  const layout = useLayout();
   const [note, setNote] = useState('');
   useEffect(() => {
     if (asset) setNote('');
@@ -129,7 +130,7 @@ export default function PhotoReview({
     </Modal>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -153,4 +154,4 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   footnote: { fontSize: 12, color: colors.muted, textAlign: 'center' },
-});
+}));

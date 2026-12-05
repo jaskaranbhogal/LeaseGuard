@@ -1,3 +1,4 @@
+import { themedStyles } from '../src/theme/ThemeProvider';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { isSignInWithEmailLink, signInWithEmailLink } from 'firebase/auth';
@@ -9,7 +10,6 @@ import { useAuth } from '../src/context/AuthContext';
 import ScreenContainer from '../src/components/ScreenContainer';
 import FormInput from '../src/components/Field';
 import Button from '../src/components/Button';
-import { colors } from '../src/theme/colors';
 import { spacing } from '../src/theme/spacing';
 import { INTRO, SECTIONS } from '../src/screens/shared/PrivacyPolicyScreen';
 
@@ -33,6 +33,7 @@ if (window.location.pathname === '/invite/accept') {
 }
 
 export default function InvitationAcceptance() {
+  const styles = useStyles();
   const { completeSignIn, signOut, checking } = useAuth();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,6 +43,7 @@ export default function InvitationAcceptance() {
   const [completedUid, setCompletedUid] = useState('');
   const [verified, setVerified] = useState(false);
   const [showPolicy, setShowPolicy] = useState(false);
+  const [readPolicy, setReadPolicy] = useState(false);
   const [switchApproved, setSwitchApproved] = useState(false);
   const existing = webAuth.currentUser;
   const valid = token && isSignInWithEmailLink(webAuth, emailLink);
@@ -84,6 +86,7 @@ export default function InvitationAcceptance() {
     finally {setBusy(false);}
   }
   async function accept() {
+    if (!readPolicy) return;
     setBusy(true); setError('');
     try {
       const firebaseUser = webAuth.currentUser;
@@ -119,7 +122,8 @@ export default function InvitationAcceptance() {
         <Text style={styles.text}>Your email is verified. Accepting links your tenant account to the invited unit. Your existing sign-in methods stay available. If this is your first account, use Forgot password on the sign-in page to set a password before signing in on another device.</Text>
         <Button title={showPolicy ? 'Hide privacy policy' : 'Read privacy policy'} onPress={() => setShowPolicy(!showPolicy)} />
         {showPolicy ? <View style={styles.card}><Text style={styles.text}>{INTRO}</Text>{SECTIONS.map(section => <View key={section.title}><Text style={styles.label}>{section.title}</Text>{[...(section.paragraphs || []), ...(section.bullets || [])].map(p => <Text key={p} style={styles.text}>{p}</Text>)}</View>)}</View> : null}
-        <Button title="Accept invitation and privacy policy" onPress={accept} disabled={busy} />
+        <label><input type="checkbox" checked={readPolicy} onChange={event => setReadPolicy(event.currentTarget.checked)} /> I have read the Privacy Policy.</label>
+        <Button title="Accept invitation and privacy policy" onPress={accept} disabled={busy || !readPolicy} />
       </>}
     </>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -132,11 +136,11 @@ export default function InvitationAcceptance() {
     </aside>
   </div>;
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: {padding: spacing.lg, gap: spacing.md},
   title: {color: colors.ink, fontSize: 28, fontWeight: '700'},
   label: {color: colors.ink, fontSize: 18, fontWeight: '600'},
   text: {color: colors.muted, fontSize: 16, lineHeight: 24},
   error: {color: colors.error, fontSize: 16},
   card: {padding: spacing.md, gap: spacing.md, borderRadius: 20, backgroundColor: colors.white},
-});
+}));

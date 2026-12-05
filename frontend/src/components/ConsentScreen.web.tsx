@@ -50,7 +50,7 @@ export default function ConsentScreen({
               checked={agreed}
               onChange={event => setAgreed(event.currentTarget.checked)}
             />
-            I agree to the privacy and consent policy.
+            I have read the Privacy Policy.
           </label>
           <button
             className="dw-button dw-primary"

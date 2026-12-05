@@ -1,9 +1,9 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import { useNavigation } from '@react-navigation/native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import Header from '../../components/Header';
 import ScreenContainer from '../../components/ScreenContainer';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
@@ -100,6 +100,7 @@ export const SECTIONS: Section[] = [
 ];
 
 export default function PrivacyPolicyScreen() {
+  const styles = useStyles();
   const navigation = useNavigation();
 
   const handleBack = () => {
@@ -145,7 +146,7 @@ export default function PrivacyPolicyScreen() {
 }
 
 // Sizes and spacing mirror SettingsScreen so the screens feel consistent.
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   policySection: { marginTop: 16 },
   policyParagraph: { marginTop: 8 },
   container: {
@@ -199,8 +200,9 @@ const styles = StyleSheet.create({
   bulletText: {
     flex: 1,
   },
-});
+}));
 export function PrivacyPolicyContent() {
+  const styles = useStyles();
   return (
     <View>
       <Text style={styles.sectionTitle} accessibilityRole="header">

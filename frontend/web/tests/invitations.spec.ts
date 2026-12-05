@@ -61,6 +61,7 @@ test(`official email-link authentication and deliberate tenant acceptance${retry
   expect(signIns).toBe(1);
   await page.getByRole('button',{name:'Read privacy policy',exact:true}).click();
   await expect(page.getByText('1. Information we collect',{exact:true})).toBeVisible();
+  await page.getByRole('checkbox', {name: 'I have read the Privacy Policy.'}).check();
   await page.getByRole('button',{name:'Accept invitation and privacy policy',exact:true}).click();
   await expect(page).toHaveURL(/\/tenant\/?$/);
   expect(mutations).toEqual(['role','consent','accept']);

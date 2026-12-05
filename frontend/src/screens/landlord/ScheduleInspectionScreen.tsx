@@ -1,8 +1,8 @@
+import DateField from '../../components/DateField';
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import Field from '../../components/Field';
-import { layout } from '../../theme/layout';
 import ScreenTitle from '../../components/ScreenTitle';
-import { colors } from '../../theme/colors';
-import { inspectionDateError } from '../../utils/landlordValidation';
+import { formatLocalDate, inspectionDateError } from '../../utils/landlordValidation';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +22,8 @@ export default function ScheduleInspectionScreen({
   navigation,
   route,
 }: NativeStackScreenProps<LandlordStackParamList, 'ScheduleInspection'>) {
+  const styles = useStyles();
+  const layout = useLayout();
   const [options, setOptions] = useState<AssignmentOptions>();
   const [unitId, setUnitId] = useState('');
   const [tenantId, setTenantId] = useState('');
@@ -199,9 +201,9 @@ export default function ScheduleInspectionScreen({
               />
             </Section>
 
-            <Field
+            <DateField
               label="Due date"
-              placeholder="YYYY-MM-DD"
+              minimum={formatLocalDate(new Date())}
               value={due}
               onChangeText={setDue}
             />
@@ -360,6 +362,7 @@ function Section({
   title: string;
   children: React.ReactNode;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -377,6 +380,7 @@ function Row({
   value: string;
   last?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <View style={[styles.row, !last && styles.divider]}>
       <Text style={styles.rowLabel}>{label}</Text>
@@ -385,7 +389,7 @@ function Row({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   section: { gap: 8 },
   sectionTitle: {
@@ -437,4 +441,4 @@ const styles = StyleSheet.create({
     color: colors.ink,
     textAlign: 'right',
   },
-});
+}));

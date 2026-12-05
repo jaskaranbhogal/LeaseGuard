@@ -1,7 +1,7 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Icon from './Icon';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 type Props = {
@@ -19,6 +19,7 @@ export default function ScreenTitle({
   right,
   backLabel = 'Back',
 }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.container}>
       <View style={styles.row}>
@@ -45,7 +46,7 @@ export default function ScreenTitle({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { gap: 4 },
   row: {
     flexDirection: 'row',
@@ -70,4 +71,4 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   subtitle: { fontSize: 14, lineHeight: 21, color: colors.muted },
-});
+}));

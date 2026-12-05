@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from '../theme/ThemeProvider';
 import Icon, { type IconName } from './Icon';
 import {
   BottomTabBar,
@@ -5,7 +6,6 @@ import {
 } from '@react-navigation/bottom-tabs';
 import { StyleSheet, View } from 'react-native';
 import type { UserRole } from '../types/user';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 type Props = BottomTabBarProps & { role: UserRole };
@@ -26,6 +26,8 @@ const names: Record<string, IconName> = {
 };
 for (const letter of ['H', 'I', 'T', 'S']) {
   tabIcons[letter] = function TabIcon({ focused }) {
+  const styles = useStyles();
+  const colors = useColors();
     return (
       <View style={[styles.icon, focused && styles.iconActive]}>
         <Icon
@@ -39,6 +41,8 @@ for (const letter of ['H', 'I', 'T', 'S']) {
 }
 
 export default function BottomNavigation({ role, ...props }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const descriptors = Object.fromEntries(
     props.state.routes.map(route => {
       const descriptor = props.descriptors[route.key];
@@ -49,8 +53,8 @@ export default function BottomNavigation({ role, ...props }: Props) {
           ...descriptor,
           options: {
             ...descriptor.options,
-            tabBarActiveTintColor: colors.actionBlue,
-            tabBarInactiveTintColor: colors.textSecondary,
+            tabBarActiveTintColor: colors.navigation === colors.surface ? colors.actionBlue : colors.navigationText,
+            tabBarInactiveTintColor: colors.navigation === colors.surface ? colors.textSecondary : colors.navigationText,
             tabBarLabelStyle: styles.label,
             tabBarStyle: styles.bar,
             tabBarIcon: tabIcons[letter],
@@ -62,9 +66,9 @@ export default function BottomNavigation({ role, ...props }: Props) {
   return <BottomTabBar {...props} descriptors={descriptors} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   bar: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.navigation,
     borderTopColor: colors.border,
     paddingTop: 8,
   },
@@ -78,4 +82,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconActive: { backgroundColor: colors.brandSoft },
-});
+}));

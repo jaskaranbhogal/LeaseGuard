@@ -1,6 +1,6 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Icon from './Icon';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 type Props = {
@@ -10,10 +10,11 @@ type Props = {
 };
 
 export default function Toast({ title, detail, onDismiss }: Props) {
+  const styles = useStyles();
   return (
     <View accessibilityRole="alert" style={styles.toast}>
       <View style={styles.check}>
-        <Icon name="check" size={14} color={colors.white} strokeWidth={3} />
+        <Icon name="check" size={14} color="#FFFFFF" strokeWidth={3} />
       </View>
       <View style={styles.text}>
         <Text style={styles.title}>{title}</Text>
@@ -35,7 +36,7 @@ export default function Toast({ title, detail, onDismiss }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   toast: {
     position: 'absolute',
     left: 16,
@@ -63,7 +64,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: { flex: 1, minWidth: 0, gap: 2, paddingVertical: 10 },
-  title: { fontSize: 13, fontWeight: typography.semibold, color: colors.white },
+  title: { fontSize: 13, fontWeight: typography.semibold, color: '#FFFFFF' },
   detail: { fontSize: 12, color: '#CBD5E1' },
   dismiss: { paddingVertical: 14, paddingHorizontal: 8 },
   dismissText: {
@@ -71,4 +72,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
     color: '#A9C2FF',
   },
-});
+}));

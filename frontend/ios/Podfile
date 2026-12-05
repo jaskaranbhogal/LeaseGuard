@@ -55,7 +55,8 @@ target 'frontend' do
       if [
         'PromisesSwift-Promises_Privacy',
         'PromisesObjC-FBLPromises_Privacy',
-        'GoogleUtilities-GoogleUtilities_Privacy'
+        'GoogleUtilities-GoogleUtilities_Privacy',
+        'RNCAsyncStorage-RNCAsyncStorage_resources'
       ].include?(target.name)
         target.build_configurations.each do |config|
           config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = min_ios_version_supported

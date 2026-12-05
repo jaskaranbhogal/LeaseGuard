@@ -1016,7 +1016,7 @@ test('website consent gates dashboard access until acknowledgment is saved', asy
   await expect(page.getByText(/are stored privately/)).toBeVisible();
   await page
     .getByRole('checkbox', {
-      name: 'I agree to the privacy and consent policy.',
+      name: 'I have read the Privacy Policy.',
     })
     .check();
   await accept.click();
@@ -1026,4 +1026,68 @@ test('website consent gates dashboard access until acknowledgment is saved', asy
   await expect(
     page.getByRole('heading', { name: 'Home', exact: true }),
   ).toBeVisible();
+});
+
+test('desktop and mobile store independent available themes', async ({ page }, info) => {
+  await fixtureLogin(page, 'landlord', true);
+  await page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('radio', { name: 'Website' })).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  if (info.project.name === 'chromium') await page.screenshot({path: info.outputPath('desktop-dark.png')});
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('radio', { name: 'Original' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  if (info.project.name === 'chromium') await page.screenshot({path: info.outputPath('mobile-dark.png')});
+  await page.getByRole('radio', { name: 'Website' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'website');
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Website' })).toHaveAttribute('aria-checked', 'true');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('desktop profile saves the name and reloads the updated account', async ({ page }) => {
+  await fixtureLogin(page, 'tenant', true);
+  let name = 'Web Fixture';
+  await page.route('**/api/auth/**', async route => {
+    if (route.request().url().endsWith('/profile/')) {
+      expect(route.request().postDataJSON()).toEqual({ name: 'Updated Tenant', userId: 'aaaaaaaaaaaaaaaaaaaaaaaa' });
+      name = 'Updated Tenant';
+    }
+    await route.fulfill({ json: { user: { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', email: 'tenant@example.invalid', name, role: 'tenant' } } });
+  });
+  await page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('textbox', { name: 'Full name' }).fill('Updated Tenant');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Profile saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Full name' })).toHaveValue('Updated Tenant');
+});
+
+test('opening a notification persists read status and clears the badge', async ({ page }) => {
+  await fixtureLogin(page, 'landlord', true);
+  let read = false;
+  await page.route('**/api/guided-inspections/notifications/**', async route => {
+    if (route.request().method() === 'POST') {
+      expect(route.request().postDataJSON()).toEqual({ id: 'fixture-notification' });
+      read = true;
+    }
+    await route.fulfill({ json: {
+      unread_count: read ? 0 : 1,
+      notifications: [{ id: 'fixture-notification', inspection_id: '', message: 'Fixture notification', read, created_at: '2026-12-01T12:00:00Z' }],
+    } });
+  });
+  await page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Notifications' }).click();
+  await expect(page.getByLabel('1 unread')).toBeVisible();
+  await page.getByRole('button', { name: /Fixture notification/ }).click();
+  await expect(page.getByLabel('1 unread')).toHaveCount(0);
+  await expect.poll(() => read).toBe(true);
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Fixture notification/ })).toBeVisible();
+  await expect(page.getByLabel('1 unread')).toHaveCount(0);
 });

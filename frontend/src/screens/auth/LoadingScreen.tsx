@@ -1,3 +1,4 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import logo from '../../assets/logoSource';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -9,10 +10,10 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../../theme/colors';
 
 type Props = { onReady: () => void };
 export default function LoadingScreen({ onReady }: Props) {
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const logoWidth = Math.min(width - 48, 330);
   const [logoReady, setLogoReady] = useState(false);
@@ -69,7 +70,7 @@ export default function LoadingScreen({ onReady }: Props) {
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -98,4 +99,4 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   progress: { height: '100%', backgroundColor: colors.progress },
-});
+}));

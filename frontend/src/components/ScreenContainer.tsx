@@ -1,3 +1,4 @@
+import { themedStyles, useLayout } from '../theme/ThemeProvider';
 import type { PropsWithChildren } from 'react';
 import {
   KeyboardAvoidingView,
@@ -9,13 +10,13 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
 
 export default function ScreenContainer({
   children,
   style,
 }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  const styles = useStyles();
+  const layout = useLayout();
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
@@ -38,9 +39,9 @@ export default function ScreenContainer({
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center' },
   content: { flexGrow: 1 },
-});
+}));

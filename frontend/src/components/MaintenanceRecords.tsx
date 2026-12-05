@@ -1,5 +1,5 @@
+import { themedStyles, useLayout } from '../theme/ThemeProvider';
 import Image from './PrivateImage';
-import { colors } from '../theme/colors';
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -7,7 +7,6 @@ import * as api from '../services/maintenanceService';
 import Button from './Button';
 import StateCard from './StateCard';
 import StatusBadge from './StatusBadge';
-import { layout } from '../theme/layout';
 import { typography } from '../theme/typography';
 
 export function MaintenanceRecords({
@@ -19,6 +18,8 @@ export function MaintenanceRecords({
   onResume?: (id: string) => void;
   showTitle?: boolean;
 }) {
+  const styles = useStyles();
+  const layout = useLayout();
   const [records, setRecords] = useState<api.MaintenanceRequest[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -136,6 +137,8 @@ export function MaintenanceRecord({
   landlord?: boolean;
   onResume?: () => void;
 }) {
+  const styles = useStyles();
+  const layout = useLayout();
   const [record, setRecord] = useState<api.MaintenanceRequest>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -336,6 +339,7 @@ function formatDate(value: string) {
 }
 
 function PrivatePhoto({ uri, index }: { uri: string; index: number }) {
+  const styles = useStyles();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   return (
@@ -363,7 +367,7 @@ function PrivatePhoto({ uri, index }: { uri: string; index: number }) {
     </View>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   photoRetry: { minHeight: 44, justifyContent: 'center' },
   list: { gap: 12 },
   listTitle: { fontSize: 16, fontWeight: typography.bold, color: colors.ink },
@@ -457,9 +461,9 @@ const styles = StyleSheet.create({
   },
   dotDone: { borderColor: colors.brand, backgroundColor: colors.brand },
   dotCurrent: { borderColor: colors.brand },
-  dotMark: { fontSize: 12, fontWeight: typography.bold, color: colors.white },
+  dotMark: { fontSize: 12, fontWeight: typography.bold, color: colors.onPrimary },
   stepText: { fontSize: 15, color: colors.muted },
   stepTextOn: { color: colors.ink, fontWeight: typography.medium },
   activityDate: { width: 96, fontSize: 13, color: colors.muted },
   activityText: { flex: 1, fontSize: 14, color: colors.ink },
-});
+}));

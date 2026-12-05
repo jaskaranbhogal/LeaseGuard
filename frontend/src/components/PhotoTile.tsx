@@ -1,3 +1,4 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import {
   Pressable,
   StyleSheet,
@@ -7,7 +8,6 @@ import {
   type ViewStyle,
 } from 'react-native';
 import EvidenceImage from './EvidenceImage';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 type Props = {
@@ -27,6 +27,7 @@ export default function PhotoTile({
   retakeLabel = 'Retake',
   style,
 }: Props) {
+  const styles = useStyles();
   return (
     <View style={[styles.tile, style]}>
       <View style={styles.photo}>
@@ -56,7 +57,7 @@ export default function PhotoTile({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   tile: {
     width: '100%',
     gap: 8,
@@ -90,4 +91,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
     color: colors.brand,
   },
-});
+}));
