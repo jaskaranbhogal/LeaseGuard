@@ -39,6 +39,8 @@ Property/unit setup, tenant invitations, durable consent, and in-person appointm
 
 **Original Sprint 0 scope:** Screens for properties, inspections, maintenance, and history were prototypes; completing a screen does not complete its full user story. Details and priorities are tracked on the [project board](https://github.com/users/jaskaranbhogal/projects/1/views/1). The initial backlog and acceptance criteria are in [USER_STORIES.md](USER_STORIES.md).
 
+See [Google Maps setup and review](docs/GOOGLE_MAPS.md) for credential restrictions, platform configuration and local review steps.
+
 ## Sprint 3 — Maintenance workflow
 
 Tenants with verified unit assignments can save drafts, review camera/gallery
