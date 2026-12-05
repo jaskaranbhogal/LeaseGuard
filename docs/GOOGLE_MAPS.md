@@ -19,6 +19,28 @@ Review quotas per API and set budget alerts before enabling production traffic. 
 4. Sign in as a landlord, use Add property, choose a suggested address and save the first unit. On mobile open View all properties and switch to Map view. On desktop open Properties, search, select a card and select its marker. For an older rental use Edit property, type in Street address, select the correct suggestion, verify the fields and save.
 5. Submit a tenant maintenance request with a description and zero or more photos. As the managing landlord open the request and Find professionals, select a category and radius, and choose Search nearby. Desktop Activity displays saved status events. The app requests no device location for these flows.
 
+## Native development keys on macOS
+
+Create two private files outside the checkout. The following commands preserve existing contents.
+
+```sh
+mkdir -p "$HOME/.config/leaseguard"
+(umask 077 && touch "$HOME/.config/leaseguard/maps-ios.xcconfig" "$HOME/.config/leaseguard/maps-android.key")
+chmod 600 "$HOME/.config/leaseguard/maps-ios.xcconfig" "$HOME/.config/leaseguard/maps-android.key"
+```
+
+Open the files in a local editor. In `maps-ios.xcconfig`, enter `GOOGLE_MAPS_IOS_KEY = ` followed by the iOS key. In `maps-android.key`, enter only the Android key on one line. Use the following commands from `frontend` for debug builds. Xcode reads the additional settings file alongside the existing CocoaPods configuration. Gradle reads the Android key from its process environment.
+
+```sh
+xcodebuild -quiet -workspace ios/frontend.xcworkspace -scheme frontend \
+  -configuration Debug -destination 'generic/platform=iOS Simulator' \
+  -xcconfig "$HOME/.config/leaseguard/maps-ios.xcconfig" build
+
+(cd android && GOOGLE_MAPS_ANDROID_KEY="$(cat "$HOME/.config/leaseguard/maps-android.key")" ./gradlew :app:assembleDebug)
+```
+
+For a physical phone using the mobile website, authorize the exact HTTPS development origin (including its port, followed by `/*`) on the development **browser** key. The website and its installed PWA share this restriction. Use a locally trusted certificate for the Mac's current LAN address. The server-side Places key uses the Mac's public outbound address.
+
 ## Hosted backend review from port 5173
 
 From this branch's frontend directory, run:
