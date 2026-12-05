@@ -1,5 +1,5 @@
 import ThemeChoices from '../../components/ThemeChoices';
-import { themedStyles, useColors } from '../../theme/ThemeProvider';
+import { themedStyles, useColors, useThemePreference } from '../../theme/ThemeProvider';
 import Button from '../../components/Button';
 import Header from '../../components/Header';
 import ScreenContainer from '../../components/ScreenContainer';
@@ -7,6 +7,7 @@ import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import React, { useState } from 'react';
 import {
+  Platform,
   StyleSheet,
   Text,
   View,
@@ -48,6 +49,8 @@ export default function SettingsScreen({
 }: SettingsScreenProps) {
   const styles = useStyles();
   const colors = useColors();
+  const { selected } = useThemePreference();
+  const webThumb = Platform.OS === 'web' && selected !== 'original' ? { activeThumbColor: '#FFFFFF' } : {};
   const { signOut } = useAuth();
   const request = useAuthRequest();
 
@@ -97,6 +100,7 @@ export default function SettingsScreen({
             false: SWITCH_OFF,
             true: colors.primary,
           }}
+          {...webThumb}
           thumbColor="#FFFFFF"
           ios_backgroundColor={SWITCH_OFF}
         />
@@ -113,6 +117,7 @@ export default function SettingsScreen({
             false: SWITCH_OFF,
             true: colors.primary,
           }}
+          {...webThumb}
           thumbColor="#FFFFFF"
           ios_backgroundColor={SWITCH_OFF}
         />
@@ -129,6 +134,7 @@ export default function SettingsScreen({
             false: SWITCH_OFF,
             true: colors.primary,
           }}
+          {...webThumb}
           thumbColor="#FFFFFF"
           ios_backgroundColor={SWITCH_OFF}
         />
