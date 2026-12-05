@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Field from '../components/Field';
 import { authPost } from '../services/api';
-import { colors } from '../theme/colors';
+import { themedStyles, useColors } from '../theme/ThemeProvider';
 import type { Address, Attribution } from './types';
 
 type Suggestion = { placeId: string; text: { text: string } };
@@ -18,6 +18,8 @@ export default function AddressFields({
   value: Address;
   change: (a: Address) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [query, setQuery] = useState('');
   const [options, setOptions] = useState<Suggestion[]>([]);
   const [notice, setNotice] = useState('');
@@ -153,10 +155,12 @@ export default function AddressFields({
   );
 }
 
-const styles = StyleSheet.create({
-  fields: { gap: 10 },
-  suggestion: { color: colors.brand, paddingVertical: 8 },
-  row: { flexDirection: 'row', gap: 12 },
-  state: { flex: 1 },
-  zip: { flex: 2 },
-});
+const useStyles = themedStyles(colors =>
+  StyleSheet.create({
+    fields: { gap: 10 },
+    suggestion: { color: colors.brand, paddingVertical: 8 },
+    row: { flexDirection: 'row', gap: 12 },
+    state: { flex: 1 },
+    zip: { flex: 2 },
+  }),
+);

@@ -78,7 +78,7 @@ export default function AddPropertyScreen({ navigation, route }: Props) {
         </Text>
       )}
       {existingProperty ? (
-        <Text>{existingProperty.street}</Text>
+        <Text style={layout.body}>{existingProperty.street}</Text>
       ) : (
         <AddressFields value={address} change={setAddress} />
       )}

@@ -3,7 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { MapsEnabled } from './MapsEnabled';
 import type { MapProps } from './types';
-import { colors } from '../theme/colors';
+import {
+  themedStyles,
+  useColors,
+  useThemePreference,
+} from '../theme/ThemeProvider';
 
 export default function RentalMap({
   pins,
@@ -11,6 +15,9 @@ export default function RentalMap({
   onSelect,
   searchArea,
 }: MapProps) {
+  const colors = useColors();
+  const { selected: theme } = useThemePreference();
+  const styles = useStyles();
   const enabled = useContext(MapsEnabled);
   const map = useRef<MapView>(null);
   const [ready, setReady] = useState(false);
@@ -75,6 +82,7 @@ export default function RentalMap({
       <MapView
         ref={map}
         provider={PROVIDER_GOOGLE}
+        userInterfaceStyle={theme === 'dark' ? 'dark' : 'light'}
         style={styles.map}
         showsUserLocation={false}
         showsMyLocationButton={false}
@@ -105,7 +113,9 @@ export default function RentalMap({
   );
 }
 
-const styles = StyleSheet.create({
-  message: { color: colors.muted, padding: 16 },
-  map: { height: 350, width: '100%' },
-});
+const useStyles = themedStyles(colors =>
+  StyleSheet.create({
+    message: { color: colors.muted, padding: 16 },
+    map: { height: 350, width: '100%' },
+  }),
+);

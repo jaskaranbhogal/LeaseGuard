@@ -1,6 +1,7 @@
 /// <reference types="google.maps" />
 import { useEffect, useRef, useState } from 'react';
 import type { MapProps } from './types';
+import { useThemePreference } from '../theme/ThemeProvider';
 import './rentalMap.css';
 
 let loading: Promise<void> | undefined;
@@ -50,6 +51,7 @@ export default function RentalMap({
   onSelect,
   searchArea,
 }: MapProps) {
+  const { palette, selected: theme } = useThemePreference();
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map>();
   const [error, setError] = useState(false);
@@ -72,6 +74,7 @@ export default function RentalMap({
                 mapTypeControl: false,
                 streetViewControl: false,
                 fullscreenControl: true,
+                colorScheme: theme === 'dark' ? 'DARK' : 'LIGHT',
               }),
             );
         })
@@ -80,18 +83,27 @@ export default function RentalMap({
       active = false;
       window.removeEventListener('leaseguard-map-auth-error', failed);
     };
-  }, [hasPins, retry]); // Keep a single map while the result set changes.
+  }, [hasPins, retry, theme]); // Keep a single map while the result set changes.
   useEffect(() => {
     if (!map || !pins.length) return;
     const bounds = new google.maps.LatLngBounds();
     const markers = pins.map(p => {
       const position = { lat: p.latitude, lng: p.longitude };
       bounds.extend(position);
+      const color = p.id === selected ? palette.brand : palette.navy;
       const marker = new google.maps.Marker({
         position,
         map,
         title: p.title,
-        label: p.id === selected ? '✓' : undefined,
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          fillColor: color,
+          fillOpacity: 1,
+          strokeColor: palette.surface,
+          strokeOpacity: 1,
+          strokeWeight: 2,
+          scale: p.id === selected ? 10 : 7,
+        },
       });
       marker.addListener('click', () => select.current(p.id));
       return marker;
@@ -105,6 +117,8 @@ export default function RentalMap({
           lng: searchArea.center.longitude,
         },
         radius: searchArea.miles * 1609.344,
+        fillColor: palette.brand,
+        strokeColor: palette.brand,
         fillOpacity: 0.06,
         strokeOpacity: 0.45,
         strokeWeight: 1,
@@ -124,11 +138,11 @@ export default function RentalMap({
         m.setMap(null);
       });
     };
-  }, [pins, selected, map, searchArea]);
+  }, [pins, selected, map, searchArea, palette]);
   return (
     <div className="rental-map">
       {(!pins.length || error || !import.meta.env.VITE_GOOGLE_MAPS_KEY) && (
-        <p role="status">
+        <p className="rental-map-status" role="status">
           {!pins.length
             ? 'No confirmed locations to display.'
             : 'Google Maps is unavailable.'}{' '}

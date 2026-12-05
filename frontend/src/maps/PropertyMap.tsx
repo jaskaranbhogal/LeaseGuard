@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useColors } from '../theme/ThemeProvider';
 import type { Property } from '../types/housing';
 import type { Pin, Point } from './types';
 import RentalMap from './RentalMap';
@@ -14,6 +15,7 @@ export default function PropertyMap({
   selected: string;
   onSelect: (id: string) => void;
 }) {
+  const colors = useColors();
   const [pins, setPins] = useState<Pin[]>([]);
   const [notice, setNotice] = useState('');
   const key = JSON.stringify(
@@ -53,12 +55,16 @@ export default function PropertyMap({
     <View>
       <RentalMap pins={pins} selected={selected} onSelect={onSelect} />
       {properties.some(p => !p.placeId) && (
-        <Text>
+        <Text style={{ color: colors.muted }}>
           Choose an address suggestion in Edit property to place an unconfirmed
           property on the map.
         </Text>
       )}
-      {!!notice && <Text accessibilityRole="alert">{notice}</Text>}
+      {!!notice && (
+        <Text accessibilityRole="alert" style={{ color: colors.error }}>
+          {notice}
+        </Text>
+      )}
     </View>
   );
 }

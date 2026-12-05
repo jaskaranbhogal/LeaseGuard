@@ -14,14 +14,15 @@ import ScreenTitle from '../../components/ScreenTitle';
 import AddressFields from '../../maps/AddressFields';
 import PropertyMap from '../../maps/PropertyMap';
 import { emptyAddress } from '../../maps/types';
-import { colors } from '../../theme/colors';
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import { authPost } from '../../services/api';
-import { layout } from '../../theme/layout';
 
 export function EditProperty({
   route,
   navigation,
 }: NativeStackScreenProps<LandlordStackParamList, 'EditProperty'>) {
+  const layout = useLayout();
+  const styles = useStyles();
   const { properties, refresh } = useLandlordDemo();
   const property = properties.find(p => p.id === route.params.propertyId);
   const [address, change] = useState({
@@ -55,7 +56,11 @@ export function EditProperty({
     <ScreenContainer style={layout.content}>
       <ScreenTitle title="Edit property" onBack={navigation.goBack} />
       <AddressFields value={address} change={change} />
-      {!!error && <Text>{error}</Text>}
+      {!!error && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      )}
       <Button
         title="Save property"
         onPress={save}
@@ -67,6 +72,8 @@ export function EditProperty({
 export default function PropertiesScreen({
   navigation,
 }: NativeStackScreenProps<LandlordStackParamList, 'Properties'>) {
+  const layout = useLayout();
+  const styles = useStyles();
   useRefreshProperties();
   const { properties, error } = useLandlordDemo();
   const [map, setMap] = useState(false);
@@ -112,9 +119,13 @@ export default function PropertiesScreen({
         ))}
       </View>
       {!!(error || linkError) && (
-        <Text accessibilityRole="alert">{error || linkError}</Text>
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error || linkError}
+        </Text>
       )}
-      {!visible.length && <Text>No matching properties.</Text>}
+      {!visible.length && (
+        <Text style={styles.meta}>No matching properties.</Text>
+      )}
       {map && (
         <PropertyMap
           properties={visible}
@@ -158,7 +169,7 @@ export default function PropertiesScreen({
                         .filter(Boolean)
                         .join(' · ')}
                     </Text>
-                    <Text>
+                    <Text style={styles.meta}>
                       {u.tenant?.status === 'joined'
                         ? u.tenant.name || u.tenant.email
                         : 'Vacant'}
@@ -210,17 +221,20 @@ export default function PropertiesScreen({
     </ScreenContainer>
   );
 }
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  flex: { flex: 1 },
-  street: { fontSize: 17, fontWeight: '600', color: colors.ink },
-  unitName: { fontSize: 14, fontWeight: '600', color: colors.ink },
-  meta: { fontSize: 13, color: colors.muted },
-  unit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderColor: colors.divider,
-  },
-});
+const useStyles = themedStyles(colors =>
+  StyleSheet.create({
+    error: { color: colors.error },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    flex: { flex: 1 },
+    street: { fontSize: 17, fontWeight: '600', color: colors.ink },
+    unitName: { fontSize: 14, fontWeight: '600', color: colors.ink },
+    meta: { fontSize: 13, color: colors.muted },
+    unit: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingTop: 8,
+      borderTopWidth: 1,
+      borderColor: colors.divider,
+    },
+  }),
+);
