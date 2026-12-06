@@ -1,5 +1,5 @@
 {
-  "buildCommand": "if [ \"$VERCEL_ENV\" = preview ] && [ \"$VERCEL_GIT_COMMIT_REF\" = feature/inspection-reports-history ]; then VITE_LEASEGUARD_REMOTE_PREVIEW=true VITE_API_BASE_URL=https://sacrifice-remix-anybody-cookie.trycloudflare.com/api npm run build:web; else npm run build:web; fi",
+  "buildCommand": "npm run build:web",
   "outputDirectory": "dist",
   "rewrites": [
     {

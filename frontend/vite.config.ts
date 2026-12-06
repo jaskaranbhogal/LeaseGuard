@@ -4,12 +4,20 @@ import { defineConfig } from 'vite';
 import path from 'node:path';
 import firebaseConfig from './web/firebase.config.json';
 
+const inspectionPreview =
+  process.env.VERCEL_ENV === 'preview' &&
+  process.env.VERCEL_GIT_COMMIT_REF === 'feature/inspection-reports-history';
+
+if (inspectionPreview) {
+  process.env.VITE_LEASEGUARD_REMOTE_PREVIEW = 'true';
+  process.env.VITE_API_BASE_URL = 'https://sacrifice-remix-anybody-cookie.trycloudflare.com/api';
+}
+
 if (process.env.VITE_LEASEGUARD_REMOTE_PREVIEW === 'true') {
   const project = process.env.VITE_FIREBASE_PROJECT_ID || firebaseConfig.projectId;
   const authDomain = process.env.VITE_FIREBASE_AUTH_DOMAIN || firebaseConfig.authDomain;
   if (
-    process.env.VERCEL_ENV !== 'preview' ||
-    process.env.VERCEL_GIT_COMMIT_REF !== 'feature/inspection-reports-history' ||
+    !inspectionPreview ||
     !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/api$/.test(process.env.VITE_API_BASE_URL || '') ||
     !/^[a-z][a-z0-9-]+$/.test(project) ||
     authDomain !== `${project}.firebaseapp.com` ||
