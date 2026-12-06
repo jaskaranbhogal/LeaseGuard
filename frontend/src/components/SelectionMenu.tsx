@@ -48,6 +48,7 @@ export default function SelectionMenu<T extends string>({
               accessibilityRole="radio"
               accessibilityLabel={option.label}
               accessibilityState={{ checked: value === option.value }}
+              aria-checked={value === option.value}
               style={[
                 styles.option,
                 option.inset && styles.inset,

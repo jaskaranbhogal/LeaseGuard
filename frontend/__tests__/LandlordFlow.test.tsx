@@ -202,11 +202,11 @@ it.each([landlord, tenant])(
     expect(bar.props.state.routes.map((r: { name: string }) => r.name)).toEqual(
       user.role === 'landlord'
         ? ['HomeStack', 'History', 'Settings']
-        : ['Home', 'Inspections', 'Settings'],
+        : ['Home', 'Inspections', 'History', 'Settings'],
     );
     expect(bar.props.state.index).toBe(0);
     await press('Settings');
-    expect(app.root.findByType(BottomNavigation).props.state.index).toBe(2);
+    expect(app.root.findByType(BottomNavigation).props.state.index).toBe(user.role === 'landlord' ? 2 : 3);
     const settings = app.root.findByType(SettingsScreen);
     expect(settings.findByType(Header).props.onBack).toBeUndefined();
     expect(settings.findAllByType(BackButton)).toHaveLength(0);
@@ -307,6 +307,7 @@ it('shows stored photos side by side and saves a human decision', async () => {
     comparisons: [{ ...record.comparisons[0], decision: 'confirmed' }],
   });
   await mount();
+  await press('Inspections');
   await press('Open move-in inspection');
   const screen = app.root.findByType(AIInspectionReviewScreen);
   expect(screen.findAllByType(Image)).toHaveLength(2);
@@ -694,6 +695,7 @@ it('allows a confirmed finding to be resolved after final review', async () => {
   jest.mocked(guided.getGuided).mockResolvedValue(record);
   jest.mocked(guided.guidedAction).mockResolvedValue(record);
   await mount();
+  await press('Inspections');
   await press('Open move-in inspection');
   await press('Mark resolved');
   expect(guided.guidedAction).toHaveBeenCalledWith(record, 'decision', {
@@ -734,6 +736,7 @@ it('records an individual finding decision using its saved result index', async 
     ],
   });
   await mount();
+  await press('Inspections');
   await press('Open move-in inspection');
   await press('Finding 1: confirmed');
   expect(guided.guidedAction).toHaveBeenCalledWith(record, 'decision', {

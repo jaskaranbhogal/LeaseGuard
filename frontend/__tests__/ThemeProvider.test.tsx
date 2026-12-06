@@ -15,11 +15,11 @@ it('restores the native preference before rendering and immediately applies a ne
   await act(async () => { app = create(<ThemeProvider><Probe /></ThemeProvider>); });
   expect(JSON.stringify(app.toJSON())).toContain('#101722');
   await act(async () => app.root.findByProps({ accessibilityLabel: 'Theme' }).props.onPress());
-  expect(JSON.stringify(app.toJSON())).toContain('#F3F6F8');
+  expect(JSON.stringify(app.toJSON())).toContain('#F5FAF8');
   expect(AsyncStorage.setItem).toHaveBeenLastCalledWith('leaseguard.mobileTheme', 'website');
   await act(async () => app.unmount());
   jest.mocked(AsyncStorage.getItem).mockResolvedValueOnce('website');
   await act(async () => { app = create(<ThemeProvider><Probe /></ThemeProvider>); });
-  expect(JSON.stringify(app.toJSON())).toContain('#F3F6F8');
+  expect(JSON.stringify(app.toJSON())).toContain('#F5FAF8');
   await act(async () => app.unmount());
 });

@@ -72,6 +72,9 @@ import type { MaintenanceRequestId } from '../src/types/maintenance';
 jest.mock('../src/services/authService');
 jest.mock('../src/services/guidedInspectionService');
 jest.mock('../src/services/maintenanceService');
+jest.mock('../src/services/documentService', () => ({
+  listDocuments: jest.fn(async () => ({ documents: [], next: null })),
+}));
 const savedRequest: maintenance.MaintenanceRequest = {
   id: 'a'.repeat(32),
   unit_id: 'b'.repeat(24),
