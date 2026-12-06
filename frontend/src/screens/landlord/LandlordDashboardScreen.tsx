@@ -82,7 +82,7 @@ export default function LandlordDashboardScreen({ navigation }: Props) {
   const { properties, error, toast, dismissToast } =
     useLandlordDemo();
   useRefreshProperties();
-  const name = user?.name?.trim() || user?.email || 'there';
+  const name = user?.name?.trim().split(/\s+/)[0] || user?.email.split('@')[0] || 'there';
   const units = properties.flatMap(property =>
     property.units.map(unit => ({ property, unit })),
   );

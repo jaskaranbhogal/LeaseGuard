@@ -109,10 +109,8 @@ export default function TenantDashboardScreen({ navigation }: Props) {
             <Icon name="home" size={20} color={colors.brand} />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.unitTitle}>
-              {`${unit.street} • Unit ${unit.unit}`}
-            </Text>
-            <Text style={styles.meta}>View move-in baseline</Text>
+            <Text style={styles.unitTitle}>Move-in baseline</Text>
+            <Text style={styles.meta}>View approved photos</Text>
           </View>
           <Icon name="chevron" size={18} color={colors.muted} />
         </Pressable>

@@ -5,6 +5,7 @@ import {
   type BottomTabBarProps,
 } from '@react-navigation/bottom-tabs';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { UserRole } from '../types/user';
 import { typography } from '../theme/typography';
 
@@ -43,6 +44,7 @@ for (const letter of ['H', 'I', 'T', 'S']) {
 export default function BottomNavigation({ role, ...props }: Props) {
   const colors = useColors();
   const styles = useStyles();
+  const { bottom } = useSafeAreaInsets();
   const descriptors = Object.fromEntries(
     props.state.routes.map(route => {
       const descriptor = props.descriptors[route.key];
@@ -56,7 +58,7 @@ export default function BottomNavigation({ role, ...props }: Props) {
             tabBarActiveTintColor: colors.navigation === colors.surface ? colors.actionBlue : colors.navigationText,
             tabBarInactiveTintColor: colors.navigation === colors.surface ? colors.textSecondary : colors.navigationText,
             tabBarLabelStyle: styles.label,
-            tabBarStyle: styles.bar,
+            tabBarStyle: [styles.bar, { height: 68 + bottom }],
             tabBarIcon: tabIcons[letter],
           },
         },
