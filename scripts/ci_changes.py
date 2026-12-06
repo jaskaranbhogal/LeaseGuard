@@ -29,7 +29,7 @@ def classify(paths):
             selected.update(frontend=True, ios=True)
         elif path.startswith('frontend/android/'):
             selected.update(frontend=True, android=True)
-        elif path.startswith('frontend/web/') or path.endswith(('.web.ts', '.web.tsx')) or path in {'frontend/vite.config.ts', 'frontend/tsconfig.web.json', 'frontend/App.web.tsx', 'frontend/vercel.json'}:
+        elif path.startswith('frontend/web/') or path.endswith(('.web.ts', '.web.tsx')) or path in {'frontend/vite.config.ts', 'frontend/tsconfig.web.json', 'frontend/App.web.tsx', 'frontend/vercel.json', 'frontend/vercel.mjs'}:
             selected['web'] = True
         elif path.startswith('frontend/'):
             selected.update(frontend=True, ios=True, android=True, web=True)

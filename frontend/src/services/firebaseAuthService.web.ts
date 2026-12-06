@@ -21,6 +21,12 @@ function configured() {
       'Firebase web configuration is missing. Contact the LeaseGuard team.',
     );
 }
+
+function accountEmailEnabled() {
+  if (import.meta.env.VITE_LEASEGUARD_REMOTE_PREVIEW === 'true') {
+    throw new AuthFlowError('This preview uses assigned test accounts and does not send email.');
+  }
+}
 export class GoogleAccountConflictError extends AuthFlowError {
   constructor(
     public readonly credential: AuthCredential,
@@ -45,6 +51,7 @@ export async function registerWithEmail(
   password: string,
   displayName: string,
 ) {
+  accountEmailEnabled();
   configured();
   const { user } = await createUserWithEmailAndPassword(
     webAuth,
@@ -68,10 +75,12 @@ export async function registerWithEmail(
   return { user, profileUpdated, verificationSent };
 }
 export async function sendPasswordReset(email: string) {
+  accountEmailEnabled();
   configured();
   await sendPasswordResetEmail(webAuth, email.trim());
 }
 export async function resendVerificationEmail() {
+  accountEmailEnabled();
   const user = currentFirebaseUser();
   if (!user || user.emailVerified)
     throw new AuthFlowError(
