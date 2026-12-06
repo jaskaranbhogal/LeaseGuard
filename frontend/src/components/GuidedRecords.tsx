@@ -50,26 +50,16 @@ export default function GuidedRecords({
   );
   return (
     <View style={styles.list}>
-      <View style={styles.headerRow}>
-        {showTitle ? (
-          <Text style={styles.title}>Photo inspections</Text>
-        ) : (
-          <View />
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Refresh inspections"
-          disabled={loading}
-          onPress={() => load()}
-          hitSlop={8}
-        >
-          <Text style={styles.link}>Refresh</Text>
-        </Pressable>
-      </View>
+      {showTitle && <Text style={styles.title}>Photo inspections</Text>}
       {!!error && (
         <Text style={layout.error} accessibilityRole="alert">
           {error}
         </Text>
+      )}
+      {!!error && (
+        <Pressable accessibilityRole="button" onPress={() => load()} disabled={loading}>
+          <Text style={styles.link}>Retry</Text>
+        </Pressable>
       )}
       {loading && !records.length && (
         <StateCard title="Loading inspections…" loading />
@@ -101,7 +91,7 @@ export default function GuidedRecords({
         const primary =
           tenant && ['assigned', 'draft', 'retake'].includes(r.status);
         return (
-          <View key={r.id} style={styles.card}>
+          <View key={r.id} style={[styles.card, primary && styles.activeCard]}>
             <View style={styles.topRow}>
               <View style={styles.flex}>
                 <Text style={styles.cardTitle}>
@@ -180,6 +170,7 @@ const useStyles = themedStyles((colors, layout) => StyleSheet.create({
     backgroundColor: colors.white,
     borderRadius: 18,
   },
+  activeCard: { borderColor: colors.brand },
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   flex: { flex: 1, minWidth: 0, gap: 3 },
   badges: { alignItems: 'flex-end', gap: 4 },

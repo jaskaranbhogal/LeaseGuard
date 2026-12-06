@@ -67,12 +67,6 @@ export default function SettingsScreen({
         style={styles.header}
       />
 
-      <ThemeChoices />
-      <Text style={styles.notice}>
-        Notification preferences are a preview and are not saved. They reset
-        when you leave this screen or restart the app. Email and push delivery
-        are not enabled.
-      </Text>
       <Text style={styles.sectionTitle}>ACCOUNT</Text>
 
       <TouchableOpacity
@@ -139,6 +133,14 @@ export default function SettingsScreen({
           ios_backgroundColor={SWITCH_OFF}
         />
       </View>
+
+      <Text style={styles.notice}>
+        Notification preferences are a preview and are not saved. They reset
+        when you leave this screen or restart the app. Email and push delivery
+        are not enabled.
+      </Text>
+      <Text style={[styles.sectionTitle, styles.supportSection]}>APPEARANCE</Text>
+      <ThemeChoices />
 
       <Text style={[styles.sectionTitle, styles.supportSection]}>SUPPORT</Text>
 

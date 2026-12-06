@@ -44,26 +44,16 @@ export function MaintenanceRecords({
   );
   return (
     <View style={styles.list}>
-      <View style={styles.headRow}>
-        {showTitle ? (
-          <Text style={styles.listTitle}>Saved maintenance requests</Text>
-        ) : (
-          <View />
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Refresh requests"
-          disabled={busy}
-          onPress={() => load()}
-          hitSlop={8}
-        >
-          <Text style={styles.link}>Refresh</Text>
-        </Pressable>
-      </View>
+      {showTitle && <Text style={styles.listTitle}>Saved maintenance requests</Text>}
       {!!error && (
         <Text style={layout.error} accessibilityRole="alert">
           {error}
         </Text>
+      )}
+      {!!error && (
+        <Pressable accessibilityRole="button" onPress={() => load()} disabled={busy}>
+          <Text style={styles.link}>Retry</Text>
+        </Pressable>
       )}
       {busy && !records.length && (
         <StateCard title="Loading maintenance…" loading />

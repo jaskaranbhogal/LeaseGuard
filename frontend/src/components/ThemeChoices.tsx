@@ -1,3 +1,4 @@
+import SelectionMenu from './SelectionMenu';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { themedStyles, useThemePreference } from '../theme/ThemeProvider';
 import {
@@ -13,6 +14,10 @@ export default function ThemeChoices() {
   const options: MobileTheme[] = desktop
     ? ['original', 'dark']
     : ['original', 'website', 'dark'];
+  if (!desktop) return (
+    <SelectionMenu label="Change theme" value={selected} onChange={select}
+      options={options.map(theme => ({ value: theme, label: theme[0].toUpperCase() + theme.slice(1) }))} />
+  );
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" aria-level={3} style={styles.heading}>

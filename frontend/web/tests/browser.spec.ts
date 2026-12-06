@@ -1419,13 +1419,16 @@ test('desktop and mobile store independent available themes', async ({ page }, i
   await expect(page.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const themes = page.getByRole('button', { name: 'Change theme' });
+  await themes.click();
   await expect(page.getByRole('radio', { name: 'Original' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('radio', { name: 'Dark' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  if (info.project.name === 'chromium') await page.screenshot({path: info.outputPath('mobile-dark.png')});
+  await themes.click();
   await page.getByRole('radio', { name: 'Website' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'website');
   await page.reload();
+  await themes.click();
   await expect(page.getByRole('radio', { name: 'Website' })).toHaveAttribute('aria-checked', 'true');
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');

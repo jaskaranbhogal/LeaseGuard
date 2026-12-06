@@ -1,6 +1,6 @@
 import { themedStyles, useColors } from '../../theme/ThemeProvider';
 import { useCallback } from 'react';
-import { Platform, Pressable, Text, View, StyleSheet } from 'react-native';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
 import {
   useFocusEffect,
   type CompositeScreenProps,
@@ -14,7 +14,6 @@ import type {
 import ScreenContainer from '../../components/ScreenContainer';
 import ScreenTitle from '../../components/ScreenTitle';
 import ActionButton from '../../components/ActionButton';
-import { openDocuments } from '../../navigation/openDocuments';
 import NotificationBell from '../../components/NotificationBell';
 import Icon from '../../components/Icon';
 import GuidedRecords from '../../components/GuidedRecords';
@@ -55,14 +54,6 @@ export default function TenantDashboardScreen({ navigation }: Props) {
       tint: colors.brandSoft,
       color: colors.brand,
       onPress: () => navigation.navigate('Appointments'),
-    },
-    {
-      label: 'Unit history',
-      detail: 'Inspections and repairs',
-      glyph: '≡',
-      tint: colors.successTint,
-      color: colors.successText,
-      onPress: () => navigation.navigate('History'),
     },
   ];
 
@@ -160,16 +151,7 @@ export default function TenantDashboardScreen({ navigation }: Props) {
         ))}
       </View>
 
-      <ActionButton
-        title="Documents"
-        variant="secondary"
-        onPress={() =>
-          Platform.OS === 'web'
-            ? openDocuments('tenant')
-            : navigation.navigate('Documents')
-        }
-      />
-      <Text style={styles.sectionTitle}>Maintenance</Text>
+      <Text style={styles.sectionTitle}>Recent maintenance</Text>
       <MaintenanceRecords
         showTitle={false}
         onOpen={requestId =>
@@ -179,6 +161,8 @@ export default function TenantDashboardScreen({ navigation }: Props) {
           navigation.navigate('ReportMaintenance', { draftId })
         }
       />
+      <ActionButton title="View unit history" variant="secondary"
+        onPress={() => navigation.navigate('History')} />
     </ScreenContainer>
   );
 }
