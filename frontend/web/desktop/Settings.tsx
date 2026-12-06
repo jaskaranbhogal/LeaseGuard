@@ -14,12 +14,6 @@ import {
 } from './ui';
 import './settings.css';
 
-const notificationOptions = [
-  ['Inspection reminders', 'Upcoming inspections and deadline reminders.'],
-  ['Maintenance updates', 'Changes to the status of a maintenance request.'],
-  ['AI / severity alerts', 'Updates when a photo comparison needs review.'],
-];
-
 export function Settings({
   role,
   route,
@@ -111,13 +105,6 @@ export function Settings({
                   </p>
                 </details>
                 <details>
-                  <summary>Why do notification preferences reset?</summary>
-                  <p>
-                    Notification preferences are a preview. They reset when you
-                    leave Settings.
-                  </p>
-                </details>
-                <details>
                   <summary>How do I manage camera access?</summary>
                   <p>
                     Use the site permissions menu next to your browser’s address
@@ -134,25 +121,10 @@ export function Settings({
             </section>
           ) : (
             <section className="dw-panel">
-              <h2>Notification preferences</h2>
-              <p className="dw-muted">
-                This is a preview. Preferences reset when you leave Settings.
-                Email and push notifications aren’t available.
-              </p>
-              {notificationOptions.map(([name, description]) => (
-                <label className="dw-setting-row" key={name}>
-                  <span>
-                    <strong>{name}</strong>
-                    <small>{description}</small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    aria-label={name}
-                    defaultChecked
-                  />
-                </label>
-              ))}
+              <h2>Notifications</h2>
+              <Link button href={`/${role}/notifications`}>
+                Open notifications
+              </Link>
             </section>
           )}
         </div>

@@ -527,17 +527,6 @@ export default function GuidedInspectionScreen({
                     onPress={() => navigation.navigate('ReportMaintenance')}
                   />
                 )}
-
-                {!!record.history.length && (
-                  <View style={layout.card}>
-                    <Text style={styles.cardTitle}>Activity</Text>
-                    {record.history.map((h, i) => (
-                      <Text key={i} style={layout.muted}>
-                        {`${new Date(h.at).toLocaleString()} • ${h.action}`}
-                      </Text>
-                    ))}
-                  </View>
-                )}
               </>
             )}
           </>

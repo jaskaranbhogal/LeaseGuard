@@ -1011,6 +1011,16 @@ test('desktop settings keeps private role details and support links available', 
   await expect(page.getByText('Change theme')).toHaveCount(0);
   await page
     .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Notifications' })
+    .click();
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  const openNotifications = page.getByRole('link', { name: 'Open notifications' });
+  await expect(openNotifications).toHaveAttribute('href', '/landlord/notifications');
+  await openNotifications.click();
+  await expect(page).toHaveURL(/landlord\/notifications$/);
+  await page.goBack();
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
     .getByRole('link', { name: 'Privacy & security' })
     .click();
   await page.getByRole('link', { name: 'Read privacy policy' }).click();
@@ -1133,14 +1143,14 @@ test('property list, confirmed address selection and legacy map recovery', async
     await page.screenshot({ path: 'test-results/maps-mobile-properties.png' });
 });
 
-test('desktop maintenance activity and nearby search use the open request', async ({
+test('desktop maintenance details and nearby search use the open request', async ({
   page,
-}) => {
+}, info) => {
   await fixtureLogin(page, 'landlord', true);
   await expect(
     page.getByRole('navigation', { name: 'Workspace' }),
   ).toBeVisible();
-  await expect(page.getByText('No recent inspection or maintenance activity.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recent activity' })).toHaveCount(0);
   const id = 'b'.repeat(32);
   await page.route('**/api/maintenance/' + id + '/', r =>
     r.fulfill({
@@ -1168,8 +1178,12 @@ test('desktop maintenance activity and nearby search use the open request', asyn
     }),
   );
   await page.goto('/landlord/maintenance/' + id);
-  await page.getByRole('button', { name: 'Activity', exact: true }).click();
-  await expect(page.getByText(/Test resident/)).toBeVisible();
+  await expect(page.getByText('Leaking pipe')).toBeVisible();
+  await expect(page.getByText('Submitted', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Activity', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Test resident')).toHaveCount(0);
+  if (info.project.name === 'chromium')
+    await page.screenshot({ path: 'test-results/cleanup-desktop-maintenance.png' });
   await page
     .getByRole('button', { name: 'Find professionals', exact: true })
     .click();
@@ -1420,6 +1434,9 @@ test('desktop and mobile store independent available themes', async ({ page }, i
 
   await page.setViewportSize({ width: 390, height: 844 });
   const themes = page.getByRole('button', { name: 'Change theme' });
+  await expect(themes).toHaveCount(1);
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(page.getByRole('switch')).toHaveCount(0);
   await themes.click();
   await expect(page.getByRole('radio', { name: 'Original' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('radio', { name: 'Dark' }).click();
@@ -1427,6 +1444,14 @@ test('desktop and mobile store independent available themes', async ({ page }, i
   await themes.click();
   await page.getByRole('radio', { name: 'Website' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'website');
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  const tabs = page.getByRole('tablist').locator('..');
+  await expect(tabs).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  if (info.project.name === 'chromium') {
+    await page.screenshot({ path: 'test-results/cleanup-compact-settings.png' });
+    await themes.click();
+    await page.screenshot({ path: 'test-results/cleanup-compact-theme-menu.png' });
+  }
   await page.reload();
   await themes.click();
   await expect(page.getByRole('radio', { name: 'Website' })).toHaveAttribute('aria-checked', 'true');
@@ -1615,7 +1640,7 @@ test('desktop unit history links shared feedback and the same finalized document
     kind: 'inspection-report', created_at: '2026-12-02T17:01:00Z',
   }], next: null } }));
   await page.goto('/tenant/history');
-  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Condition records' })).toBeVisible();
   await expect(page.locator('.dw-record h3')).toHaveText([
     'Inspection report available', 'Inspection review completed', 'Inspection scheduled',
   ]);

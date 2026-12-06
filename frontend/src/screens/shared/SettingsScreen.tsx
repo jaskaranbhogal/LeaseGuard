@@ -1,5 +1,5 @@
 import ThemeChoices from '../../components/ThemeChoices';
-import { themedStyles, useColors, useThemePreference } from '../../theme/ThemeProvider';
+import { themedStyles } from '../../theme/ThemeProvider';
 import Button from '../../components/Button';
 import Header from '../../components/Header';
 import ScreenContainer from '../../components/ScreenContainer';
@@ -7,27 +7,18 @@ import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import React, { useState } from 'react';
 import {
-  Platform,
   StyleSheet,
   Text,
   View,
-  Switch,
   TouchableOpacity,
   Linking,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useAuthRequest } from '../../utils/useAuthRequest';
-// Colors that are not in colors.ts yet (same values as before).
-const SWITCH_OFF = '#D1D5DB';
 const LOGOUT_BORDER = '#F04444';
 const SUPPORT_EMAIL = 'leaseguard.testing@gmail.com';
 
 const HELP_TOPICS = [
-  {
-    question: 'Why do my notification settings reset?',
-    answer:
-      'Notification preferences are a preview for now, so they reset when you leave Settings.',
-  },
   {
     question: 'Where can I see my account details?',
     answer: 'Tap Profile under Account to see your name, email, and role.',
@@ -48,15 +39,9 @@ export default function SettingsScreen({
   onProfile,
 }: SettingsScreenProps) {
   const styles = useStyles();
-  const colors = useColors();
-  const { selected } = useThemePreference();
-  const webThumb = Platform.OS === 'web' && selected !== 'original' ? { activeThumbColor: '#FFFFFF' } : {};
   const { signOut } = useAuth();
   const request = useAuthRequest();
 
-  const [inspectionReminders, setInspectionReminders] = useState(true);
-  const [maintenanceUpdates, setMaintenanceUpdates] = useState(true);
-  const [severityAlerts, setSeverityAlerts] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
 
   return (
@@ -79,66 +64,6 @@ export default function SettingsScreen({
         <Text style={styles.chevron}>›</Text>
       </TouchableOpacity>
 
-      <Text style={[styles.sectionTitle, styles.notificationSection]}>
-        NOTIFICATIONS
-      </Text>
-
-      <View style={styles.menuItem}>
-        <Text style={styles.menuText}>Inspection Reminders</Text>
-
-        <Switch
-          accessibilityLabel="Inspection Reminders"
-          value={inspectionReminders}
-          onValueChange={setInspectionReminders}
-          trackColor={{
-            false: SWITCH_OFF,
-            true: colors.primary,
-          }}
-          {...webThumb}
-          thumbColor="#FFFFFF"
-          ios_backgroundColor={SWITCH_OFF}
-        />
-      </View>
-
-      <View style={styles.menuItem}>
-        <Text style={styles.menuText}>Maintenance Updates</Text>
-
-        <Switch
-          accessibilityLabel="Maintenance Updates"
-          value={maintenanceUpdates}
-          onValueChange={setMaintenanceUpdates}
-          trackColor={{
-            false: SWITCH_OFF,
-            true: colors.primary,
-          }}
-          {...webThumb}
-          thumbColor="#FFFFFF"
-          ios_backgroundColor={SWITCH_OFF}
-        />
-      </View>
-
-      <View style={styles.menuItem}>
-        <Text style={styles.menuText}>AI / Severity Alerts</Text>
-
-        <Switch
-          accessibilityLabel="AI / Severity Alerts"
-          value={severityAlerts}
-          onValueChange={setSeverityAlerts}
-          trackColor={{
-            false: SWITCH_OFF,
-            true: colors.primary,
-          }}
-          {...webThumb}
-          thumbColor="#FFFFFF"
-          ios_backgroundColor={SWITCH_OFF}
-        />
-      </View>
-
-      <Text style={styles.notice}>
-        Notification preferences are a preview and are not saved. They reset
-        when you leave this screen or restart the app. Email and push delivery
-        are not enabled.
-      </Text>
       <Text style={[styles.sectionTitle, styles.supportSection]}>APPEARANCE</Text>
       <ThemeChoices />
 
@@ -213,14 +138,6 @@ const useStyles = themedStyles((colors) => StyleSheet.create({
 
   header: { marginBottom: spacing.md },
 
-  // Sizes below match the shared screens (Notifications, dashboards).
-  notice: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.muted,
-    marginBottom: spacing.md,
-  },
-
   sectionTitle: {
     fontSize: 12,
     fontWeight: typography.semibold,
@@ -229,7 +146,6 @@ const useStyles = themedStyles((colors) => StyleSheet.create({
     marginBottom: 10,
   },
 
-  notificationSection: { marginTop: spacing.md },
   supportSection: { marginTop: spacing.md },
 
   menuItem: {

@@ -323,28 +323,18 @@ it('shows stored photos side by side and saves a human decision', async () => {
   expect(app.root.findAllByType(ConditionHistoryScreen)).toHaveLength(1);
 });
 
-it('keeps settings local and clears account state after a failed logout', async () => {
+it('opens the profile and clears account state after a failed logout', async () => {
   await mount();
   await press('Settings');
   const settings = app.root.findByType(SettingsScreen);
-  const getSwitch = () =>
-    settings
-      .findAllByProps({ accessibilityLabel: 'Inspection Reminders' })
-      .find(n => n.props.onValueChange)!;
-  await act(async () => getSwitch().props.onValueChange(false));
-  expect(getSwitch().props.value).toBe(false);
-  const profile = settings.findAllByProps({
-    accessibilityLabel: 'Profile, unavailable in prototype',
-  });
-  expect(
-    profile.every(
-      n => n.props.onPress === undefined && n.props.accessibilityState.disabled,
-    ),
-  ).toBe(true);
+  expect(settings.findAllByProps({ accessibilityLabel: 'Inspection Reminders' })).toHaveLength(0);
+  await press('Profile', settings);
+  expect(navigation.getCurrentRoute()?.name).toBe('Profile');
+  await press('Go back');
   jest
     .mocked(auth.logout)
     .mockRejectedValueOnce(new ApiError('Logout unavailable'));
-  await press('Log out', settings);
+  await press('Log out', app.root.findByType(SettingsScreen));
   expect(json()).toContain('could not confirm sign-out');
   expect(navigation.getCurrentRoute()?.name).toBe('Login');
   let resolve!: () => void;

@@ -111,30 +111,6 @@ function LandlordOverview({
   const upcoming = guided.inspections
     .filter(item => editable(item.status) && !item.overdue)
     .sort((a, b) => a.due_at.localeCompare(b.due_at));
-  const recent = [
-    ...guided.inspections
-      .filter(item => item.submitted_at || item.reviewed_at)
-      .map(item => ({
-        key: `inspection-${item.id}`,
-        when: item.reviewed_at || item.submitted_at || item.due_at,
-        title: item.reviewed_at
-          ? 'Inspection reviewed'
-          : 'Inspection submitted',
-        detail: `${item.property} · ${item.unit}`,
-        href: `/landlord/review/${item.id}`,
-      })),
-    ...maintenance.requests
-      .filter(item => item.status !== 'draft')
-      .map(item => ({
-        key: `maintenance-${item.id}`,
-        when: item.updated_at,
-        title: `Maintenance · ${label(item.status)}`,
-        detail: `${item.area} · ${item.unit}`,
-        href: `/landlord/maintenance/${item.id}`,
-      })),
-  ]
-    .sort((a, b) => b.when.localeCompare(a.when))
-    .slice(0, 5);
   const stats = [
     [
       'Properties',
@@ -258,25 +234,6 @@ function LandlordOverview({
       </div>
       <Section title="Your properties">
         <PropertyTable properties={housing.properties} />
-      </Section>
-      <Section title="Recent activity">
-        <div className="dw-stack-tight">
-          {recent.map(item => (
-            <article key={item.key} className="dw-record">
-              <div>
-                <small>{date(item.when)}</small>
-                <h3>{item.title}</h3>
-                <p>{item.detail}</p>
-              </div>
-              <Link href={item.href}>Open record</Link>
-            </article>
-          ))}
-          {!recent.length && (
-            <p className="dw-empty">
-              No recent inspection or maintenance activity.
-            </p>
-          )}
-        </div>
       </Section>
     </div>
   );

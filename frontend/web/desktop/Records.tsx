@@ -300,7 +300,7 @@ export function ConditionHistory({ role }: { role: Role }) {
           </select>
         )}
         {[
-          ['', 'All events'],
+          ['', 'All records'],
           ['inspection', 'Inspections'],
           ['maintenance', 'Maintenance'],
         ].map(([value, title]) => (
@@ -316,12 +316,12 @@ export function ConditionHistory({ role }: { role: Role }) {
       <LoadState {...units} />
       <LoadState {...source} />
       <div className="dw-columns">
-        <Section title="Activity">
+        <Section title="Condition records">
           <div className="dw-stack-tight">
             {timeline.map(item => (
               <article className="dw-record" key={item.key}>
                 <div>
-                  <small>{new Date(item.when).toLocaleString()}</small>
+                  <small>{date(item.when)}</small>
                   <h3>{item.title}</h3>
                   <p>{item.description}</p>
                 </div>

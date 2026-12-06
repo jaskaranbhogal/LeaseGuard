@@ -282,20 +282,9 @@ export function MaintenanceRecord({
             </View>
           )}
 
-          <View style={styles.card}>
-            <Text style={styles.section}>WHAT'S HAPPENING</Text>
-            {record.history.map((h, index) => (
-              <View key={`${h.at}-${index}`} style={styles.activity}>
-                <Text style={styles.activityDate}>{formatDate(h.at)}</Text>
-                <Text style={styles.activityText}>
-                  {STATUS_TEXT[h.status] || h.status.replace(/[-_]/g, ' ')}
-                </Text>
-              </View>
-            ))}
-            {!!record.comparison_limitation && (
-              <Text style={styles.meta}>{record.comparison_limitation}</Text>
-            )}
-          </View>
+          {!!record.comparison_limitation && (
+            <Text style={styles.meta}>{record.comparison_limitation}</Text>
+          )}
           {landlord && next && (
             <Button title={`Mark ${next}`} disabled={busy} onPress={update} />
           )}
@@ -311,14 +300,6 @@ const STEPS = [
   { status: 'in-progress', label: 'In progress' },
   { status: 'resolved', label: 'Resolved' },
 ];
-
-const STATUS_TEXT: Record<string, string> = {
-  draft: 'Draft started',
-  submitted: 'Request submitted',
-  'in-review': 'Landlord reviewing the issue',
-  'in-progress': 'Repair in progress',
-  resolved: 'Marked resolved',
-};
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString(undefined, {
@@ -381,7 +362,6 @@ const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   badges: { alignItems: 'flex-end', gap: 4 },
   pressed: { opacity: 0.7 },
   more: { alignSelf: 'center', paddingVertical: 8 },
-  activity: { flexDirection: 'row', gap: 8, paddingVertical: 4 },
   title: { ...layout.sectionTitle },
   card: {
     padding: 16,
@@ -454,6 +434,4 @@ const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   dotMark: { fontSize: 12, fontWeight: typography.bold, color: colors.onPrimary },
   stepText: { fontSize: 15, color: colors.muted },
   stepTextOn: { color: colors.ink, fontWeight: typography.medium },
-  activityDate: { width: 96, fontSize: 13, color: colors.muted },
-  activityText: { flex: 1, fontSize: 14, color: colors.ink },
 }));

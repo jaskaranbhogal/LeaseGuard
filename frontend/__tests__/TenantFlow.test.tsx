@@ -365,6 +365,8 @@ it('opens persisted maintenance records from dashboard and history', async () =>
   });
   expect(maintenance.getMaintenance).toHaveBeenCalledWith(savedRequest.id);
   expect(JSON.stringify(app.toJSON())).toContain(savedRequest.description);
+  expect(JSON.stringify(app.toJSON())).toContain('STATUS');
+  expect(JSON.stringify(app.toJSON())).not.toContain("WHAT'S HAPPENING");
   await press(
     'Back to my requests',
     app.root.findByType(MaintenanceDetailScreen),

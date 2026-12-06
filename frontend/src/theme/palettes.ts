@@ -36,7 +36,7 @@ export const originalPalette: Palette = {
 };
 export const websitePalette: Palette = {
   ...originalPalette,
-  background: '#F5FAF8',
+  background: '#FFFFFF',
   primary: '#0D766E',
   brand: '#0D766E',
   actionBlue: '#0D766E',

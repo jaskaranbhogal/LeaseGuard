@@ -27,28 +27,11 @@
   align-content: start;
   gap: 16px;
 }
-.dw-setting-row,
 .dw-settings-session {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-}
-.dw-setting-row {
-  padding-block: 14px;
-  border-bottom: 1px solid var(--line);
-  cursor: pointer;
-}
-.dw-setting-row:last-child {
-  border-bottom: 0;
-}
-.dw-setting-row small {
-  display: block;
-}
-.dw-setting-row input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--accent);
 }
 .dw-settings-details dt {
   margin-top: 14px;

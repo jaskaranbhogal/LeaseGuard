@@ -5,7 +5,6 @@ import { themedStyles, useLayout } from '../theme/ThemeProvider';
 import { listGuided } from '../services/guidedInspectionService';
 import { listMaintenance } from '../services/maintenanceService';
 import { listDocuments } from '../services/documentService';
-import { unitActivity } from '../services/unitActivity';
 import ActionButton from './ActionButton';
 import { DocumentActions } from './InspectionDocuments';
 import Icon from './Icon';
@@ -98,7 +97,6 @@ export default function MobileHistory({
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
-  const [showActivity, setShowActivity] = useState(false);
   const load = useCallback(async (previous?: Snapshot) => {
     setBusy(true);
     setError('');
@@ -159,7 +157,6 @@ export default function MobileHistory({
     item => item.kind === 'inspection-report' && includes(item.unit_id),
   );
   const selectedBaselines = baselines.filter(item => includes(item.unitId));
-  const events = unitActivity(inspections, maintenance, reports);
   const comparison = inspections.find(
     item =>
       item.inspection_type === 'move-out' &&
@@ -261,39 +258,6 @@ export default function MobileHistory({
           onPress={() => load(snapshot)}
         />
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showActivity }}
-        style={styles.card}
-        onPress={() => setShowActivity(open => !open)}
-      >
-        <View style={styles.recordTop}>
-          <Text style={[styles.title, styles.body]}>Recent activity</Text>
-          <Icon name="chevron" size={16} />
-        </View>
-      </Pressable>
-      {showActivity &&
-        (events.length ? (
-          events
-            .slice(0, 10)
-            .map(event => (
-              <RecordCard
-                key={event.key}
-                kind="Activity"
-                title={event.title}
-                detail={`${event.description} · ${new Date(
-                  event.when,
-                ).toLocaleString()}`}
-                onPress={() =>
-                  (event.kind === 'maintenance'
-                    ? openMaintenance
-                    : openInspection)(event.id)
-                }
-              />
-            ))
-        ) : (
-          <Text style={layout.muted}>No recorded activity yet.</Text>
-        ))}
     </>
   );
 }

@@ -27,14 +27,14 @@ const names: Record<string, IconName> = {
 };
 for (const letter of ['H', 'I', 'T', 'S']) {
   tabIcons[letter] = function TabIcon({ focused }) {
-  const styles = useStyles();
-  const colors = useColors();
+    const styles = useStyles();
+    const colors = useColors();
     return (
       <View style={[styles.icon, focused && styles.iconActive]}>
         <Icon
           name={names[letter]}
           size={22}
-          color={focused ? colors.brand : colors.muted}
+          color={focused ? colors.brand : colors.navigationText}
         />
       </View>
     );
@@ -55,8 +55,8 @@ export default function BottomNavigation({ role, ...props }: Props) {
           ...descriptor,
           options: {
             ...descriptor.options,
-            tabBarActiveTintColor: colors.navigation === colors.surface ? colors.actionBlue : colors.navigationText,
-            tabBarInactiveTintColor: colors.navigation === colors.surface ? colors.textSecondary : colors.navigationText,
+            tabBarActiveTintColor: colors.brand,
+            tabBarInactiveTintColor: colors.navigationText,
             tabBarLabelStyle: styles.label,
             tabBarStyle: [styles.bar, { height: 68 + bottom }],
             tabBarIcon: tabIcons[letter],

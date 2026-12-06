@@ -9,7 +9,8 @@ const inspectionActions: Record<string, string> = {
   'review-completed': 'Inspection review completed',
   'baseline-approved': 'Move-in baseline approved',
 };
-const maintenanceStatuses: Record<string, string> = {
+const maintenanceStatuses: Record<MaintenanceRequest['status'], string> = {
+  draft: 'Maintenance draft',
   submitted: 'Maintenance request submitted',
   'in-review': 'Maintenance request in review',
   'in-progress': 'Maintenance work in progress',
@@ -37,17 +38,13 @@ export function unitActivity(
       ),
     ...requests
       .filter(item => !unit || item.unit_id === unit)
-      .flatMap(item =>
-        (item.history || [])
-          .filter(event => maintenanceStatuses[event.status])
-          .map(event => ({
-            id: item.id,
-            kind: 'maintenance' as const,
-            title: maintenanceStatuses[event.status],
-            when: event.at,
-            description: `${item.property} · ${item.unit} · ${item.area}`,
-          })),
-      ),
+      .map(item => ({
+        id: item.id,
+        kind: 'maintenance' as const,
+        title: maintenanceStatuses[item.status],
+        when: item.updated_at || item.submitted_at || item.created_at,
+        description: `${item.property} · ${item.unit} · ${item.area}`,
+      })),
     ...documents
       .filter(
         item =>

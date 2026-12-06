@@ -790,7 +790,7 @@ export function MaintenanceDetail({
       <LoadState {...resource} />
       {item && role === 'landlord' && (
         <div className="dw-actions" aria-label="Maintenance request sections">
-          {['Request details', 'Find professionals', 'Activity'].map(t => (
+          {['Request details', 'Find professionals'].map(t => (
             <Button
               key={t}
               aria-pressed={tab === t}
@@ -811,23 +811,6 @@ export function MaintenanceDetail({
             window.location.assign('/landlord/properties')
           }
         />
-      )}
-      {item && role === 'landlord' && tab === 'Activity' && (
-        <Section title="Activity">
-          {!item.history.length && <p>No activity recorded.</p>}
-          {item.history
-            .slice()
-            .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-            .map((e, i) => (
-              <div key={i}>
-                <strong>{label(e.status)}</strong>
-                <p>
-                  {new Date(e.at).toLocaleString()} · {e.actor_name || e.actor}
-                  {e.note && ' · ' + e.note}
-                </p>
-              </div>
-            ))}
-        </Section>
       )}
       {item && (role !== 'landlord' || tab === 'Request details') && (
         <div className="dw-columns">
@@ -856,6 +839,8 @@ export function MaintenanceDetail({
           </div>
           <aside className="dw-panel dw-stack-tight">
             <h2>Status</h2>
+            {item.submitted_at && <p>Reported {date(item.submitted_at)}</p>}
+            {item.comparison_limitation && <p>{item.comparison_limitation}</p>}
             <div className="dw-actions">
               <Badge value={item.status} />
               <Badge value={item.urgency} />
@@ -881,18 +866,6 @@ export function MaintenanceDetail({
               </Button>
             )}
             <Feedback error={action.error} notice={action.notice} />
-            {role === 'tenant' && (
-              <>
-                <h3>History</h3>
-                {item.history
-                  .filter(entry => entry.status)
-                  .map((entry, index) => (
-                    <p key={`${entry.at}-${index}`}>
-                      {label(entry.status)} · {date(entry.at)}
-                    </p>
-                  ))}
-              </>
-            )}
           </aside>
         </div>
       )}

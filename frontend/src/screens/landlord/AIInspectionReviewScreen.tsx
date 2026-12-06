@@ -552,15 +552,18 @@ export default function AIInspectionReviewScreen({
                       />
                     </>
                   )}
-                <Text style={styles.title}>Decision and evidence history</Text>
-                <View style={styles.card}>
-                  {record.history.map((h, i) => (
-                    <Text key={i} style={styles.meta}>
-                      {new Date(h.at).toLocaleString()} · {h.action}
-                      {h.reason ? ` · ${h.reason}` : ''}
-                    </Text>
-                  ))}
-                </View>
+                {record.history.some(event => event.reason) && (
+                  <View style={styles.card}>
+                    <Text style={styles.title}>Retake notes</Text>
+                    {record.history
+                      .filter(event => event.reason)
+                      .map((event, index) => (
+                        <Text key={`${event.at}-${index}`} style={styles.meta}>
+                          {event.reason}
+                        </Text>
+                      ))}
+                  </View>
+                )}
               </>
             )}
           </>

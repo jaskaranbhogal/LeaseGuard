@@ -22,7 +22,6 @@ import {
   LoadState,
   Title,
   date,
-  label,
   useAction,
   useResource,
 } from './ui';
@@ -403,18 +402,6 @@ export function Guided({ id }: { id: string }) {
         <Link button href={maintenance}>
           Report maintenance follow-up
         </Link>
-      )}
-      {!!record.history.length && (
-        <section className="dw-panel dw-guided-history">
-          <h2>Activity</h2>
-          <ul>
-            {record.history.map((item, i) => (
-              <li key={`${item.at}-${i}`}>
-                {label(item.action)} · {date(item.at)}
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
       {asset && !checking && !sessionError && (
         <PhotoReview
