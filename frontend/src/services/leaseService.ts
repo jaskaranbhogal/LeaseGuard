@@ -54,6 +54,8 @@ export const tenantApi = {
 export type Appointment = {
   id: string;
   unit_id: string;
+  property?: string;
+  unit?: string;
   tenant_id: string;
   timezone: string;
   status: string;

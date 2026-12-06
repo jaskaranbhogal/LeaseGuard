@@ -423,26 +423,32 @@ def appointments(request):
             raise Conflict('Select a verified tenant assignment.')
         zone = text(data, 'timezone', 64)
         try:
-            ZoneInfo(zone)
+            tz = ZoneInfo(zone)
         except (KeyError, ValueError):
             raise ValueError from None
         slots = data.get('slots')
         if not isinstance(slots, list) or not 1 <= len(slots) <= 10:
             raise ValueError
         offered = []
+        instants = set()
+        now = timezone.now()
         for value in slots:
             when = parse_datetime(value) if isinstance(value, str) else None
             if when and timezone.is_naive(when):
                 # Resolve wall-clock choices on the server. Reject DST gaps and
                 # ambiguous repeated hours instead of silently choosing a time.
-                local=when.replace(tzinfo=ZoneInfo(zone), fold=0)
-                alternate=when.replace(tzinfo=ZoneInfo(zone), fold=1)
-                if local.utcoffset() != alternate.utcoffset() or local.astimezone(datetime_timezone.utc).astimezone(ZoneInfo(zone)).replace(tzinfo=None) != when:
+                local=when.replace(tzinfo=tz, fold=0)
+                alternate=when.replace(tzinfo=tz, fold=1)
+                if local.utcoffset() != alternate.utcoffset() or local.astimezone(datetime_timezone.utc).astimezone(tz).replace(tzinfo=None) != when:
                     raise ValueError
                 when=local
-            if not when or not timezone.now() < when <= timezone.now()+timedelta(days=366):
-                raise ValueError
-            offered.append(dict(id=secrets.token_hex(16), at=when.isoformat()))
+            instant = when.astimezone(datetime_timezone.utc) if when else None
+            if not instant or not now < instant <= now + timedelta(days=366):
+                raise Conflict('Choose future appointment times within the next year.')
+            if instant in instants:
+                raise Conflict('Each offered appointment time must be different.')
+            instants.add(instant)
+            offered.append(dict(id=secrets.token_hex(16), at=instant.astimezone(tz).isoformat()))
         key=hashlib.sha256(f"appointment:{request.user.pk}:{text(data, 'idempotency_key', 80)}".encode()).hexdigest()
         saved,_=InspectionAppointment.objects.get_or_create(creation_key=key,defaults=dict(unit=unit,landlord=request.user,tenant=tenant.tenant,
             timezone=zone,slots=offered,history=[dict(action='offered',actor=str(request.user.pk),at=timezone.now().isoformat())]))
@@ -451,7 +457,9 @@ def appointments(request):
     qs = InspectionAppointment.objects.filter(unit__in=units(request))
     if role(request) == 'tenant':
         qs = qs.filter(tenant=request.user)
+    qs = qs.select_related('unit__property')
     return JsonResponse({'appointments': [dict(id=a.public_id, unit_id=str(a.unit_id), tenant_id=str(a.tenant_id),
+        property=a.unit.property.name, unit=a.unit.label,
         slots=a.slots, tenant_slots=a.tenant_slots, confirmed_slot=a.confirmed_slot, timezone=a.timezone,
         status=a.status, revision=a.revision, history=a.history) for a in qs.order_by('-created_at')[:100]]})
 
@@ -468,8 +476,12 @@ def appointment_action(request, appointment_id):
         raise Conflict('Appointment was cancelled.')
     if action == 'respond' and role(request) == 'tenant' and record['status'] in {'offered', 'responded'}:
         chosen = data.get('slot_ids')
-        if not isinstance(chosen, list) or len(chosen) != len(set(chosen)) or any(s not in {v['id'] for v in record['slots']} for s in chosen):
-            raise ValueError
+        available_slots = {slot['id'] for slot in record['slots'] if parse_datetime(slot['at']) > timezone.now()}
+        if not available_slots:
+            raise Conflict('These appointment options have expired. Ask your landlord to offer new times.')
+        if (not isinstance(chosen, list) or any(not isinstance(slot, str) for slot in chosen)
+                or len(chosen) != len(set(chosen)) or any(slot not in available_slots for slot in chosen)):
+            raise Conflict('Select available future times from this offer.')
         values = dict(tenant_slots=chosen, status='responded')
     elif action == 'confirm' and role(request) == 'landlord' and record['status'] == 'responded':
         chosen = data.get('slot_id')

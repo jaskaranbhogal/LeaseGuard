@@ -1,3 +1,4 @@
+import Appointments from './Appointments';
 import { useNotifications } from '../../src/context/NotificationContext';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../../src/context/AuthContext';
@@ -203,6 +204,7 @@ export default function Workspace({
   ) {
     content = <Settings role={role} route={route} />;
   }
+  if (route === '/appointments') content = <Appointments role={role} />;
   if (route === '/history') content = <ConditionHistory role={role} />;
   if (
     !content &&

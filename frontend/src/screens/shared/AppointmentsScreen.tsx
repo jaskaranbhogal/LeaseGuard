@@ -1,3 +1,5 @@
+import DateField from '../../components/DateField';
+import { formatLocalDate } from '../../utils/landlordValidation';
 import { themedStyles, useColors, useLayout } from '../../theme/ThemeProvider';
 import StateCard from '../../components/StateCard';
 import StatusBadge from '../../components/StatusBadge';
@@ -37,7 +39,12 @@ export default function AppointmentsScreen() {
   const [unit, setUnit] = useState('');
   const [tenant, setTenant] = useState('');
   const [zone, setZone] = useState('America/New_York');
-  const [dates, setDates] = useState('');
+  const [dates, setDates] = useState<string[]>([]);
+  const [day, setDay] = useState('');
+  const [time, setTime] = useState('');
+  const today = formatLocalDate(new Date());
+  const candidate =
+    day && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? day + 'T' + time : '';
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -138,16 +145,43 @@ export default function AppointmentsScreen() {
             onChangeText={setZone}
             autoCapitalize="none"
           />
+          <DateField
+            label="Offered date"
+            value={day}
+            minimum={today}
+            onChangeText={setDay}
+          />
           <Field
-            label="Offered dates and times"
-            value={dates}
-            onChangeText={setDates}
-            multiline
-            hint="One date and 24-hour time per line, e.g. 2026-12-01 14:00. Times use the selected time zone. Maximum 10."
+            label="Offered time (24-hour)"
+            placeholder="14:00"
+            value={time}
+            onChangeText={setTime}
           />
           <ActionButton
+            title="Add offered time"
+            variant="secondary"
+            disabled={
+              busy ||
+              !candidate ||
+              dates.length >= 10 ||
+              dates.includes(candidate)
+            }
+            onPress={() => {
+              setDates([...dates, candidate]);
+              setTime('');
+            }}
+          />
+          {dates.map(slot => (
+            <ActionButton
+              key={slot}
+              title={`Remove ${slot.replace('T', ' ')}`}
+              variant="link"
+              onPress={() => setDates(dates.filter(value => value !== slot))}
+            />
+          ))}
+          <ActionButton
             title="Save offered times"
-            disabled={busy || !unit || !tenant || !dates.trim()}
+            disabled={busy || !unit || !tenant || !dates.length}
             onPress={() =>
               run(() =>
                 offerAppointment({
@@ -155,11 +189,8 @@ export default function AppointmentsScreen() {
                   unit_id: unit,
                   tenant_id: tenant,
                   timezone: zone,
-                  slots: dates
-                    .split('\n')
-                    .map(s => s.trim())
-                    .filter(Boolean),
-                }).then(() => setDates('')),
+                  slots: dates,
+                }).then(() => setDates([])),
               )
             }
           />
@@ -198,24 +229,32 @@ export default function AppointmentsScreen() {
                   timeZone: a.timezone,
                 });
                 const confirmed = a.confirmed_slot === s.id;
-                const picked = !!selected[a.id]?.includes(s.id);
+                const expired = Date.parse(s.at) <= Date.now();
+                const picked = (selected[a.id] || a.tenant_slots).includes(
+                  s.id,
+                );
                 const tenantCan = a.tenant_slots.includes(s.id);
                 if (!landlord && open)
                   return (
                     <Pressable
                       key={s.id}
                       accessibilityRole="checkbox"
-                      accessibilityLabel={`${picked ? '✓ ' : ''}Available at ${
-                        Platform.OS === 'web' ? when : 'this time'
-                      }`}
-                      accessibilityState={{ checked: picked, disabled: busy }}
-                      disabled={busy}
+                      accessibilityLabel={`${
+                        picked ? '✓ ' : ''
+                      }Available at ${when}`}
+                      accessibilityState={{
+                        checked: picked,
+                        disabled: busy || expired,
+                      }}
+                      disabled={busy || expired}
                       onPress={() =>
                         setSelected(old => ({
                           ...old,
-                          [a.id]: old[a.id]?.includes(s.id)
-                            ? old[a.id].filter(v => v !== s.id)
-                            : [...(old[a.id] || []), s.id],
+                          [a.id]: (old[a.id] || a.tenant_slots).includes(s.id)
+                            ? (old[a.id] || a.tenant_slots).filter(
+                                v => v !== s.id,
+                              )
+                            : [...(old[a.id] || a.tenant_slots), s.id],
                         }))
                       }
                       style={({ pressed }) => [
@@ -229,7 +268,10 @@ export default function AppointmentsScreen() {
                           <Icon name="check" size={14} color={colors.white} />
                         )}
                       </View>
-                      <Text style={styles.slotText}>{when}</Text>
+                      <Text style={styles.slotText}>
+                        {when}
+                        {expired ? ' · Expired' : ''}
+                      </Text>
                     </Pressable>
                   );
                 return (
@@ -253,7 +295,7 @@ export default function AppointmentsScreen() {
                         </Text>
                       )}
                     </View>
-                    {landlord && open && tenantCan && (
+                    {landlord && open && tenantCan && !expired && (
                       <ActionButton
                         compact
                         title="Confirm this time"
@@ -280,12 +322,22 @@ export default function AppointmentsScreen() {
                 </Text>
                 <ActionButton
                   title="Send availability"
-                  disabled={busy}
+                  disabled={
+                    busy ||
+                    !a.slots.some(slot => Date.parse(slot.at) > Date.now())
+                  }
                   onPress={() =>
                     run(() =>
                       appointmentAction(a, {
                         action: 'respond',
-                        slot_ids: selected[a.id] || [],
+                        slot_ids: (selected[a.id] || a.tenant_slots).filter(
+                          id =>
+                            a.slots.some(
+                              slot =>
+                                slot.id === id &&
+                                Date.parse(slot.at) > Date.now(),
+                            ),
+                        ),
                       }),
                     )
                   }

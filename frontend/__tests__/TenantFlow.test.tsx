@@ -635,7 +635,7 @@ it('saves availability against a real appointment and retains the selected slot'
     timezone: 'America/New_York',
     status: 'offered',
     revision: 0,
-    slots: [{ id: 'slot', at: '2027-12-01T14:00:00-05:00' }],
+    slots: [{ id: 'slot', at: new Date(Date.now() + 86400000).toISOString() }],
     tenant_slots: [],
     confirmed_slot: '',
     history: [],
@@ -646,13 +646,16 @@ it('saves availability against a real appointment and retains the selected slot'
   await mount();
   await press('In-person appointments');
   const screen = app.root.findByType(AppointmentsScreen);
-  await press('Available at this time', screen);
+  const time = new Date(appointment.slots[0].at).toLocaleString(undefined, {
+    timeZone: appointment.timezone,
+  });
+  await press('Available at ' + time, screen);
   await press('Send availability', screen);
   expect(housing.appointmentAction).toHaveBeenCalledWith(appointment, {
     action: 'respond',
     slot_ids: ['slot'],
   });
-  expect(JSON.stringify(app.toJSON())).toContain('✓ Available at this time');
+  expect(JSON.stringify(app.toJSON())).toContain('✓ Available at ' + time);
 });
 
 it('reloads persisted inspection progress during session revalidation', async () => {
