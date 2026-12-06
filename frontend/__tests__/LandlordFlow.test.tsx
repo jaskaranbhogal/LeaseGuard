@@ -178,7 +178,7 @@ it('logs a landlord in and shows authenticated API-backed dashboard', async () =
   await fill(login, { Email: landlord.email, Password: 'fixture-password' });
   await act(async () => login.findByType(Button).props.onPress());
   expect(navigation.getCurrentRoute()?.name).toBe('Dashboard');
-  expect(json()).toContain('Alex Owner');
+  expect(json()).toMatch(/Good (morning|afternoon|evening), Alex/);
   expect(json()).not.toContain('Marcus');
   expect(json()).not.toContain('Sample records and dates');
   expect(navigation.canGoBack()).toBe(false);
@@ -191,7 +191,7 @@ it('logs a landlord in and shows authenticated API-backed dashboard', async () =
 });
 it('falls back safely when the account name is blank', async () => {
   await mount({ ...landlord, name: '  ' });
-  expect(json()).toContain(landlord.email);
+  expect(json()).toMatch(/Good (morning|afternoon|evening), owner/);
 });
 it.each([landlord, tenant])(
   'restores $role sessions and preserves role-specific navbar items',
