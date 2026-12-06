@@ -1,3 +1,4 @@
+import UnitHistoryScreen from '../screens/tenant/UnitHistoryScreen';
 import { themedStyles, useLayout } from '../theme/ThemeProvider';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -84,6 +85,7 @@ export default function TenantTabs() {
 
       <Tab.Screen name="Inspections" component={InspectionsScreen} />
 
+      <Tab.Screen name="History" component={UnitHistoryScreen} />
       <Tab.Screen name="Settings" component={TenantSettingsScreen} />
     </Tab.Navigator>
   );

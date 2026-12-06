@@ -25,13 +25,12 @@ const tenant = {
   TenantTabs: {
     path: 'tenant',
     initialRouteName: 'Home',
-    screens: { Home: '', Inspections: 'inspections', Settings: 'settings' },
+    screens: { Home: '', Inspections: 'inspections', History: 'history', Settings: 'settings' },
   },
   GuidedInspection: 'tenant/inspection/:inspectionId',
   TenantBaseline: 'tenant/baseline/:unitId',
   ReportMaintenance: 'tenant/maintenance/new',
   MaintenanceDetail: 'tenant/maintenance/:requestId',
-  History: 'tenant/history',
   Notifications: 'tenant/notifications',
   Profile: 'tenant/profile',
   PrivacySecurity: 'tenant/security',
@@ -160,8 +159,8 @@ function BrowserNavigation() {
         <div inert={suspended} aria-hidden={suspended || undefined}>
           {compactDocuments ? (
             <main className="dw-workspace dw-compact-documents">
-              <Link button href={`/${role}${compact ? '?compact=1' : ''}`}>
-                Back to Home
+              <Link button href={`/${role}/history${compact ? '?compact=1' : ''}`}>
+                Back to history
               </Link>
               {path.includes('/documents/report/') ? (
                 <Report role={role} id={path.split('/').slice(-1)[0]} />

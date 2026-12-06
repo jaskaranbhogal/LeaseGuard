@@ -17,7 +17,7 @@ export default function MaintenanceDetailScreen({ route, navigation }: Props) {
       <ScrollView contentContainerStyle={layout.content}>
         <ScreenTitle
           title="Maintenance request"
-          onBack={() => navigation.replace('History')}
+          onBack={() => navigation.replace('TenantTabs', { screen: 'History' })}
         />
         <MaintenanceRecord
           id={route.params.requestId}
@@ -30,7 +30,7 @@ export default function MaintenanceDetailScreen({ route, navigation }: Props) {
         <ActionButton
           title="Back to my requests"
           variant="secondary"
-          onPress={() => navigation.replace('History')}
+          onPress={() => navigation.replace('TenantTabs', { screen: 'History' })}
         />
       </ScrollView>
     </SafeAreaView>

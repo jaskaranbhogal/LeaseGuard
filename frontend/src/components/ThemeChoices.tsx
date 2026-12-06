@@ -1,12 +1,11 @@
 import SelectionMenu from './SelectionMenu';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { themedStyles, useThemePreference } from '../theme/ThemeProvider';
 import {
-  desktopDarkPalette,
-  mobilePalettes,
-  websitePalette,
-  type MobileTheme,
-} from '../theme/palettes';
+  desktopPalette,
+  themedStyles,
+  useThemePreference,
+} from '../theme/ThemeProvider';
+import { desktopDarkPalette, type MobileTheme } from '../theme/palettes';
 
 export default function ThemeChoices() {
   const { selected, desktop, select } = useThemePreference();
@@ -14,10 +13,18 @@ export default function ThemeChoices() {
   const options: MobileTheme[] = desktop
     ? ['original', 'dark']
     : ['original', 'website', 'dark'];
-  if (!desktop) return (
-    <SelectionMenu label="Change theme" value={selected} onChange={select}
-      options={options.map(theme => ({ value: theme, label: theme[0].toUpperCase() + theme.slice(1) }))} />
-  );
+  if (!desktop)
+    return (
+      <SelectionMenu
+        label="Change theme"
+        value={selected}
+        onChange={select}
+        options={options.map(theme => ({
+          value: theme,
+          label: theme[0].toUpperCase() + theme.slice(1),
+        }))}
+      />
+    );
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" aria-level={3} style={styles.heading}>
@@ -29,11 +36,8 @@ export default function ThemeChoices() {
         style={styles.options}
       >
         {options.map(theme => {
-          const palette = desktop
-            ? theme === 'dark'
-              ? desktopDarkPalette
-              : websitePalette
-            : mobilePalettes[theme];
+          const palette =
+            theme === 'dark' ? desktopDarkPalette : desktopPalette;
           return (
             <Pressable
               key={theme}

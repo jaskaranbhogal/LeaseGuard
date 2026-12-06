@@ -106,7 +106,8 @@ def unit_json(unit):
     return dict(id=str(unit.pk), name=unit.label, bedrooms=unit.bedrooms, bathrooms=unit.bathrooms,
                 areas=unit.areas or DEFAULT_AREAS, tenant=link, revision=unit.revision,
                 assignmentId=str(tenant.pk) if tenant else None,
-                baselineRecordedOn=baseline['approved_at'] if baseline else None)
+                baselineRecordedOn=baseline['approved_at'] if baseline else None,
+                baselinePhotoCount=len(baseline['photos']) if baseline else None)
 
 
 def landlord_state(request):

@@ -75,6 +75,7 @@ export type Unit = {
   areas: string[];
   baselinePhotos?: PhotoMap;
   baselineRecordedOn?: string;
+  baselinePhotoCount?: number;
   baselineNotes?: Record<string, string>;
   inspections?: Inspection[];
 };
@@ -133,6 +134,7 @@ export type UnitDetails = {
   areas: string[];
   baselinePhotos: PhotoMap;
   baselineRecordedOn?: string;
+  baselinePhotoCount?: number;
   baselineNotes?: Record<string, string>;
   landlordName: string;
   inspection?: Inspection;

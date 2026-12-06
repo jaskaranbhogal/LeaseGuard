@@ -25,6 +25,8 @@ export type GuidedInspection = {
   submitted_at?: string | null;
   reviewed_at?: string | null;
   finding_count?: number;
+  confirmed_finding_count?: number;
+  has_comparison?: boolean;
   baseline_approved_at?: string | null;
   review_observations?: string;
   reviewer_name?: string;

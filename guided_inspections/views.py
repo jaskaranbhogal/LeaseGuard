@@ -65,10 +65,20 @@ def serialize(record, detail=True, *, landlord=True):
     report_actions = {'assigned', 'submitted', 'retake-requested', 'review-completed', 'baseline-approved', 'report-finalized'}
     result['activity'] = [{key: entry[key] for key in ('action', 'at')}
                           for entry in record['history'] if entry['action'] in report_actions]
+    reviewed = record['status'] == 'reviewed'
+    if landlord or reviewed:
+        approved = dict.fromkeys(reports.confirmed_findings(record))
+        result['confirmed_finding_count'] = len(approved)
+    else:
+        approved = {}
+    if landlord or reviewed:
+        result['has_comparison'] = any(
+            c.get('status') == 'completed' and c.get('baseline_photo') and c.get('current_photo')
+            for c in record['comparisons']
+        )
     if detail:
         review = next((entry for entry in reversed(record['history'])
                        if entry['action'] in {'review-completed', 'report-finalized'}), {})
-        approved = dict.fromkeys((photo_id, description) for photo_id, description in reports.confirmed_findings(record))
         rooms = {step['id']: step['room'] for step in record['steps']}
         photo_rooms = {photo['id']: rooms.get(photo['step_id'], '') for photo in store.active(record)}
         result.update(

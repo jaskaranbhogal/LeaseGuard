@@ -1489,6 +1489,7 @@ for (const role of ['landlord', 'tenant'] as const) {
         name: 'Shared lease.pdf', kind: 'lease', created_at: '2026-12-04T00:00:00Z',
       }], next: null } });
     });
+    await page.getByRole('tab', { name: 'History', exact: true }).click();
     await page.getByRole('button', { name: 'Documents', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Workspace' })).toHaveCount(0);

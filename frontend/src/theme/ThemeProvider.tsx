@@ -20,7 +20,7 @@ import { loadNativeTheme, saveNativeTheme } from './preference';
 import { createLayout } from './layout';
 import { readBrowser, writeBrowser, useDesktopSurface } from './themeBrowser';
 
-const desktopPalette: Palette = {
+export const desktopPalette: Palette = {
   ...originalPalette,
   ...desktopColors,
   surface: '#ffffff',

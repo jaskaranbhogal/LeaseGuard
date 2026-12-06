@@ -3,7 +3,6 @@ import TenantBaselineScreen from '../screens/tenant/TenantBaselineScreen';
 import AppointmentsScreen from '../screens/shared/AppointmentsScreen';
 import { TenantDemoProvider } from '../context/TenantDemoContext';
 import { TenantGate } from '../components/HousingGate';
-import UnitHistoryScreen from '../screens/tenant/UnitHistoryScreen';
 import NotificationsScreen from '../screens/shared/NotificationsScreen';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import PrivacySecurityScreen from '../screens/shared/PrivacySecurityScreen';
@@ -48,11 +47,6 @@ export default function TenantNavigator() {
             options={{ headerShown: false }}
           />
 
-          <Stack.Screen
-            name="History"
-            component={UnitHistoryScreen}
-            options={{ headerShown: false }}
-          />
           <Stack.Screen
             name="Notifications"
             component={NotificationsScreen}

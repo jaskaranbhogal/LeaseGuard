@@ -156,11 +156,6 @@ const TYPE_TITLES: Record<string, string> = {
 
 const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   list: { gap: 12 },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   card: {
     borderWidth: 1,
     borderColor: colors.cardBorder,

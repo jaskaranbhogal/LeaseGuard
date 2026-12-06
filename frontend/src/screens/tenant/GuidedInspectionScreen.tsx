@@ -436,6 +436,34 @@ export default function GuidedInspectionScreen({
                   />
                 )}
 
+                {record.inspection_type === 'move-out' && !editable && record.baseline_available && (
+                  <View style={layout.card}>
+                    <Text style={styles.cardTitle}>Move-in and move-out comparison</Text>
+                    {record.photos.map(current => {
+                      const before = record.baseline_photos.find(item => item.step_id === current.step_id && item.slot === current.slot);
+                      if (!before) return null;
+                      const room = record.steps.find(item => item.id === current.step_id)?.room || 'Inspection area';
+                      return (
+                        <View key={current.id}>
+                          <Text style={layout.body}>{room} · Photo {current.slot + 1}</Text>
+                          <View style={styles.comparisonRow}>
+                            <View style={styles.comparisonColumn}>
+                              <Text style={layout.muted}>Move-in</Text>
+                              <EvidenceImage accessibilityLabel={`${room} move-in photo`}
+                                source={{ uri: guidedPhotoUrl(record.id, before.id, true) }} style={styles.comparisonPhoto} />
+                            </View>
+                            <View style={styles.comparisonColumn}>
+                              <Text style={layout.muted}>Move-out</Text>
+                              <EvidenceImage accessibilityLabel={`${room} move-out photo`}
+                                source={{ uri: guidedPhotoUrl(record.id, current.id) }} style={styles.comparisonPhoto} />
+                            </View>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+
                 {record.status === 'reviewed' && (
                   <View style={layout.card}>
                     <Text style={styles.cardTitle}>
@@ -564,6 +592,9 @@ const useStyles = themedStyles((colors) => StyleSheet.create({
   },
   tipBody: { fontSize: 13, lineHeight: 19, color: colors.brandSoftText },
   bold: { fontWeight: typography.semibold, color: colors.ink },
+  comparisonRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  comparisonColumn: { flex: 1, minWidth: 0 },
+  comparisonPhoto: { width: '100%', aspectRatio: 1 },
   photo: {
     width: '100%',
     aspectRatio: 4 / 3,
