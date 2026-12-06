@@ -1150,6 +1150,7 @@ test('desktop maintenance details and nearby search use the open request', async
   await expect(
     page.getByRole('navigation', { name: 'Workspace' }),
   ).toBeVisible();
+  await expect(page.getByRole('link', { name: /Open maintenance/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recent activity' })).toHaveCount(0);
   const id = 'b'.repeat(32);
   await page.route('**/api/maintenance/' + id + '/', r =>
