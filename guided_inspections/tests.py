@@ -82,6 +82,7 @@ class GuidedTests(TransactionTestCase):
             self.record = response.json()['inspection']
         self.assertEqual(self.action('submit').status_code, 200)
 
+    @override_settings(WEB_ALLOWED_ORIGINS=('http://localhost:5173',))
     def test_browser_draft_resumes_on_second_browser_and_native_with_revision_isolation(self):
         from accounts.models import FirebaseIdentity
         self.tenant.email = 'browser-tenant@example.invalid'
