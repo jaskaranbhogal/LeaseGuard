@@ -29,6 +29,11 @@ export type GuidedInspection = {
   review_observations?: string;
   reviewer_name?: string;
   has_report?: boolean;
+  report_failed?: boolean;
+  report_pending?: boolean;
+  shared_review_notes?: string;
+  confirmed_findings?: { room: string; description: string }[];
+  activity?: { action: string; at: string }[];
   status: string;
   overdue: boolean;
   upcoming: boolean;

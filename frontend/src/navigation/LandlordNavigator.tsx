@@ -1,3 +1,4 @@
+import DocumentsScreen from '../screens/shared/DocumentsScreen';
 import PropertiesScreen, {
   EditProperty,
 } from '../screens/landlord/PropertiesScreen';
@@ -47,6 +48,11 @@ function HomeStack() {
         headerShown: false,
       }}
     >
+      <Stack.Screen
+        name="Documents"
+        component={DocumentsScreen}
+        options={{ headerShown: false }}
+      />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="MoveInBaseline" component={MoveInBaselineScreen} />
       <Stack.Screen name="Dashboard" component={LandlordDashboardScreen} />

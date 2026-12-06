@@ -21,6 +21,7 @@ export type LandlordStackParamList = {
   MoveInTour: { propertyId: string; unitId: string };
   EditUnit: { propertyId: string; unitId: string };
   Appointments: undefined;
+  Documents: undefined;
   AIInspectionReview: { inspectionId: string } | undefined;
   MaintenanceRequests: undefined;
   SavedMaintenanceDetail: { requestId: string };
@@ -58,6 +59,7 @@ export type TenantStackParamList = {
   ReportMaintenance: { draftId?: string } | undefined;
   InspectionAvailability: undefined;
   Appointments: undefined;
+  Documents: undefined;
   MaintenanceDetail: {
     requestId: string;
   };

@@ -352,6 +352,7 @@ test('desktop AI review records each decision and opens the finalized report', a
             'dismissed',
           ]);
           expect(values.observations).toBe('Synthetic review note');
+          expect(values.shared_notes).toBe('Shared feedback');
           inspection = { ...inspection, status: 'reviewed', has_report: true };
         }
         inspection.revision += 1;
@@ -374,7 +375,8 @@ test('desktop AI review records each decision and opens the finalized report', a
     .getByRole('button', { name: 'Dismiss finding', exact: true })
     .click();
   await expect(finalize).toBeEnabled();
-  await page.getByLabel('Landlord observations').fill('Synthetic review note');
+  await page.getByLabel('Private review notes').fill('Synthetic review note');
+  await page.getByLabel('Notes shared with tenant').fill('Shared feedback');
   await finalize.click();
   await page.getByRole('button', { name: 'Finalize and save report' }).click();
   await expect(
@@ -1583,4 +1585,49 @@ test('compact Properties Map reveals the selected confirmed property card', asyn
   await expect(page.getByTestId('property-card-One')).toHaveCount(0);
   await page.getByRole('button', { name: 'List view', exact: true }).click();
   await expect(page.getByTestId('property-card-One')).toBeVisible();
+});
+
+
+test('desktop unit history links shared feedback and the same finalized document', async ({ page }) => {
+  await fixtureLogin(page, 'tenant', true);
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  const current = { ...guidedFixture, status: 'reviewed', has_report: true,
+    reviewed_at: '2026-12-02T17:00:00Z', shared_review_notes: 'Please monitor the window seal.',
+    confirmed_findings: [{ room: 'Bedroom', description: 'Loose window seal' }],
+    activity: [{ action: 'assigned', at: '2026-12-01T17:00:00Z' },
+               { action: 'review-completed', at: '2026-12-02T17:00:00Z' }] };
+  await page.route('**/api/guided-inspections/', route => route.fulfill({ json: { inspections: [current], next: null } }));
+  await page.route('**/api/guided-inspections/' + current.id + '/', route => route.fulfill({ json: { inspection: current } }));
+  await page.route('**/api/housing/documents/', route => route.fulfill({ json: { documents: [{
+    id: current.id, inspection_id: current.id, unit_id: current.unit_id,
+    name: 'Periodic inspection report.pdf', property: current.property, unit: current.unit,
+    kind: 'inspection-report', created_at: '2026-12-02T17:01:00Z',
+  }], next: null } }));
+  await page.goto('/tenant/history');
+  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  await expect(page.locator('.dw-record h3')).toHaveText([
+    'Inspection report available', 'Inspection review completed', 'Inspection scheduled',
+  ]);
+  await page.getByRole('article').filter({ hasText: 'Inspection review completed' }).getByRole('link').click();
+  await expect(page.getByText('Please monitor the window seal.')).toBeVisible();
+  await expect(page.getByText('Loose window seal', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View finalized report' })).toHaveAttribute('href', '/tenant/documents/report/' + current.id);
+});
+
+
+test('desktop appointments display a confirmed time in the offered timezone', async ({ page }) => {
+  await fixtureLogin(page, 'tenant', true);
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  await page.route('**/api/housing/appointments/', route => route.fulfill({ json: { appointments: [{
+    id: 'appointment', property: 'Test rental', unit: 'Unit A',
+    timezone: 'America/New_York', status: 'confirmed', revision: 2,
+    slots: [{ id: 'morning', at: '2030-01-04T09:00:00-05:00' }, { id: 'selected', at: '2030-01-05T14:00:00-05:00' }],
+    tenant_slots: ['selected'], confirmed_slot: 'selected',
+    history: [{ action: 'confirm', at: '2029-12-07T12:00:00-05:00' }],
+  }] } }));
+  await page.goto('/tenant/appointments');
+  await expect(page.getByRole('heading', { name: 'In-person appointments' })).toBeVisible();
+  await expect(page.getByText('America/New_York')).toBeVisible();
+  await expect(page.getByText('Appointment confirmed', { exact: false })).toBeVisible();
+  await expect(page.locator('.dw-legacy-flow')).toHaveCount(0);
 });

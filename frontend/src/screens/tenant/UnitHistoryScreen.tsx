@@ -1,3 +1,5 @@
+import InspectionDocuments from '../../components/InspectionDocuments';
+import UnitActivity from '../../components/UnitActivity';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -23,6 +25,15 @@ export default function UnitHistoryScreen() {
         subtitle="A shared condition record since move-in."
         onBack={goHome}
       />
+      <UnitActivity
+        inspection={inspectionId =>
+          navigation.navigate('GuidedInspection', { inspectionId })
+        }
+        maintenance={requestId =>
+          navigation.navigate('MaintenanceDetail', { requestId })
+        }
+      />
+      <InspectionDocuments reportsOnly />
       <GuidedRecords
         tenant
         onOpen={inspectionId =>

@@ -301,13 +301,15 @@ export default function LandlordDashboardScreen({ navigation }: Props) {
           </>
         )}
 
-        {Platform.OS === 'web' && (
-          <ActionButton
-            title="Documents"
-            variant="secondary"
-            onPress={() => openDocuments('landlord')}
-          />
-        )}
+        <ActionButton
+          title="Documents"
+          variant="secondary"
+          onPress={() =>
+            Platform.OS === 'web'
+              ? openDocuments('landlord')
+              : navigation.navigate('Documents')
+          }
+        />
         <Text style={styles.sectionTitle}>Manage</Text>
         <View style={[styles.card, styles.actions]}>
           {actions.map((action, index) => (

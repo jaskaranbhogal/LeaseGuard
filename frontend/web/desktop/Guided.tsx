@@ -356,17 +356,25 @@ export function Guided({ id }: { id: string }) {
           </div>
         )
       )}
-      {!!record.comparisons.length && (
+      {record.status === 'reviewed' && (
         <section className="dw-panel dw-guided-history">
-          <h2>Landlord review</h2>
+          <h2>Landlord review completed</h2>
+          {record.reviewed_at && <p>{date(record.reviewed_at)}</p>}
+          {record.shared_review_notes && <p>{record.shared_review_notes}</p>}
+          {record.confirmed_findings?.map((finding, index) => (
+            <p key={index}>
+              {finding.room} · {finding.description}
+            </p>
+          ))}
+          {record.has_report ? (
+            <Link button href={`/tenant/documents/report/${id}`}>
+              View finalized report
+            </Link>
+          ) : (
+            <p>No finalized report is available yet.</p>
+          )}
           {record.comparisons.map(comparison => (
             <div key={comparison.id}>
-              <p>
-                {comparison.result?.summary || 'Comparison pending'} ·{' '}
-                {comparison.decision
-                  ? `Landlord ${label(comparison.decision).toLowerCase()}`
-                  : 'Awaiting landlord decision'}
-              </p>
               {comparison.decision === 'confirmed' && (
                 <Button
                   disabled={busy}
@@ -454,9 +462,17 @@ export function Submitted({ id }: { id: string }) {
     <section className="dw-panel dw-submitted">
       <Badge value={record.status} />
       <Title
-        title={submitted ? 'Inspection submitted' : 'Inspection status'}
+        title={
+          record.status === 'reviewed'
+            ? 'Inspection reviewed'
+            : submitted
+            ? 'Inspection submitted'
+            : 'Inspection status'
+        }
         description={
-          submitted
+          record.status === 'reviewed'
+            ? 'Your landlord completed the inspection review.'
+            : submitted
             ? 'Your landlord can now review your photos.'
             : 'The server has not confirmed submission for this inspection.'
         }
@@ -481,6 +497,11 @@ export function Submitted({ id }: { id: string }) {
         <Link primary href={submitted ? '/tenant' : `/tenant/inspection/${id}`}>
           {submitted ? 'Back to home' : 'Open inspection'}
         </Link>
+        {record.status === 'reviewed' && (
+          <Link button href={`/tenant/inspection/${id}`}>
+            View review feedback
+          </Link>
+        )}
         <Link button href={inspections}>
           View inspections
         </Link>

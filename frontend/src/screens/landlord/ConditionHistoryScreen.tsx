@@ -1,3 +1,5 @@
+import InspectionDocuments from '../../components/InspectionDocuments';
+import UnitActivity from '../../components/UnitActivity';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -15,6 +17,21 @@ export default function ConditionHistoryScreen({
         title="Condition history"
         subtitle="Review inspection evidence and maintenance records."
       />
+      <UnitActivity
+        inspection={inspectionId =>
+          navigation.navigate('HomeStack', {
+            screen: 'AIInspectionReview',
+            params: { inspectionId },
+          })
+        }
+        maintenance={requestId =>
+          navigation.navigate('HomeStack', {
+            screen: 'SavedMaintenanceDetail',
+            params: { requestId },
+          })
+        }
+      />
+      <InspectionDocuments reportsOnly />
       <GuidedRecords
         onOpen={inspectionId =>
           navigation.navigate('HomeStack', {

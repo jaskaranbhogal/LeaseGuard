@@ -1,3 +1,4 @@
+import { DocumentActions } from '../../components/InspectionDocuments';
 import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import EvidenceImage from '../../components/EvidenceImage';
 import StateCard from '../../components/StateCard';
@@ -39,6 +40,7 @@ export default function AIInspectionReviewScreen({
   const [record, setRecord] = useState<GuidedInspection>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sharedNotes, setSharedNotes] = useState('');
   const [reason, setReason] = useState('');
   const [maintenance, setMaintenance] = useState('');
   const refresh = useCallback(async () => {
@@ -515,13 +517,41 @@ export default function AIInspectionReviewScreen({
                       disabled={busy || !reason.trim()}
                       onPress={() => action('retake', { reason })}
                     />
-                    <Button
-                      title="Finalize review"
-                      disabled={busy}
-                      onPress={() => action('finalize')}
-                    />
                   </>
                 )}
+                {record.has_report && <DocumentActions id={record.id} />}
+                {!record.has_report &&
+                  ['submitted', 'reviewed'].includes(record.status) && (
+                    <>
+                      {record.report_failed && (
+                        <Text style={layout.error}>
+                          The PDF could not be saved. Retry finalization.
+                        </Text>
+                      )}
+                      {!record.report_pending && (
+                        <TextInput
+                          style={layout.input}
+                          multiline
+                          maxLength={2000}
+                          accessibilityLabel="Notes shared with tenant"
+                          placeholder="Notes shared with tenant"
+                          value={sharedNotes}
+                          onChangeText={setSharedNotes}
+                        />
+                      )}
+                      <Button
+                        title={
+                          busy
+                            ? 'Saving inspection report…'
+                            : 'Finalize and save report'
+                        }
+                        disabled={busy}
+                        onPress={() =>
+                          action('finalize', { shared_notes: sharedNotes })
+                        }
+                      />
+                    </>
+                  )}
                 <Text style={styles.title}>Decision and evidence history</Text>
                 <View style={styles.card}>
                   {record.history.map((h, i) => (

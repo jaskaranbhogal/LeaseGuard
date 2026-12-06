@@ -166,6 +166,9 @@ function Comparison({
   const [observations, setObservations] = useState(
     record.review_observations || '',
   );
+  const [sharedNotes, setSharedNotes] = useState(
+    record.shared_review_notes || '',
+  );
   const [finalize, setFinalize] = useState(false);
   const [zoom, setZoom] = useState(false);
   const [large, setLarge] = useState(false);
@@ -188,7 +191,7 @@ function Comparison({
   const total = record.comparisons.length;
   const reviewed = record.comparisons.filter(complete).length;
   const finalizable =
-    record.status === 'submitted' &&
+    (record.status === 'submitted' || record.status === 'reviewed') &&
     reviewed === total &&
     record.photos.length > 0;
   const canCompare =
@@ -270,15 +273,16 @@ function Comparison({
         </div>
         <div className="dw-actions">
           <Button onClick={refresh}>Refresh</Button>
-          {record.status === 'submitted' && (
-            <Button
-              primary
-              disabled={!finalizable || action.busy}
-              onClick={() => setFinalize(true)}
-            >
-              Finalize inspection
-            </Button>
-          )}
+          {['submitted', 'reviewed'].includes(record.status) &&
+            !record.has_report && (
+              <Button
+                primary
+                disabled={!finalizable || action.busy}
+                onClick={() => setFinalize(true)}
+              >
+                Finalize inspection
+              </Button>
+            )}
           {record.has_report && (
             <Link primary href={`/landlord/documents/report/${record.id}`}>
               View inspection report
@@ -465,16 +469,29 @@ function Comparison({
             ))}
           <hr />
           <label className="dw-field">
-            Landlord observations
+            Private review notes
             <textarea
               rows={5}
               maxLength={2000}
               value={observations}
               readOnly={record.status !== 'submitted'}
               onChange={event => setObservations(event.target.value)}
-              placeholder="Add observations for the shared report"
+              placeholder="Add notes for property managers"
             />
           </label>
+          <label className="dw-field">
+            Notes shared with tenant
+            <textarea
+              rows={4}
+              maxLength={2000}
+              value={sharedNotes}
+              readOnly={!!record.has_report || !!record.report_pending}
+              onChange={event => setSharedNotes(event.target.value)}
+            />
+          </label>
+          {record.report_failed && (
+            <p role="alert">The PDF could not be saved. Retry finalization.</p>
+          )}
           <p className="dw-muted">
             Confirmed findings describe condition. They do not establish tenant
             responsibility.
@@ -492,6 +509,7 @@ function Comparison({
             action.run(async () => {
               const next = await guidedAction(record, 'finalize-report', {
                 observations,
+                shared_notes: sharedNotes,
               });
               onSaved(next);
               window.location.assign(`/landlord/documents/report/${record.id}`);

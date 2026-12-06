@@ -160,13 +160,15 @@ export default function TenantDashboardScreen({ navigation }: Props) {
         ))}
       </View>
 
-      {Platform.OS === 'web' && (
-        <ActionButton
-          title="Documents"
-          variant="secondary"
-          onPress={() => openDocuments('tenant')}
-        />
-      )}
+      <ActionButton
+        title="Documents"
+        variant="secondary"
+        onPress={() =>
+          Platform.OS === 'web'
+            ? openDocuments('tenant')
+            : navigation.navigate('Documents')
+        }
+      />
       <Text style={styles.sectionTitle}>Maintenance</Text>
       <MaintenanceRecords
         showTitle={false}

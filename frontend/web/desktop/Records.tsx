@@ -1,3 +1,4 @@
+import { unitActivity } from '../../src/services/unitActivity';
 import { lazy, Suspense, useCallback, useState, type FormEvent } from 'react';
 import { authorizedFetch } from '../../src/services/api.web';
 import { getApprovedBaseline } from '../../src/services/baselineService';
@@ -292,39 +293,16 @@ export function ConditionHistory({ role }: { role: Role }) {
     }, [selected]),
   );
   const next = useAction();
-  const timeline = [
-    ...(source.value?.inspections.inspections || [])
-      .filter(
-        item =>
-          (!selected || item.unit_id === selected) &&
-          ['submitted', 'reviewed'].includes(item.status),
-      )
-      .map(item => ({
-        key: item.id,
-        kind: 'inspection',
-        title: `${label(item.inspection_type)} inspection`,
-        description: `${item.property} · ${item.unit} · ${item.progress} photos`,
-        when: item.reviewed_at || item.submitted_at || item.due_at,
-        status: item.status,
-        href: inspectionLink(role, item),
-      })),
-    ...(source.value?.maintenance.requests || [])
-      .filter(
-        item =>
-          (!selected || item.unit_id === selected) && item.status !== 'draft',
-      )
-      .map(item => ({
-        key: item.id,
-        kind: 'maintenance',
-        title: `Maintenance · ${item.area}`,
-        description: `${item.property} · ${item.unit}`,
-        when: item.updated_at,
-        status: item.status,
-        href: `/${role}/maintenance/${item.id}`,
-      })),
-  ]
-    .filter(item => !filter || item.kind === filter)
-    .sort((a, b) => b.when.localeCompare(a.when));
+  const timeline = unitActivity(
+    source.value?.inspections.inspections || [],
+    source.value?.maintenance.requests || [],
+    source.value?.documents.documents || [],
+    selected,
+  ).filter(
+    item =>
+      !filter ||
+      (item.kind === 'report' ? filter === 'inspection' : item.kind === filter),
+  );
   const reports =
     source.value?.documents.documents.filter(item => item.inspection_id) || [];
   return (
@@ -365,17 +343,30 @@ export function ConditionHistory({ role }: { role: Role }) {
       <LoadState {...units} />
       <LoadState {...source} />
       <div className="dw-columns">
-        <Section title="Timeline">
+        <Section title="Activity">
           <div className="dw-stack-tight">
             {timeline.map(item => (
               <article className="dw-record" key={item.key}>
                 <div>
-                  <small>{date(item.when)}</small>
+                  <small>{new Date(item.when).toLocaleString()}</small>
                   <h3>{item.title}</h3>
                   <p>{item.description}</p>
-                  <Badge value={item.status} />
                 </div>
-                <Link button href={item.href}>
+                <Link
+                  button
+                  href={
+                    item.kind === 'report'
+                      ? `/${role}/documents/report/${item.id}`
+                      : item.kind === 'maintenance'
+                      ? `/${role}/maintenance/${item.id}`
+                      : inspectionLink(
+                          role,
+                          source.value!.inspections.inspections.find(
+                            row => row.id === item.id,
+                          )!,
+                        )
+                  }
+                >
                   View record
                 </Link>
               </article>
@@ -446,7 +437,8 @@ export function ConditionHistory({ role }: { role: Role }) {
               key={item.id}
               href={`/${role}/documents/report/${item.inspection_id}`}
             >
-              {item.unit} · {item.name}
+              {item.name} · {item.property} · {item.unit} ·{' '}
+              {date(item.inspection_date || item.created_at)}
             </Link>
           ))}
           {!reports.length && source.value && (
@@ -467,6 +459,12 @@ export function ConditionHistory({ role }: { role: Role }) {
 }
 
 function reportFindings(record: GuidedInspection) {
+  if (record.confirmed_findings)
+    return record.confirmed_findings.map((finding, index) => ({
+      ...finding,
+      key: index,
+      severity: undefined,
+    }));
   return record.comparisons.flatMap(comparison => {
     const photo = record.photos.find(item => item.id === comparison.photo_id);
     const room =
@@ -556,8 +554,8 @@ export function Report({ role, id }: { role: Role; id: string }) {
               {record.steps.length} inspection areas · {record.photos.length}{' '}
               submitted photos
             </p>
-            {record.review_observations && (
-              <p>Landlord observations: {record.review_observations}</p>
+            {record.shared_review_notes && (
+              <p>Notes shared with tenant: {record.shared_review_notes}</p>
             )}
           </div>
           <Section title="Confirmed findings">

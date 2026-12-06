@@ -1,3 +1,4 @@
+import DocumentsScreen from '../screens/shared/DocumentsScreen';
 import TenantBaselineScreen from '../screens/tenant/TenantBaselineScreen';
 import AppointmentsScreen from '../screens/shared/AppointmentsScreen';
 import { TenantDemoProvider } from '../context/TenantDemoContext';
@@ -26,6 +27,11 @@ export default function TenantNavigator() {
     <TenantDemoProvider>
       <TenantGate>
         <Stack.Navigator initialRouteName="TenantTabs">
+          <Stack.Screen
+            name="Documents"
+            component={DocumentsScreen}
+            options={{ headerShown: false }}
+          />
           <Stack.Screen
             name="TenantBaseline"
             component={TenantBaselineScreen}

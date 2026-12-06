@@ -1,3 +1,4 @@
+import { DocumentActions } from '../../components/InspectionDocuments';
 import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import { allowGuidedGallery } from '../../utils/guidedCapturePolicy';
 import EvidenceImage from '../../components/EvidenceImage';
@@ -435,18 +436,33 @@ export default function GuidedInspectionScreen({
                   />
                 )}
 
-                {!!record.comparisons.length && (
+                {record.status === 'reviewed' && (
                   <View style={layout.card}>
-                    <Text style={styles.cardTitle}>Landlord review</Text>
-                    {record.comparisons.map(c => (
-                      <Text key={c.id} style={layout.muted}>
-                        {`${c.result?.summary || 'Comparison pending'} • ${
-                          c.decision
-                            ? `Landlord ${c.decision}`
-                            : 'Awaiting landlord decision'
-                        }`}
+                    <Text style={styles.cardTitle}>
+                      Landlord review completed
+                    </Text>
+                    {!!record.reviewed_at && (
+                      <Text style={layout.muted}>
+                        {new Date(record.reviewed_at).toLocaleDateString()}
+                      </Text>
+                    )}
+                    {!!record.shared_review_notes && (
+                      <Text style={layout.body}>
+                        {record.shared_review_notes}
+                      </Text>
+                    )}
+                    {record.confirmed_findings?.map((finding, index) => (
+                      <Text key={index} style={layout.body}>
+                        {finding.room} · {finding.description}
                       </Text>
                     ))}
+                    {record.has_report ? (
+                      <DocumentActions id={record.id} />
+                    ) : (
+                      <Text style={layout.muted}>
+                        No finalized report is available yet.
+                      </Text>
+                    )}
                     {record.comparisons
                       .filter(c => c.decision === 'confirmed')
                       .map(c => (
