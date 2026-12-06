@@ -334,7 +334,9 @@ export default function MoveInBaselineScreen({
                 )}
                 {busy && (
                   <Text style={layout.body}>
-                    {progress < 100
+                    {progress === 0
+                      ? 'Uploading photo…'
+                      : progress < 100
                       ? `Transferring ${progress}%`
                       : 'Waiting for secure storage confirmation…'}
                   </Text>

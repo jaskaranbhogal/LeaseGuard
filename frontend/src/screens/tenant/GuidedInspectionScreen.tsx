@@ -297,7 +297,9 @@ export default function GuidedInspectionScreen({
                     )}
                     {busy && (
                       <Text style={layout.muted}>
-                        {progress < 100
+                        {progress === 0
+                          ? 'Uploading photo…'
+                          : progress < 100
                           ? `Uploading ${progress}%`
                           : 'Waiting for secure storage confirmation…'}
                       </Text>

@@ -292,7 +292,7 @@ export function Guided({ id }: { id: string }) {
               {progress !== undefined && (
                 <p role="status">
                   {progress < 100
-                    ? `Uploading ${progress}%`
+                    ? 'Uploading photo…'
                     : 'Waiting for secure storage confirmation…'}
                 </p>
               )}

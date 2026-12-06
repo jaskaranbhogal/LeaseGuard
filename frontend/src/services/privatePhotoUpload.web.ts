@@ -1,5 +1,5 @@
 import type { Asset } from 'react-native-image-picker';
-import { API_BASE_URL, ApiError, authorizationHeaders } from './api.web';
+import { ApiError, authorizedFetch } from './api.web';
 export async function assetBlob(asset: Asset): Promise<Blob> {
   if (!asset.uri || !/^(blob:|data:image\/)/.test(asset.uri))
     throw new ApiError('Choose or capture a valid photo.');
@@ -35,40 +35,19 @@ export async function privatePhotoUpload<T>(
   const form = new FormData();
   form.append('photo', await assetBlob(asset), asset.fileName || 'photo.jpg');
   Object.entries(fields).forEach(([k, v]) => form.append(k, v));
-  const headers = await authorizationHeaders();
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', API_BASE_URL + path);
-    xhr.timeout = 120000;
-    Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
-    xhr.setRequestHeader('Accept', 'application/json');
-    xhr.upload.onprogress = e => {
-      if (e.lengthComputable)
-        progress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
-    };
-    xhr.onload = () => {
-      let data;
-      try {
-        data = JSON.parse(xhr.responseText);
-      } catch {
-        reject(
-          new ApiError('Unexpected upload response. Refresh before retrying.'),
-        );
-        return;
-      }
-      if (xhr.status >= 200 && xhr.status < 300 && data[resultKey])
-        resolve(data[resultKey]);
-      else
-        reject(
-          new ApiError(data.detail || 'Photo could not be saved.', xhr.status),
-        );
-    };
-    xhr.onerror = xhr.ontimeout = () =>
-      reject(
-        new ApiError(
-          'Upload interrupted. Refresh; retry the same photo after 90 seconds if needed.',
-        ),
-      );
-    xhr.send(form);
+  const response = await authorizedFetch(path, {
+    method: 'POST',
+    body: form,
   });
+  const data = await response.json().catch(() => null);
+  if (!response.ok)
+    throw new ApiError(
+      data?.detail || 'Photo could not be saved.',
+      response.status,
+      data?.code,
+    );
+  if (!data?.[resultKey])
+    throw new ApiError('Unexpected upload response. Refresh before retrying.');
+  progress(100);
+  return data[resultKey];
 }

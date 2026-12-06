@@ -435,7 +435,9 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
           </View>
           {busy && (
             <Text style={styles.status} accessibilityLiveRegion="polite">
-              {`Saving… photo transfer ${progress}% (waiting for server confirmation)`}
+              {progress === 0
+                ? 'Saving…'
+                : `Saving… photo transfer ${progress}% (waiting for server confirmation)`}
             </Text>
           )}
           {retryAsset && !busy && (

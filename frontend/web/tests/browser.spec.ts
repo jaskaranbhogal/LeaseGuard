@@ -689,7 +689,8 @@ test('multipart web upload uses the Firebase header and preserves photo fields',
     async route => {
       const r = route.request();
       expect(r.headers().authorization).toMatch(/^Bearer /);
-      expect(r.headers().cookie).toBeUndefined();
+      expect((await r.allHeaders()).cookie).toBeUndefined();
+      expect(r.headers()['x-csrftoken']).toBeUndefined();
       expect(r.headers()['content-type']).toMatch(
         /^multipart\/form-data; boundary=/,
       );
@@ -710,24 +711,37 @@ test('multipart web upload uses the Firebase header and preserves photo fields',
   const modulePath =
     '/@fs' + process.cwd() + '/src/services/privatePhotoUpload.web.ts';
   const saved = await page.evaluate(async url => {
-    const { privatePhotoUpload } = await import(url);
-    const canvas = document.createElement('canvas');
-    canvas.width = 32;
-    canvas.height = 24;
-    return privatePhotoUpload(
-      '/maintenance/synthetic-draft/photos/',
-      {
-        uri: canvas.toDataURL('image/jpeg'),
-        type: 'image/jpeg',
-        fileName: 'synthetic.jpg',
-      },
-      { revision: '0' },
-      'request',
-      () => {},
-    );
+    const originalFetch = window.fetch;
+    let credentials: RequestCredentials | undefined;
+    window.fetch = async (input, options) => {
+      if (String(input).endsWith('/maintenance/synthetic-draft/photos/'))
+        credentials = options?.credentials;
+      return originalFetch(input, options);
+    };
+    try {
+      const { privatePhotoUpload } = await import(url);
+      const canvas = document.createElement('canvas');
+      canvas.width = 32;
+      canvas.height = 24;
+      const result = await privatePhotoUpload(
+        '/maintenance/synthetic-draft/photos/',
+        {
+          uri: canvas.toDataURL('image/jpeg'),
+          type: 'image/jpeg',
+          fileName: 'synthetic.jpg',
+        },
+        { revision: '0' },
+        'request',
+        () => {},
+      );
+      return { credentials, result };
+    } finally {
+      window.fetch = originalFetch;
+    }
   }, modulePath);
   expect(uploaded).toBe(true);
-  expect(saved).toMatchObject({
+  expect(saved.credentials).toBe('omit');
+  expect(saved.result).toMatchObject({
     id: 'synthetic-draft',
     photos: [{ state: 'ready' }],
   });
