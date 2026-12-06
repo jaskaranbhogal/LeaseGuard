@@ -1,5 +1,4 @@
-import { API_BASE_URL, request } from './api';
-import { Linking } from 'react-native';
+import { request } from './api';
 
 export const documentsApiPath = '/housing/documents/';
 export type DocumentRow = {
@@ -21,15 +20,4 @@ export function listDocuments(unit = '', before?: string) {
   return request<DocumentPage>(
     documentsApiPath + (params.length ? '?' + params.join('&') : ''),
   );
-}
-export async function openDocument(id: string, download = false) {
-  const { url } = await request<{ url: string }>(
-    documentsApiPath +
-      encodeURIComponent(id) +
-      '/?open=1' +
-      (download ? '&download=1' : ''),
-  );
-  if (!url.startsWith('/api/housing/document-open/'))
-    throw new Error('Document link is unavailable.');
-  await Linking.openURL(new URL(url, API_BASE_URL).href);
 }

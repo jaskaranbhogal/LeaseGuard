@@ -113,7 +113,7 @@ class PDF:
             payload = self.render(at, quality=quality, scale=scale)
             if len(payload) <= media.REPORT_MAX_BYTES:
                 return payload
-        raise ReportTooLarge('The report still exceeds 8 MB after optimization. The review and photos are saved. Contact support and retry finalization.')
+        raise ReportTooLarge('The report still exceeds 8 MB after optimization. Your findings and photos are intact. Contact support and retry finalization.')
 
 
 class ReportTooLarge(Conflict):

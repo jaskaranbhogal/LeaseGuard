@@ -1,23 +1,24 @@
+import { openDocument } from '../services/openDocument';
+import { useAuth } from '../context/AuthContext';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useLayout } from '../theme/ThemeProvider';
-import {
-  listDocuments,
-  openDocument,
-  type DocumentRow,
-} from '../services/documentService';
+import { listDocuments, type DocumentRow } from '../services/documentService';
 import ActionButton from './ActionButton';
 
 export function DocumentActions({ id }: { id: string }) {
   const layout = useLayout();
+  const { user } = useAuth();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function open(download: boolean) {
     setError('');
     setBusy(true);
     try {
-      await openDocument(id, download);
+      if (user?.role !== 'landlord' && user?.role !== 'tenant')
+        throw new Error('Sign in again.');
+      await openDocument(id, download, user.role);
     } catch {
       setError('The document is unavailable. Try opening it again.');
     } finally {

@@ -1,3 +1,4 @@
+import { fetchPdf, download } from '../../src/services/openDocument.web';
 import { unitActivity } from '../../src/services/unitActivity';
 import { lazy, Suspense, useCallback, useState, type FormEvent } from 'react';
 import { authorizedFetch } from '../../src/services/api.web';
@@ -55,34 +56,6 @@ const roleUnits = {
       : [];
   },
 };
-async function fetchPdf(id: string, signal?: AbortSignal) {
-  const response = await authorizedFetch(
-    documentsApiPath + encodeURIComponent(id) + '/',
-    { signal },
-  );
-  if (
-    !response.ok ||
-    !response.headers.get('Content-Type')?.startsWith('application/pdf')
-  ) {
-    throw new Error('The PDF is unavailable or you no longer have access.');
-  }
-  const blob = await response.blob();
-  if (!blob.size || blob.size > 8 * 1024 * 1024)
-    throw new Error('The PDF exceeds the supported size.');
-  return blob;
-}
-
-async function download(id: string, name: string) {
-  const url = URL.createObjectURL(await fetchPdf(id));
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = name;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 15000);
-}
-
 export function Documents({ role }: { role: Role }) {
   const [unit, setUnit] = useState(unitParam);
   const [uploadUnit, setUploadUnit] = useState(unitParam);
