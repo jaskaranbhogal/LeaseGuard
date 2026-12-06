@@ -45,6 +45,7 @@ class GuidedTests(TransactionTestCase):
             reports.setdefault(public_id, payload)
             return {'public_id': public_id, 'resource_type': 'raw', 'delivery_type': 'authenticated'}
         patch('guided_inspections.reports.media.upload_report', side_effect=upload_report).start()
+        patch('guided_inspections.reports.media.recover_report', return_value=None).start()
         patch('maintenance.documents.media.retrieve_report',
               side_effect=lambda ref: reports[ref['public_id']]).start()
         patch('guided_inspections.reports.media.retrieve', return_value=image().read()).start()

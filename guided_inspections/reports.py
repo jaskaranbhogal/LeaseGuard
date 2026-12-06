@@ -1,10 +1,12 @@
 """Finalize a reviewed inspection and its immutable private PDF together."""
+import hashlib
 import io
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from pymongo import ReturnDocument
+from pymongo.errors import PyMongoError
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
@@ -205,6 +207,8 @@ def finalize(record, actor, observations, shared_notes, review_complete):
     collection = store.collection()
     identifier = record['public_id']
     criteria = {'_id': record['_id'], 'revision': record['revision']}
+    public_id = f'leaseguard/inspection-reports/{identifier}.pdf'
+    payload = None
     job = record.get('report_job')
     if not job:
         base = store.baseline(record)
@@ -221,6 +225,7 @@ def finalize(record, actor, observations, shared_notes, review_complete):
         # Generate before reserving the snapshot so validation and compression
         # failures leave the review editable.
         payload = render_or_fail(record, job, base)
+        job.update(digest=hashlib.sha256(payload).hexdigest(), size=len(payload))
         reserved = collection.find_one_and_update(
             {**criteria, 'report_job': {'$exists': False}},
             {'$set': {'report_job': job}, '$unset': {'report_failed': ''}},
@@ -228,11 +233,6 @@ def finalize(record, actor, observations, shared_notes, review_complete):
         )
         if not reserved:
             raise Conflict('Inspection changed. Refresh to retrieve or retry its report.')
-    else:
-        from .models import UnitBaseline
-        head = store.collection(UnitBaseline).find_one({'unit_id': unit.pk})
-        base = next((b for b in (head or {}).get('versions', []) if b['id'] == job['baseline_id']), None)
-        payload = render_or_fail(record, job, base)
 
     def save(session):
         matched = collection.update_one(
@@ -248,7 +248,7 @@ def finalize(record, actor, observations, shared_notes, review_complete):
             'created_by_id': job['actor'], 'created_at': job['at'],
             'name': f"{record['inspection_type'].capitalize()} inspection report.pdf",
             'kind': 'inspection-report', 'storage_ref': reference,
-            'mime_type': 'application/pdf', 'file_size': len(payload),
+            'mime_type': 'application/pdf', 'file_size': job['size'],
             'inspection_date': record.get('submitted_at'),
         }, session=session)
 
@@ -259,9 +259,20 @@ def finalize(record, actor, observations, shared_notes, review_complete):
     data = dict(status='reviewed', reviewed_at=record.get('reviewed_at') or now,
                 updated_at=now, history=audit)
     try:
-        reference = media.upload_report(f'leaseguard/inspection-reports/{identifier}.pdf', payload)
+        reference = None
+        if payload is None:
+            reference = media.recover_report(public_id, job['digest'], job['size'])
+            if reference is None:
+                from .models import UnitBaseline
+                head = store.collection(UnitBaseline).find_one({'unit_id': unit.pk})
+                base = next((b for b in (head or {}).get('versions', []) if b['id'] == job['baseline_id']), None)
+                payload = render_or_fail(record, job, base)
+                if hashlib.sha256(payload).hexdigest() != job['digest']:
+                    raise media.StorageError('Prepared report could not be reproduced.')
+        if reference is None:
+            reference = media.upload_report(public_id, payload)
         transaction(save)
-    except Exception:
+    except (media.StorageError, Conflict, PyMongoError):
         # Keep a recoverable reservation and the deterministic provider address.
         # A lost commit result may already have published the report.
         collection.update_one({**criteria, 'report_job': {'$exists': True}},

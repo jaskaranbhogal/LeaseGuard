@@ -1,4 +1,5 @@
 """Private provider operations. Only trusted, server-stored references enter here."""
+import hashlib
 import io
 import re
 import time
@@ -93,35 +94,49 @@ def _report_options(public_id):
     return dict(configuration(), resource_type='raw', type='authenticated')
 
 
+def _report_reference(asset, public_id, size):
+    if (asset.get('public_id') != public_id or not asset.get('asset_id')
+            or asset.get('resource_type') != 'raw' or asset.get('type') != 'authenticated'
+            or asset.get('bytes') != size):
+        raise StorageError('Unexpected report storage response')
+    return dict(public_id=public_id, asset_id=asset['asset_id'],
+                resource_type='raw', delivery_type='authenticated')
+
+
+def recover_report(public_id, digest, size):
+    options = _report_options(public_id)
+    try:
+        import cloudinary.api
+        from cloudinary.exceptions import NotFound
+        try:
+            asset = cloudinary.api.resource(public_id, timeout=20, **options)
+        except NotFound:
+            return None
+        reference = _report_reference(asset, public_id, size)
+        stored = _retrieve(public_id, '', options, REPORT_MAX_BYTES)
+        if hashlib.sha256(stored).hexdigest() != digest:
+            raise StorageError('Stored report does not match the prepared report')
+        return reference
+    except Exception:
+        raise StorageError('Private report recovery failed. Retry finalizing the review.') from None
+
+
 def upload_report(public_id, payload):
-    """Recover a prior upload at the same address after an ambiguous failure."""
     if not 0 < len(payload) <= REPORT_MAX_BYTES:
         raise StorageError('Invalid report size')
     options = _report_options(public_id)
     try:
-        import cloudinary.api
         import cloudinary.uploader
-        from cloudinary.exceptions import NotFound
-        try:
-            asset = cloudinary.api.resource(public_id, timeout=20, **options)
-            recovered = True
-        except NotFound:
-            asset = cloudinary.uploader.upload(
-                io.BytesIO(payload), public_id=public_id, overwrite=False,
-                unique_filename=False, timeout=25, **options,
-            )
-            recovered = asset.get('existing', False)
-            if recovered:
-                asset = cloudinary.api.resource(public_id, timeout=20, **options)
-        if (asset.get('public_id') != public_id or not asset.get('asset_id')
-                or asset.get('resource_type') != 'raw' or asset.get('type') != 'authenticated'
-                or asset.get('bytes') != len(payload)):
-            raise StorageError('Unexpected report storage response')
-        # A previous upload is acceptable only if it is the same report.
-        if recovered and _retrieve(public_id, '', options, REPORT_MAX_BYTES) != payload:
-            raise StorageError('Stored report does not match the prepared report')
-        return dict(public_id=public_id, asset_id=asset['asset_id'],
-                    resource_type='raw', delivery_type='authenticated')
+        asset = cloudinary.uploader.upload(
+            io.BytesIO(payload), public_id=public_id, overwrite=False,
+            unique_filename=False, timeout=25, **options,
+        )
+        if asset.get('existing'):
+            reference = recover_report(public_id, hashlib.sha256(payload).hexdigest(), len(payload))
+            if not reference:
+                raise StorageError('Unable to confirm existing report')
+            return reference
+        return _report_reference(asset, public_id, len(payload))
     except Exception:
         raise StorageError('Private report storage failed. Retry finalizing the review.') from None
 
