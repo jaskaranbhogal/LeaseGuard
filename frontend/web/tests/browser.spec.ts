@@ -103,6 +103,17 @@ async function fixtureLogin(
     .getByLabel('Password', { exact: true })
     .fill('synthetic-fixture-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  // The workspace shell renders before Home finishes its mocked API requests.
+  // Wait for the loaded content before a test navigates away from the page.
+  if (desktop && !needsConsent) {
+    if (role === 'landlord') {
+      await expect(
+        page.getByRole('link', { name: /Open maintenance/ }),
+      ).toBeVisible();
+    } else {
+      await expect(page.getByText('No documents have been shared.')).toBeVisible();
+    }
+  }
   return requests;
 }
 test('shared forms, validation, browser history and protected URLs', async ({
@@ -1150,7 +1161,6 @@ test('desktop maintenance details and nearby search use the open request', async
   await expect(
     page.getByRole('navigation', { name: 'Workspace' }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: /Open maintenance/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recent activity' })).toHaveCount(0);
   const id = 'b'.repeat(32);
   await page.route('**/api/maintenance/' + id + '/', r =>
