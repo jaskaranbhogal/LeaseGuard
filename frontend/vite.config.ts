@@ -2,20 +2,21 @@ import svgr from 'vite-plugin-svgr';
 import { publicShellWorker } from './web/pwaBuild';
 import { defineConfig } from 'vite';
 import path from 'node:path';
+import firebaseConfig from './web/firebase.config.json';
 
 if (process.env.VITE_LEASEGUARD_REMOTE_PREVIEW === 'true') {
-  const project = process.env.VITE_FIREBASE_PROJECT_ID || '';
+  const project = process.env.VITE_FIREBASE_PROJECT_ID || firebaseConfig.projectId;
+  const authDomain = process.env.VITE_FIREBASE_AUTH_DOMAIN || firebaseConfig.authDomain;
   if (
     process.env.VERCEL_ENV !== 'preview' ||
     process.env.VERCEL_GIT_COMMIT_REF !== 'feature/inspection-reports-history' ||
     !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/api$/.test(process.env.VITE_API_BASE_URL || '') ||
     !/^[a-z][a-z0-9-]+$/.test(project) ||
-    project === 'leaseguard-9141a' ||
-    process.env.VITE_FIREBASE_AUTH_DOMAIN !== `${project}.firebaseapp.com` ||
-    !process.env.VITE_FIREBASE_API_KEY ||
-    !process.env.VITE_FIREBASE_APP_ID
+    authDomain !== `${project}.firebaseapp.com` ||
+    !(process.env.VITE_FIREBASE_API_KEY || firebaseConfig.apiKey) ||
+    !(process.env.VITE_FIREBASE_APP_ID || firebaseConfig.appId)
   ) {
-    throw new Error('The remote test preview requires its branch, HTTPS tunnel and dedicated Firebase client configuration.');
+    throw new Error('The remote test preview requires its branch, HTTPS tunnel and Firebase client configuration.');
   }
 }
 
