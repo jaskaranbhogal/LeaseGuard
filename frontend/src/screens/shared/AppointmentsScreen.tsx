@@ -9,7 +9,8 @@ import ScreenTitle from '../../components/ScreenTitle';
 import ActionButton from '../../components/ActionButton';
 import Field from '../../components/Field';
 import Icon from '../../components/Icon';
-import { ChoiceChips, ChoiceList } from '../../components/ChoiceList';
+import { ChoiceList } from '../../components/ChoiceList';
+import TimeField from '../../components/TimeField';
 import DateField from '../../components/DateField';
 import { toIsoDate } from '../../utils/dates';
 import { typography } from '../../theme/typography';
@@ -148,12 +149,7 @@ export default function AppointmentsScreen() {
           />
           {/^\d{4}-\d{2}-\d{2}$/.test(pickDay) && (
             <>
-              <Text style={styles.label}>Time</Text>
-              <ChoiceChips
-                options={TIMES.map(t => ({ key: t, label: t }))}
-                selected={pickTime}
-                onSelect={setPickTime}
-              />
+              <TimeField value={pickTime} onChange={setPickTime} />
               <ActionButton
                 compact
                 variant="secondary"
@@ -165,7 +161,6 @@ export default function AppointmentsScreen() {
                 }
                 onPress={() => {
                   setDates([...slotLines, `${pickDay} ${pickTime}`].join('\n'));
-                  setPickTime('');
                 }}
               />
             </>
@@ -339,19 +334,6 @@ export default function AppointmentsScreen() {
     </ScreenContainer>
   );
 }
-const TIMES = [
-  '09:00',
-  '10:00',
-  '11:00',
-  '12:00',
-  '13:00',
-  '14:00',
-  '15:00',
-  '16:00',
-  '17:00',
-  '18:00',
-];
-
 const styles = StyleSheet.create({
   content: { gap: 16 },
   link: { fontSize: 14, fontWeight: typography.semibold, color: colors.brand },
