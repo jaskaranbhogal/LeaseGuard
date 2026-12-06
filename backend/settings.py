@@ -317,6 +317,10 @@ WEB_ALLOWED_ORIGINS = tuple(v.strip() for v in os.environ.get(
     "WEB_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"
 ).split(",") if v.strip())
 
+# Email copies of in-app notifications; the dummy/console backends keep them local.
+NOTIFICATION_EMAILS = os.environ.get('NOTIFICATION_EMAILS', 'true').strip().lower() not in {'0', 'false', 'no', 'off'}
+LEASEGUARD_APP_URL = os.environ.get('LEASEGUARD_APP_URL', 'https://leaseguard-five.vercel.app').strip()
+
 # Firebase sends tenant onboarding links; legacy email remains for old workflows.
 TENANT_INVITATION_DELIVERY = os.environ.get('TENANT_INVITATION_DELIVERY', 'firebase')
 FIREBASE_INVITATION_DAILY_LIMIT = min(5, max(0, int(os.environ.get('FIREBASE_INVITATION_DAILY_LIMIT', '5'))))

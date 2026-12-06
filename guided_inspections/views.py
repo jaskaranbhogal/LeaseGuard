@@ -16,6 +16,7 @@ from maintenance.models import Unit, UnitAssignment, MaintenanceRequest
 from maintenance.views import endpoint, role, units, body
 from maintenance.store import Conflict
 from . import store
+from .notification_email import send_notification_email
 from .models import InspectionTemplate, GuidedInspection, InspectionNotification, UnitBaseline
 
 
@@ -40,8 +41,10 @@ def record_for(request, inspection_id):
 
 def notify(record, message, recipient, event):
     key = hashlib.sha256(f"{record['public_id']}:{event}:{recipient}".encode()).hexdigest()
-    InspectionNotification.objects.get_or_create(event_key=key, defaults=dict(
+    _, created = InspectionNotification.objects.get_or_create(event_key=key, defaults=dict(
         recipient_id=recipient, inspection_id=record['_id'], message=message))
+    if created:
+        send_notification_email(recipient, message)
 
 
 def photo_json(p):

@@ -1,6 +1,7 @@
 """Recipient-scoped, deduplicated in-app maintenance alerts."""
 import hashlib
 from guided_inspections.models import InspectionNotification
+from guided_inspections.notification_email import send_notification_email
 from maintenance.models import Unit
 
 
@@ -12,9 +13,11 @@ def notify_submitted(record):
         return
     for recipient in unit.property.managers.all():
         key = hashlib.sha256(f"maintenance:{record['public_id']}:submitted:{recipient.pk}".encode()).hexdigest()
-        InspectionNotification.objects.get_or_create(event_key=key, defaults={
-            'recipient_id': recipient.pk, 'maintenance_request_id': record['_id'],
-            'message': 'New maintenance request: ' + record['area'][:100]})
+        message = 'New maintenance request: ' + record['area'][:100]
+        _, created = InspectionNotification.objects.get_or_create(event_key=key, defaults={
+            'recipient_id': recipient.pk, 'maintenance_request_id': record['_id'], 'message': message})
+        if created:
+            send_notification_email(recipient.pk, message)
 
 
 def reconcile_submitted(limit=100):

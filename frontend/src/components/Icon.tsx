@@ -11,7 +11,8 @@ export type IconName =
   | 'bell'
   | 'history'
   | 'settings'
-  | 'inspection';
+  | 'inspection'
+  | 'calendar';
 
 type Props = {
   name: IconName;
@@ -71,6 +72,9 @@ export default function Icon({
         <>
           <Path d="M8 4H5v17h14V4h-3M9 2h6v5H9zM8 12h8M8 16h5" {...stroke} />
         </>
+      )}
+      {name === 'calendar' && (
+        <Path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" {...stroke} />
       )}
       {name === 'grip' &&
         [6, 12, 18].flatMap(y =>

@@ -9,7 +9,9 @@ import ScreenTitle from '../../components/ScreenTitle';
 import ActionButton from '../../components/ActionButton';
 import Field from '../../components/Field';
 import Icon from '../../components/Icon';
-import { ChoiceList } from '../../components/ChoiceList';
+import { ChoiceChips, ChoiceList } from '../../components/ChoiceList';
+import DateField from '../../components/DateField';
+import { toIsoDate } from '../../utils/dates';
 import { typography } from '../../theme/typography';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -36,6 +38,12 @@ export default function AppointmentsScreen() {
   const [tenant, setTenant] = useState('');
   const [zone, setZone] = useState('America/New_York');
   const [dates, setDates] = useState('');
+  const [pickDay, setPickDay] = useState('');
+  const [pickTime, setPickTime] = useState('');
+  const slotLines = dates
+    .split('\n')
+    .map(s => s.trim())
+    .filter(Boolean);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Record<string, string[]>>({});
@@ -132,12 +140,42 @@ export default function AppointmentsScreen() {
             onChangeText={setZone}
             autoCapitalize="none"
           />
+          <DateField
+            label="Day to offer"
+            value={pickDay}
+            minDate={toIsoDate(new Date())}
+            onChange={setPickDay}
+          />
+          {/^\d{4}-\d{2}-\d{2}$/.test(pickDay) && (
+            <>
+              <Text style={styles.label}>Time</Text>
+              <ChoiceChips
+                options={TIMES.map(t => ({ key: t, label: t }))}
+                selected={pickTime}
+                onSelect={setPickTime}
+              />
+              <ActionButton
+                compact
+                variant="secondary"
+                title="Add this time"
+                disabled={
+                  !pickTime ||
+                  slotLines.length >= 10 ||
+                  slotLines.includes(`${pickDay} ${pickTime}`)
+                }
+                onPress={() => {
+                  setDates([...slotLines, `${pickDay} ${pickTime}`].join('\n'));
+                  setPickTime('');
+                }}
+              />
+            </>
+          )}
           <Field
             label="Offered dates and times"
             value={dates}
             onChangeText={setDates}
             multiline
-            hint="One date and 24-hour time per line, e.g. 2026-12-01 14:00. Times use the selected time zone. Maximum 10."
+            hint="Added times show here, one per line. You can also type them, e.g. 2026-12-01 14:00. Times use the selected time zone. Maximum 10."
           />
           <ActionButton
             title="Save offered times"
@@ -301,6 +339,19 @@ export default function AppointmentsScreen() {
     </ScreenContainer>
   );
 }
+const TIMES = [
+  '09:00',
+  '10:00',
+  '11:00',
+  '12:00',
+  '13:00',
+  '14:00',
+  '15:00',
+  '16:00',
+  '17:00',
+  '18:00',
+];
+
 const styles = StyleSheet.create({
   content: { gap: 16 },
   link: { fontSize: 14, fontWeight: typography.semibold, color: colors.brand },

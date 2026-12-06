@@ -1,4 +1,6 @@
 import Field from '../../components/Field';
+import DateField from '../../components/DateField';
+import { toIsoDate } from '../../utils/dates';
 import { layout } from '../../theme/layout';
 import ScreenTitle from '../../components/ScreenTitle';
 import { colors } from '../../theme/colors';
@@ -199,11 +201,12 @@ export default function ScheduleInspectionScreen({
               />
             </Section>
 
-            <Field
+            <DateField
               label="Due date"
-              placeholder="YYYY-MM-DD"
               value={due}
-              onChangeText={setDue}
+              minDate={toIsoDate(new Date())}
+              onChange={setDue}
+              hint="Tap the calendar icon to pick a day, or type the date."
             />
 
             <Section title="Repeat">

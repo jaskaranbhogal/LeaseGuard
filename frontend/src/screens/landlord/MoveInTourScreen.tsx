@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import ActionButton from '../../components/ActionButton';
 import ScreenContainer from '../../components/ScreenContainer';
@@ -73,6 +73,15 @@ export default function MoveInTourScreen({ navigation, route }: Props) {
           unit.areas.length * 2.5,
         )} minutes • you can pause and come back`}
       </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Edit areas"
+        onPress={() => navigation.navigate('EditUnit', { propertyId, unitId })}
+        hitSlop={8}
+        style={styles.editAreas}
+      >
+        <Text style={styles.editAreasText}>Rename, add or remove areas</Text>
+      </Pressable>
       <ActionButton title="Start or resume baseline" onPress={start} />
       <ActionButton
         title="Do this later"
@@ -145,6 +154,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: typography.semibold,
     color: colors.successText,
+  },
+  editAreas: { alignSelf: 'center', paddingVertical: 4 },
+  editAreasText: {
+    fontSize: 14,
+    fontWeight: typography.semibold,
+    color: colors.brand,
   },
   meta: {
     fontSize: 12,
