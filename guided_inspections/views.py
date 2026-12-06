@@ -15,7 +15,7 @@ from inspections.services import prepare_image, AIComparisonError
 from maintenance.models import Unit, UnitAssignment, MaintenanceRequest
 from maintenance.views import endpoint, role, units, body
 from maintenance.store import Conflict
-from . import store
+from . import reports, store
 from .models import InspectionTemplate, GuidedInspection, InspectionNotification, UnitBaseline
 
 
@@ -48,7 +48,7 @@ def photo_json(p):
     return {**{k: p[k] for k in ('id', 'step_id', 'slot', 'state')}, 'notes': p.get('notes', [])}
 
 
-def serialize(record, detail=True):
+def serialize(record, detail=True, *, landlord=True):
     unit = Unit.objects.select_related('property').get(pk=record['unit_id'])
     due = record['due_at']
     if timezone.is_naive(due):
@@ -62,7 +62,23 @@ def serialize(record, detail=True):
                   template_version=record['template_version'], recurrence_days=record['recurrence_days'],
                   submitted_at=record.get('submitted_at'), reviewed_at=record.get('reviewed_at'),
                   finding_count=sum(len((c.get('result') or {}).get('findings', [])) for c in record['comparisons']))
+    report_actions = {'assigned', 'submitted', 'retake-requested', 'review-completed', 'baseline-approved', 'report-finalized'}
+    result['activity'] = [{key: entry[key] for key in ('action', 'at')}
+                          for entry in record['history'] if entry['action'] in report_actions]
     if detail:
+        review = next((entry for entry in reversed(record['history'])
+                       if entry['action'] in {'review-completed', 'report-finalized'}), {})
+        approved = dict.fromkeys((photo_id, description) for photo_id, description in reports.confirmed_findings(record))
+        rooms = {step['id']: step['room'] for step in record['steps']}
+        photo_rooms = {photo['id']: rooms.get(photo['step_id'], '') for photo in store.active(record)}
+        result.update(
+            report_failed=landlord and record.get('report_failed', False),
+            report_pending=landlord and bool(record.get('report_job')),
+            shared_review_notes=review.get('shared_notes', ''),
+            confirmed_findings=[dict(room=photo_rooms.get(photo_id, ''), description=description)
+                                for photo_id, description in approved
+                                if landlord or record['status'] == 'reviewed'],
+        )
         from maintenance.models import UnitDocument
         base = store.baseline(record)
         compatible = bool(base and base['inspection_id'] != record['public_id'] and
@@ -71,18 +87,27 @@ def serialize(record, detail=True):
                       active_baseline_id=base['id'] if base else '',
                       baseline_source_id=base['inspection_id'] if base else '',
                       baseline_approved_at=base['approved_at'] if base else None,
-                      review_observations=next((entry.get('observations', '') for entry in reversed(record['history'])
-                                                if entry['action'] == 'review-completed'), ''),
-                      reviewer_name=next((entry.get('reviewer', '') for entry in reversed(record['history'])
-                                          if entry['action'] == 'review-completed'), ''),
+                      review_observations=review.get('observations', '') if landlord else '',
+                      reviewer_name=review.get('reviewer', ''),
                       photos=[photo_json(p) for p in store.active(record)],
                       uploads=[photo_json(p) for p in record['photos'] if p['state'] in {'uploading', 'failed'} and not p.get('replaced_at')],
-                      history=record['history'], baseline_available=compatible,
-                      baseline_photos=[photo_json(p) for p in base['photos']] if compatible else [],
+                      history=record['history'] if landlord else [
+                          {key: entry[key] for key in ('action', 'at', 'reason') if key in entry}
+                          for entry in record['history'] if entry['action'] in report_actions
+                      ], baseline_available=compatible,
+                      baseline_photos=[photo_json(p) if landlord else {**photo_json(p), 'notes': []}
+                                       for p in base['photos']] if compatible else [],
                       comparisons=[{**{k: v for k, v in c.items() if k not in {'baseline_photo', 'current_photo'}},
                                     'baseline_photo_id': c['baseline_photo']['id'], 'current_photo_id': c['current_photo']['id'],
                                     'baseline_notes': c['baseline_photo'].get('notes', []), 'current_notes': c['current_photo'].get('notes', [])}
-                                   for c in record['comparisons']])
+                                   for c in record['comparisons']] if landlord else [
+                                       {k: c.get(k) for k in ('id', 'photo_id', 'status', 'decision', 'maintenance_id')}
+                                       | {'result': None}
+                                       for c in record['comparisons']
+                                       if c.get('decision') == 'confirmed' and record['status'] == 'reviewed'
+                                   ])
+    if not landlord:
+        result.pop('finding_count', None)
     return result
 
 
@@ -160,7 +185,7 @@ def inspections(request):
         if before:
             query['_id'] = {'$lt': ObjectId(before)}
         records = list(store.collection().find(query).sort('_id', -1).limit(51))
-        return JsonResponse({'inspections': [serialize(r, False) for r in records[:50]],
+        return JsonResponse({'inspections': [serialize(r, False, landlord=role(request) == 'landlord') for r in records[:50]],
                              'next': str(records[49]['_id']) if len(records) > 50 else None})
     if role(request) != 'landlord':
         return missing()
@@ -196,13 +221,13 @@ def inspections(request):
         raise Conflict('Creation key already belongs to a different assignment.')
     record = record_for(request, obj.public_id)
     notify(record, 'A photo inspection has been assigned.', record['tenant_id'], 'assigned')
-    return JsonResponse({'inspection': serialize(record)}, status=200)
+    return JsonResponse({'inspection': serialize(record, landlord=role(request) == 'landlord')}, status=200)
 
 
 @endpoint(['GET'])
 def detail(request, inspection_id):
     record = record_for(request, inspection_id)
-    return JsonResponse({'inspection': serialize(record)}) if record else missing()
+    return JsonResponse({'inspection': serialize(record, landlord=role(request) == 'landlord')}) if record else missing()
 
 
 @endpoint(['POST'])
@@ -222,7 +247,7 @@ def upload(request, inspection_id):
         return JsonResponse({'detail': 'Use JPEG/PNG photos under 8 MB and 20 megapixels.'}, status=400)
     store.check_revision(record, int(request.POST.get('revision', '-1')))
     record = store.upload(record, request.POST.get('step_id'), int(request.POST.get('slot', '-1')), data, request.user.pk)
-    return JsonResponse({'inspection': serialize(record)})
+    return JsonResponse({'inspection': serialize(record, landlord=role(request) == 'landlord')})
 
 
 @endpoint(['GET'])
@@ -289,38 +314,36 @@ def action(request, inspection_id, action):
         record = store.approve(record, actor, data.get('supersedes', ''))
         notify(record, 'Your move-in baseline has been approved.', record['tenant_id'], 'baseline-approved:' + next(h['at'] for h in reversed(record['history']) if h['action'] in {'baseline-approved', 'review-completed'}))
     elif landlord and action == 'compare':
+        if record.get('report_job'):
+            raise Conflict('Retry the prepared report before running another comparison.')
         store.check_revision(record, data.get('revision'))
         record = store.compare(record, data.get('photo_id'), actor)
         notify_high_severity(record)
-    elif landlord and action == 'finalize-report':
+    elif landlord and action in {'finalize', 'finalize-report'}:
         from maintenance.models import UnitDocument
-        if UnitDocument.objects.filter(inspection_id=record['public_id']).exists():
-            return JsonResponse({'inspection': serialize(record)})
+        if not UnitDocument.objects.filter(inspection_id=record['public_id']).exists():
+            store.check_revision(record, data.get('revision'))
+            record = reports.finalize(record, request.user, data.get('observations', ''),
+                                      data.get('shared_notes', ''), review_complete)
+        review = next((entry for entry in reversed(record['history'])
+                       if entry['action'] in {'review-completed', 'report-finalized'}), None)
+        if review:
+            notify(record, 'Your inspection report is available.', record['tenant_id'],
+                   'review-completed:' + review['at'])
+    elif landlord and action in {'retake', 'decision', 'maintenance'}:
         store.check_revision(record, data.get('revision'))
-        from . import reports
-        record = reports.finalize(record, request.user, data.get('observations', ''), review_complete)
-        notify(record, 'Your inspection review is complete.', record['tenant_id'], 'review-completed:' + record['history'][-1]['at'])
-    elif landlord and action in {'retake', 'finalize', 'decision', 'maintenance'}:
-        store.check_revision(record, data.get('revision'))
+        if record.get('report_job'):
+            raise Conflict('Retry the prepared report before changing this review.')
         if record['status'] != 'submitted' and not (action == 'decision' and data.get('decision') == 'resolved' and record['status'] == 'reviewed'):
             raise Conflict('Review requires a submitted inspection.')
-        if any(c['status'] == 'pending' for c in record['comparisons']) and action in {'retake', 'finalize'}:
-            raise Conflict('Analysis is pending. Refresh before finalizing.')
+        if any(c['status'] == 'pending' for c in record['comparisons']) and action == 'retake':
+            raise Conflict('Analysis is pending. Refresh before requesting a retake.')
         if action == 'retake':
             reason = data.get('reason', '').strip()
             if not 1 <= len(reason) <= 1000:
                 raise ValueError
             record = store.change(record, dict(status='retake', history=store.audit(record, 'retake-requested', actor, reason=reason)))
             notify(record, 'A retake has been requested. Open the inspection for details.', record['tenant_id'], 'retake-requested:' + record['history'][-1]['at'])
-        elif action == 'finalize':
-            if any(not review_complete(c) for c in record['comparisons']):
-                raise Conflict('Record a human decision for each analysis before finalizing.')
-            observations = data.get('observations', '')
-            if not isinstance(observations, str) or len(observations) > 2000:
-                raise ValueError('Observations must be at most 2000 characters.')
-            record = store.change(record, dict(status='reviewed', reviewed_at=timezone.now(),
-                history=store.audit(record, 'review-completed', actor, observations=observations.strip())))
-            notify(record, 'Your inspection review is complete.', record['tenant_id'], 'review-completed:' + record['history'][-1]['at'])
         else:
             comparison = next((c for c in record['comparisons'] if c['id'] == data.get('comparison_id')), None)
             if not comparison or comparison['status'] != 'completed':
@@ -358,7 +381,7 @@ def action(request, inspection_id, action):
                 record = store.change(record, dict(comparisons=comparisons, history=store.audit(record, 'maintenance-linked', actor, comparison_id=comparison['id'], maintenance_id=maintenance.public_id)))
     else:
         return missing()
-    return JsonResponse({'inspection': serialize(record)})
+    return JsonResponse({'inspection': serialize(record, landlord=role(request) == 'landlord')})
 
 
 @endpoint(['GET', 'POST'])

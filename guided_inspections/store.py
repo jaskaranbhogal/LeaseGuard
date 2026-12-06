@@ -61,7 +61,7 @@ def record_collection(record):
 
 def change(record, values, model=None):
     result = (collection(model) if model else record_collection(record)).find_one_and_update(
-        {'_id': record['_id'], 'revision': record['revision']},
+        {'_id': record['_id'], 'revision': record['revision'], 'report_job': {'$exists': False}},
         {'$set': {**values, 'updated_at': timezone.now()}, '$inc': {'revision': 1}},
         return_document=ReturnDocument.AFTER)
     if result is None:

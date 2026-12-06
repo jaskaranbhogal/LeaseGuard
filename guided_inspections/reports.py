@@ -3,9 +3,8 @@ import io
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from itertools import zip_longest
 
-from bson import Binary
+from pymongo import ReturnDocument
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
@@ -28,7 +27,7 @@ def photo_page(source):
     if not source:
         return None
     with Image.open(io.BytesIO(media.retrieve(source['ref']))) as image:
-        image.thumbnail((376, 475))
+        image.thumbnail((752, 950))
         return image.convert('RGB')
 
 
@@ -40,11 +39,11 @@ class PDF:
     def __init__(self, name):
         self.pages = []
         self.name = name
-        self.fonts = {size: ImageFont.load_default(size=size) for size in (16, 20, 28, 38)}
+        self.fonts = {size: ImageFont.load_default(size=size * 2) for size in (16, 20, 28, 38)}
         self.new_page()
 
     def new_page(self):
-        self.page = Image.new('RGB', self.size, 'white')
+        self.page = Image.new('RGB', (self.size[0] * 2, self.size[1] * 2), 'white')
         self.pages.append(self.page)
         self.draw = ImageDraw.Draw(self.page)
         self.y = 46
@@ -57,7 +56,7 @@ class PDF:
             current = ''
             # Split long identifiers and unbroken observations as well as normal words.
             for word in re.findall(r'.{1,22}(?:\s+|$)|\S{1,22}|\s+', paragraph):
-                if font.getlength(current + word) > 770 and current:
+                if font.getlength(current + word) > 1540 and current:
                     yield current.strip()
                     current = word.lstrip()
                 else:
@@ -66,9 +65,9 @@ class PDF:
 
     def text(self, value, size=20, color=None):
         for line in self.lines(value, size):
-            if self.y + size + 24 > self.size[1]:
+            if self.y + size + 48 > self.size[1]:
                 self.new_page()
-            self.draw.text((48, self.y), line, fill=color or self.ink, font=self.fonts[size])
+            self.draw.text((96, self.y * 2), line, fill=color or self.ink, font=self.fonts[size])
             self.y += size + 9
         self.y += 7
 
@@ -77,29 +76,59 @@ class PDF:
         self.text(label, 28)
         top = self.y
         for x, title, photo in [(48, 'Move-in baseline', baseline), (456, 'Submitted evidence', current)]:
-            self.draw.text((x, top), title, fill=self.ink, font=self.fonts[20])
-            self.draw.rectangle((x, top + 36, x + 376, top + 511), fill='#f3f6f8')
+            self.draw.text((x * 2, top * 2), title, fill=self.ink, font=self.fonts[20])
+            self.draw.rectangle((x * 2, (top + 36) * 2, (x + 376) * 2, (top + 511) * 2), fill='#f3f6f8')
             if photo:
-                self.page.paste(photo, (x + (376 - photo.width) // 2, top + 36 + (475 - photo.height) // 2))
+                self.page.paste(photo, (x * 2 + (752 - photo.width) // 2, (top + 36) * 2 + (950 - photo.height) // 2))
             else:
-                self.draw.text((x + 18, top + 53), 'No matching photo', fill=self.muted, font=self.fonts[16])
+                self.draw.text(((x + 18) * 2, (top + 53) * 2), 'No matching photo', fill=self.muted, font=self.fonts[16])
         self.y = top + 534
 
-    def render(self):
+    def render(self, at, quality=88, scale=1):
         stream = io.BytesIO()
+        pages = []
         try:
-            self.pages[0].save(stream, 'PDF', save_all=True, append_images=self.pages[1:],
-                               title=self.name, resolution=100, quality=65)
-            if stream.tell() > media.MAX_BYTES:
-                raise Conflict('The PDF exceeded the document size limit. No report was saved.')
+            for index, original in enumerate(self.pages, 1):
+                page = original.copy()
+                ImageDraw.Draw(page).text((96, 2144), f'{index} / {len(self.pages)}',
+                                           fill=self.muted, font=self.fonts[16])
+                if scale != 1:
+                    resized = page.resize(tuple(round(n * scale) for n in page.size), Image.Resampling.LANCZOS)
+                    page.close()
+                    page = resized
+                pages.append(page)
+            pages[0].save(stream, 'PDF', save_all=True, append_images=pages[1:],
+                          title=self.name, resolution=200 * scale, quality=quality,
+                          creationDate=at.utctimetuple(), modDate=at.utctimetuple())
             return stream.getvalue()
         finally:
-            for page in self.pages:
+            for page in pages:
                 page.close()
 
+    def optimized(self, at):
+        # Every pass starts with the original rendered pages and retains all evidence.
+        for quality, scale in ((88, 1), (72, 1), (60, 0.85), (48, 0.7)):
+            payload = self.render(at, quality=quality, scale=scale)
+            if len(payload) <= media.REPORT_MAX_BYTES:
+                return payload
+        raise ReportTooLarge('The report still exceeds 8 MB after optimization. The review and photos are saved. Contact support and retry finalization.')
 
-def build_pdf(record, unit, reviewer, observations, reviewed_at):
-    base = store.baseline(record)
+
+class ReportTooLarge(Conflict):
+    pass
+
+
+def confirmed_findings(record):
+    for comparison in record['comparisons']:
+        result = comparison.get('result') or {}
+        decisions = comparison.get('finding_decisions') or []
+        for index, finding in enumerate(result.get('findings', [])):
+            decision = decisions[index] if index < len(decisions) else comparison.get('decision')
+            if decision in {'confirmed', 'resolved'} and finding.get('description'):
+                yield comparison['photo_id'], finding['description']
+
+
+def build_pdf(record, job, base):
     compatible = base and base['inspection_id'] != record['public_id'] and (
         base['template_id'], base['template_version']
     ) == (str(record['template_id']), record['template_version'])
@@ -109,15 +138,20 @@ def build_pdf(record, unit, reviewer, observations, reviewed_at):
     name = f"{record['inspection_type'].capitalize()} inspection report"
     pdf = PDF(name)
     pdf.text(name, 38)
-    locality = ' '.join(filter(None, (unit.property.city, unit.property.state, unit.property.postal_code)))
-    pdf.text(' · '.join(filter(None, (unit.property.name, locality, unit.label))), 28)
+    at = job['at']
+    pdf.text(f"Report reference {record['public_id']}", 16, PDF.muted)
+    pdf.text(job['address'], 28)
     pdf.text(f"Inspection submitted {date(record.get('submitted_at'))}")
-    pdf.text(f"Final review {date(reviewed_at)} · {reviewer}")
+    pdf.text(f"Report generated {date(at)} · {job['reviewer']}")
+    pdf.text('Final status: Reviewed')
     pdf.text(f"Active baseline approved {date(base['approved_at'] if base else None)}")
-    pdf.text('Confirmed findings record observed condition. They do not establish tenant responsibility.', 16, PDF.muted)
-    if observations:
-        pdf.text('Landlord observations', 28)
-        pdf.text(observations)
+    findings = list(confirmed_findings(record))
+    pdf.text('Final inspection summary', 28)
+    pdf.text(f'{len(current)} submitted photos · {len(findings)} landlord-confirmed findings')
+    pdf.text('AI assists with comparisons. Confirmed findings describe observed condition and do not establish tenant responsibility.', 16, PDF.muted)
+    if job['shared_notes']:
+        pdf.text('Notes shared with tenant', 28)
+        pdf.text(job['shared_notes'])
     try:
         with ThreadPoolExecutor(max_workers=3) as executor:
             for step in record['steps']:
@@ -130,22 +164,26 @@ def build_pdf(record, unit, reviewer, observations, reviewed_at):
                     before = comparison['baseline_photo'] if comparison else baseline.get((step['id'], slot))
                     pairs.append((slot, comparison, executor.submit(photo_page, before), executor.submit(photo_page, photo)))
                 for slot, comparison, before, after in pairs:
-                    pdf.evidence(f"{step['room']} · Photo {slot + 1}", before.result(), after.result())
+                    first, second = before.result(), after.result()
+                    try:
+                        pdf.evidence(f"{step['room']} · Photo {slot + 1}", first, second)
+                    finally:
+                        for image in (first, second):
+                            if image:
+                                image.close()
+                    photo = current[(step['id'], slot)]
+                    for note in photo.get('notes', []):
+                        if note.get('kind') == 'observation' and note.get('text'):
+                            pdf.text('Tenant observation: ' + note['text'], 16)
+                    confirmed = [description for photo_id, description in findings if photo_id == photo['id']]
+                    for description in confirmed:
+                        pdf.text(f"Landlord-confirmed finding: {description}")
                     result = (comparison or {}).get('result') or {}
-                    findings = result.get('findings', [])
-                    decisions = (comparison or {}).get('finding_decisions') or [(comparison or {}).get('decision')] * len(findings)
-                    confirmed = [item for item, decision in zip_longest(findings, decisions)
-                                 if item and decision in {'confirmed', 'resolved'}]
-                    for finding in confirmed:
-                        severity = result.get('severity')
-                        pdf.text(f"Confirmed: {finding.get('description') or 'Observed change'}")
-                        if severity in {'low', 'medium', 'high'}:
-                            pdf.text(f"Suggested severity: {severity}", 16, PDF.muted)
-                    if comparison and result.get('analysis_status') == 'completed' and result.get('classification') == 'none':
-                        pdf.text('No change suggested by AI.', 16, PDF.muted)
+                    if not confirmed and result.get('analysis_status') == 'completed' and result.get('classification') == 'none':
+                        pdf.text('AI comparison: no change suggested.', 16, PDF.muted)
                     elif not confirmed:
                         pdf.text('No findings confirmed for this photo.', 16, PDF.muted)
-        return pdf.render()
+        return pdf.optimized(at)
     except (OSError, media.StorageError) as exc:
         raise media.StorageError('Report generation could not retrieve private evidence.') from exc
     finally:
@@ -153,37 +191,89 @@ def build_pdf(record, unit, reviewer, observations, reviewed_at):
             page.close()
 
 
-def finalize(record, actor, observations, review_complete):
-    if record['status'] != 'submitted':
+def finalize(record, actor, observations, shared_notes, review_complete):
+    if record['status'] not in {'submitted', 'reviewed'}:
         raise Conflict('Report finalization requires an inspection ready for review.')
     if any(c['status'] != 'completed' or not review_complete(c) for c in record['comparisons']):
-        raise Conflict('Finish all pending analyses and human decisions before finalizing.')
-    if not isinstance(observations, str) or len(observations) > 2000:
-        raise ValueError('Observations must be at most 2000 characters.')
+        raise Conflict('Finish pending analyses and human decisions before finalizing.')
+    if any(not isinstance(note, str) or len(note) > 2000 for note in (observations, shared_notes)):
+        raise ValueError('Review notes must be at most 2000 characters.')
     if not store.active(record):
         raise Conflict('No submitted photos are available for this report.')
+
     unit = Unit.objects.select_related('property').get(pk=record['unit_id'])
-    at = timezone.now()
-    reviewer = actor.get_full_name() or 'Property manager'
-    payload = build_pdf(record, unit, reviewer, observations.strip(), at)
-    data = dict(status='reviewed', reviewed_at=at, updated_at=at,
-                history=store.audit(record, 'review-completed', actor.pk, observations=observations.strip(), reviewer=reviewer))
-    name = f"{record['inspection_type'].capitalize()} inspection report.pdf"
+    collection = store.collection()
+    identifier = record['public_id']
+    criteria = {'_id': record['_id'], 'revision': record['revision']}
+    job = record.get('report_job')
+    if not job:
+        base = store.baseline(record)
+        at = timezone.now()
+        # Mongo stores timestamps to millisecond precision. Use the same precision
+        # before reserving the job so later PDF renders produce identical bytes.
+        at = at.replace(microsecond=at.microsecond // 1000 * 1000)
+        address = ', '.join(filter(None, (unit.property.name,
+                            unit.property.city, unit.property.state, unit.property.postal_code)))
+        job = dict(at=at, actor=actor.pk, address=f'{address} · Unit {unit.label}',
+                   reviewer=actor.get_full_name() or 'Property manager',
+                   observations=observations.strip(), shared_notes=shared_notes.strip(),
+                   baseline_id=base['id'] if base else '')
+        # Generate before reserving the snapshot so validation and compression
+        # failures leave the review editable.
+        payload = render_or_fail(record, job, base)
+        reserved = collection.find_one_and_update(
+            {**criteria, 'report_job': {'$exists': False}},
+            {'$set': {'report_job': job}, '$unset': {'report_failed': ''}},
+            return_document=ReturnDocument.AFTER,
+        )
+        if not reserved:
+            raise Conflict('Inspection changed. Refresh to retrieve or retry its report.')
+    else:
+        from .models import UnitBaseline
+        head = store.collection(UnitBaseline).find_one({'unit_id': unit.pk})
+        base = next((b for b in (head or {}).get('versions', []) if b['id'] == job['baseline_id']), None)
+        payload = render_or_fail(record, job, base)
 
     def save(session):
-        # Lock the source revision and store the PDF in the same transaction.
-        matched = store.collection().update_one(
-            {'_id': record['_id'], 'revision': record['revision'], 'status': 'submitted'},
-            {'$set': data, '$inc': {'revision': 1}}, session=session,
+        matched = collection.update_one(
+            {**criteria, 'report_job': {'$exists': True}},
+            {'$set': data, '$inc': {'revision': 1},
+             '$unset': {'report_job': '', 'report_failed': ''}}, session=session,
         )
         if not matched.matched_count:
-            raise Conflict('Inspection changed. Refresh before finalizing again.')
+            raise Conflict('Inspection changed. Refresh to retrieve its finalized report.')
         coll(UnitDocument).insert_one({
-            'public_id': record['public_id'], 'inspection_id': record['public_id'],
+            'public_id': identifier, 'inspection_id': identifier,
             'unit_id': unit.pk, 'tenant_id': record['tenant_id'],
-            'created_by_id': actor.pk, 'created_at': at, 'name': name,
-            'kind': 'inspection-report', 'content': Binary(payload),
+            'created_by_id': job['actor'], 'created_at': job['at'],
+            'name': f"{record['inspection_type'].capitalize()} inspection report.pdf",
+            'kind': 'inspection-report', 'storage_ref': reference,
+            'mime_type': 'application/pdf', 'file_size': len(payload),
+            'inspection_date': record.get('submitted_at'),
         }, session=session)
 
-    transaction(save)
-    return {**record, **data, 'revision': record['revision'] + 1}
+    now = timezone.now()
+    audit = store.audit(record, 'report-finalized' if record['status'] == 'reviewed' else 'review-completed',
+                        job['actor'], observations=job['observations'], shared_notes=job['shared_notes'],
+                        reviewer=job['reviewer'])
+    data = dict(status='reviewed', reviewed_at=record.get('reviewed_at') or now,
+                updated_at=now, history=audit)
+    try:
+        reference = media.upload_report(f'leaseguard/inspection-reports/{identifier}.pdf', payload)
+        transaction(save)
+    except Exception:
+        # Keep a recoverable reservation and the deterministic provider address.
+        # A lost commit result may already have published the report.
+        collection.update_one({**criteria, 'report_job': {'$exists': True}},
+                              {'$set': {'report_failed': True}})
+        raise
+    return {**record, **data, 'revision': record['revision'] + 1, 'report_failed': False}
+
+
+def render_or_fail(record, job, base):
+    try:
+        return build_pdf(record, job, base)
+    except (ReportTooLarge, media.StorageError):
+        store.collection().update_one({'_id': record['_id'], 'revision': record['revision']},
+                                      {'$set': {'report_failed': True}})
+        raise

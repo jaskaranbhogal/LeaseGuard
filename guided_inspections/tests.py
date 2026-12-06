@@ -40,6 +40,14 @@ class GuidedTests(TransactionTestCase):
         self.template = self.post('templates/', {'name': 'Apartment', 'steps': store.DEFAULT_STEPS}).json()['id']
         self.storage_mock = patch('guided_inspections.store.media.upload_or_recover', side_effect=lambda ref, data: {**ref, 'asset_id': 'fixture'})
         self.storage_mock.start(); self.addCleanup(patch.stopall)
+        reports = {}
+        def upload_report(public_id, payload):
+            reports.setdefault(public_id, payload)
+            return {'public_id': public_id, 'resource_type': 'raw', 'delivery_type': 'authenticated'}
+        patch('guided_inspections.reports.media.upload_report', side_effect=upload_report).start()
+        patch('maintenance.documents.media.retrieve_report',
+              side_effect=lambda ref: reports[ref['public_id']]).start()
+        patch('guided_inspections.reports.media.retrieve', return_value=image().read()).start()
         patch('inspections.services._get_client', side_effect=AssertionError('Paid calls forbidden')).start()
         self.record = self.create()
 
@@ -129,6 +137,33 @@ class GuidedTests(TransactionTestCase):
         self.assertEqual(self.client.get(pdf).status_code, 404)
         self.client.force_login(self.landlord)
         self.assertEqual(self.client.get(pdf).status_code, 200)
+
+    def test_failed_upload_can_retry_with_same_identity_and_keeps_private_notes_private(self):
+        from maintenance.models import UnitDocument
+
+        self.fill()
+        self.client.force_login(self.landlord)
+        self.refresh()
+        with patch('guided_inspections.reports.media.upload_report', side_effect=media.StorageError('fixture')):
+            response = self.action('finalize', observations='Managers only', shared_notes='Tenant feedback')
+        self.assertEqual(response.status_code, 503)
+        self.refresh()
+        self.assertTrue(self.record['report_failed'])
+        self.assertFalse(self.record['has_report'])
+        self.assertEqual(self.record['status'], 'submitted')
+        self.assertFalse(UnitDocument.objects.exists())
+        self.assertEqual(self.action('finalize-report').status_code, 200)
+        report = UnitDocument.objects.get(inspection_id=self.record['id'])
+        payload = self.client.get('/api/housing/documents/' + report.public_id + '/').content
+        self.assertEqual(report.file_size, len(payload))
+        self.assertIsNone(report.content)
+        self.assertEqual(report.storage_ref['delivery_type'], 'authenticated')
+        self.client.force_login(self.tenant)
+        feedback = self.refresh()
+        self.assertEqual(feedback['shared_review_notes'], 'Tenant feedback')
+        self.assertEqual(feedback['review_observations'], '')
+        self.assertNotIn('Managers only', json.dumps(feedback))
+        self.assertTrue(feedback['has_report'])
 
     def test_template_revision_keeps_old_inspection_compatible(self):
         from .models import InspectionTemplate

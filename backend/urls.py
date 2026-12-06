@@ -34,6 +34,7 @@ urlpatterns = [
     path('api/ready/', health.ready, name='ready'),
     path('api/housing/consent/', housing.consent),
     path('api/housing/documents/', documents.documents),
+    path('api/housing/document-open/<str:grant>/', documents.open_document, name='private-document-open'),
     path('api/housing/documents/<str:document_id>/', documents.download),
     path('api/landlord/maps/suggestions/', maps.suggestions),
     path('api/landlord/maps/address/', maps.address),

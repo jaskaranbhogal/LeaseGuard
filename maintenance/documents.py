@@ -4,9 +4,15 @@ import uuid
 from pathlib import PurePath
 
 from bson import ObjectId
+from django.core import signing
+from django.contrib.auth import get_user_model
 from django.http import HttpResponse, JsonResponse
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
 from django.utils.http import content_disposition_header
 
+from inspections import media
 from inspections.media import MAX_BYTES
 from .housing import manager_unit, require_consent
 from .models import UnitAssignment, UnitDocument
@@ -29,6 +35,9 @@ def metadata(document):
         'id': document.public_id, 'unit_id': str(document.unit_id),
         'unit': document.unit.label, 'property': document.unit.property.name,
         'name': document.name, 'kind': document.kind, 'inspection_id': document.inspection_id,
+        'property_id': str(document.unit.property_id), 'file_size': document.file_size,
+        'inspection_date': document.inspection_date.isoformat() if document.inspection_date else None,
+        'mime_type': document.mime_type, 'status': 'available',
         'created_at': document.created_at.isoformat(),
     }
 
@@ -80,10 +89,46 @@ def download(request, document_id):
     document = available(request).filter(public_id=document_id).first()
     if not document:
         return not_found()
-    response = HttpResponse(bytes(document.content), content_type='application/pdf')
+    attachment = request.GET.get('download') == '1'
+    if request.GET.get('open') == '1':
+        # System PDF viewers do not share the native app's session cookie.
+        grant = signing.dumps([str(request.user.pk), document_id, attachment], salt='unit-document')
+        path = reverse('private-document-open', kwargs={'grant': grant})
+        return JsonResponse({'url': path})
+    return pdf_response(document, attachment)
+
+
+@never_cache
+@require_GET
+def open_document(request, grant):
+    try:
+        user_id, document_id, attachment = signing.loads(grant, salt='unit-document', max_age=60)
+        request.user = get_user_model().objects.get(pk=ObjectId(user_id), is_active=True)
+    except (signing.BadSignature, ValueError, get_user_model().DoesNotExist):
+        return not_found()
+    document = available(request).filter(public_id=document_id).first()
+    if not document:
+        return not_found()
+    try:
+        return pdf_response(document, attachment)
+    except media.StorageError:
+        return JsonResponse({'detail': 'Document unavailable. Open it again from LeaseGuard.'}, status=503)
+
+
+def pdf_response(document, attachment):
+    if document.storage_ref:
+        payload = media.retrieve_report(document.storage_ref)
+        if len(payload) != document.file_size or not payload.startswith(b'%PDF-'):
+            raise media.StorageError('Stored report is incomplete')
+    elif document.content:
+        payload = bytes(document.content)
+    else:
+        return not_found()
+    response = HttpResponse(payload, content_type='application/pdf')
     response['Content-Disposition'] = content_disposition_header(
-        document.kind != 'inspection-report', document.name,
+        attachment or document.kind != 'inspection-report', document.name,
     )
     response['Cache-Control'] = 'private, no-store'
+    response['Referrer-Policy'] = 'no-referrer'
     response['X-Content-Type-Options'] = 'nosniff'
     return response

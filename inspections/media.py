@@ -55,12 +55,15 @@ def upload(ref, data):
 
 def retrieve(ref):
     options = _options(ref)
+    return _retrieve(ref['public_id'], 'jpg', options, MAX_BYTES)
+
+
+def _retrieve(public_id, extension, options, limit):
     try:
         import cloudinary.utils
         url = cloudinary.utils.private_download_url(
-            ref['public_id'], 'jpg', expires_at=int(time.time()) + 60, **options,
+            public_id, extension, expires_at=int(time.time()) + 60, **options,
         )
-        # Fixed API origin, no request-supplied URLs, no redirects or ambient proxies.
         parsed = urlsplit(url)
         if parsed.scheme != 'https' or parsed.netloc != 'api.cloudinary.com':
             raise StorageError('Unexpected download origin')
@@ -68,17 +71,66 @@ def retrieve(ref):
             session.trust_env = False
             with session.get(url, timeout=(5, 20), stream=True, allow_redirects=False) as response:
                 if response.status_code != 200:
-                    raise StorageError('Private photo retrieval failed')
+                    raise StorageError('Private file retrieval failed')
                 data = bytearray()
                 for chunk in response.iter_content(65536):
                     data.extend(chunk)
-                    if len(data) > MAX_BYTES:
-                        raise StorageError('Stored photo exceeds size limit')
+                    if len(data) > limit:
+                        raise StorageError('Stored file exceeds size limit')
                 if not data:
-                    raise StorageError('Stored photo is empty')
+                    raise StorageError('Stored file is empty')
                 return bytes(data)
     except Exception:
-        raise StorageError('Private photo retrieval failed') from None
+        raise StorageError('Private file retrieval failed') from None
+
+
+REPORT_MAX_BYTES = 8_000_000
+
+
+def _report_options(public_id):
+    if not re.fullmatch(r'leaseguard/inspection-reports/[a-f0-9]{32}\.pdf', public_id):
+        raise StorageError('Invalid report reference')
+    return dict(configuration(), resource_type='raw', type='authenticated')
+
+
+def upload_report(public_id, payload):
+    """Recover a prior upload at the same address after an ambiguous failure."""
+    if not 0 < len(payload) <= REPORT_MAX_BYTES:
+        raise StorageError('Invalid report size')
+    options = _report_options(public_id)
+    try:
+        import cloudinary.api
+        import cloudinary.uploader
+        from cloudinary.exceptions import NotFound
+        try:
+            asset = cloudinary.api.resource(public_id, timeout=20, **options)
+            recovered = True
+        except NotFound:
+            asset = cloudinary.uploader.upload(
+                io.BytesIO(payload), public_id=public_id, overwrite=False,
+                unique_filename=False, timeout=25, **options,
+            )
+            recovered = asset.get('existing', False)
+            if recovered:
+                asset = cloudinary.api.resource(public_id, timeout=20, **options)
+        if (asset.get('public_id') != public_id or not asset.get('asset_id')
+                or asset.get('resource_type') != 'raw' or asset.get('type') != 'authenticated'
+                or asset.get('bytes') != len(payload)):
+            raise StorageError('Unexpected report storage response')
+        # A previous upload is acceptable only if it is the same report.
+        if recovered and _retrieve(public_id, '', options, REPORT_MAX_BYTES) != payload:
+            raise StorageError('Stored report does not match the prepared report')
+        return dict(public_id=public_id, asset_id=asset['asset_id'],
+                    resource_type='raw', delivery_type='authenticated')
+    except Exception:
+        raise StorageError('Private report storage failed. Retry finalizing the review.') from None
+
+
+def retrieve_report(ref):
+    if ref.get('resource_type') != 'raw' or ref.get('delivery_type') != 'authenticated':
+        raise StorageError('Invalid report reference')
+    public_id = ref['public_id']
+    return _retrieve(public_id, '', _report_options(public_id), REPORT_MAX_BYTES)
 
 
 def delete(ref):
