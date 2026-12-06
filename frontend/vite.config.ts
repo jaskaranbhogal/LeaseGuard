@@ -10,7 +10,7 @@ const inspectionPreview =
 
 if (inspectionPreview) {
   process.env.VITE_LEASEGUARD_REMOTE_PREVIEW = 'true';
-  process.env.VITE_API_BASE_URL = 'https://sacrifice-remix-anybody-cookie.trycloudflare.com/api';
+  process.env.VITE_API_BASE_URL = 'https://messages-coming-demographic-happiness.trycloudflare.com/api';
 }
 
 if (process.env.VITE_LEASEGUARD_REMOTE_PREVIEW === 'true') {
