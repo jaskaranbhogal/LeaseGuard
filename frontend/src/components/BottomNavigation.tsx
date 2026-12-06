@@ -1,4 +1,4 @@
-import { themedStyles, useColors } from '../theme/ThemeProvider';
+import { themedStyles, useThemePreference } from '../theme/ThemeProvider';
 import Icon, { type IconName } from './Icon';
 import {
   BottomTabBar,
@@ -28,9 +28,13 @@ const names: Record<string, IconName> = {
 for (const letter of ['H', 'I', 'T', 'S']) {
   tabIcons[letter] = function TabIcon({ focused }) {
     const styles = useStyles();
-    const colors = useColors();
+    const { palette: colors, selected } = useThemePreference();
     return (
-      <View style={[styles.icon, focused && styles.iconActive]}>
+      <View style={[
+        styles.icon,
+        selected === 'website' && styles.iconOnGreen,
+        focused && styles.iconActive,
+      ]}>
         <Icon
           name={names[letter]}
           size={22}
@@ -42,7 +46,7 @@ for (const letter of ['H', 'I', 'T', 'S']) {
 }
 
 export default function BottomNavigation({ role, ...props }: Props) {
-  const colors = useColors();
+  const { palette: colors, selected } = useThemePreference();
   const styles = useStyles();
   const { bottom } = useSafeAreaInsets();
   const descriptors = Object.fromEntries(
@@ -55,7 +59,7 @@ export default function BottomNavigation({ role, ...props }: Props) {
           ...descriptor,
           options: {
             ...descriptor.options,
-            tabBarActiveTintColor: colors.brand,
+            tabBarActiveTintColor: selected === 'website' ? colors.onPrimary : colors.brand,
             tabBarInactiveTintColor: colors.navigationText,
             tabBarLabelStyle: styles.label,
             tabBarStyle: [styles.bar, { height: 68 + bottom }],
@@ -83,5 +87,6 @@ const useStyles = themedStyles((colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconOnGreen: { backgroundColor: 'transparent' },
   iconActive: { backgroundColor: colors.brandSoft },
 }));

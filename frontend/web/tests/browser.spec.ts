@@ -1446,7 +1446,7 @@ test('desktop and mobile store independent available themes', async ({ page }, i
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'website');
   await expect(page.getByRole('radio')).toHaveCount(0);
   const tabs = page.getByRole('tablist').locator('..');
-  await expect(tabs).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(tabs).toHaveCSS('background-color', 'rgb(13, 118, 110)');
   if (info.project.name === 'chromium') {
     await page.screenshot({ path: 'test-results/cleanup-compact-settings.png' });
     await themes.click();

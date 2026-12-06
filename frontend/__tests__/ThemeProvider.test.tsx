@@ -43,12 +43,12 @@ it('opens the native theme choices on demand and restores the selected palette',
     node => node.props.accessibilityLabel === 'Website',
   )!.props.onPress());
   expect(radios()).toHaveLength(0);
-  expect(JSON.stringify(app.toJSON())).toContain('#FFFFFF:#FFFFFF:#0D766E');
+  expect(JSON.stringify(app.toJSON())).toContain('#FFFFFF:#0D766E:#0D766E');
   expect(AsyncStorage.setItem).toHaveBeenLastCalledWith('leaseguard.mobileTheme', 'website');
   await act(async () => app.unmount());
 
   jest.mocked(AsyncStorage.getItem).mockResolvedValueOnce('website');
   await mount();
-  expect(JSON.stringify(app.toJSON())).toContain('#FFFFFF:#FFFFFF:#0D766E');
+  expect(JSON.stringify(app.toJSON())).toContain('#FFFFFF:#0D766E:#0D766E');
   await act(async () => app.unmount());
 });
