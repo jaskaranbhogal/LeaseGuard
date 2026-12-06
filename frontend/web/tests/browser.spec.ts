@@ -1499,7 +1499,13 @@ for (const role of ['landlord', 'tenant'] as const) {
     await page.getByRole('button', { name: 'Close preview' }).click();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download PDF', exact: true }).click();
-    expect((await download).suggestedFilename()).toBe('Shared lease.pdf');
+    const downloaded = await download;
+    // Linux WebKit can replace spaces in download filenames with underscores.
+    expect(downloaded.suggestedFilename()).toMatch(/^Shared[ _]lease\.pdf$/);
+    const stream = await downloaded.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+    expect(Buffer.concat(chunks)).toEqual(onePagePdf());
   });
 }
 
@@ -1540,6 +1546,7 @@ test('desktop baseline can start from an existing unit and template', async ({ p
 
 for (const role of ['landlord', 'tenant'] as const) {
   test(`desktop ${role} navigation keeps every sidebar route in the workspace`, async ({ page }) => {
+    test.setTimeout(90000); // Two themes require up to 20 authenticated page loads.
     await fixtureLogin(page, role, true);
     const navigation = page.getByRole('navigation', { name: 'Workspace' });
     await expect(navigation).toBeVisible();
