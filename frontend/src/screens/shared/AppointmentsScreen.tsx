@@ -228,7 +228,7 @@ export default function AppointmentsScreen() {
                 const when = new Date(s.at).toLocaleString(undefined, {
                   timeZone: a.timezone,
                 });
-                const confirmed = a.confirmed_slot === s.id;
+                const confirmed = a.status === 'confirmed' && a.confirmed_slot === s.id;
                 const expired = Date.parse(s.at) <= Date.now();
                 const picked = (selected[a.id] || a.tenant_slots).includes(
                   s.id,

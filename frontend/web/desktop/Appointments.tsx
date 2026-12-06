@@ -100,7 +100,7 @@ export default function Appointments({
                     ) : (
                       <span>{display}</span>
                     )}
-                    {appointment.confirmed_slot === slot.id ? (
+                    {appointment.status === 'confirmed' && appointment.confirmed_slot === slot.id ? (
                       <strong>Confirmed</strong>
                     ) : (
                       expired && <small>Expired</small>

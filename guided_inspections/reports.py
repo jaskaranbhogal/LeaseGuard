@@ -218,10 +218,12 @@ def finalize(record, actor, observations, shared_notes, review_complete):
         at = at.replace(microsecond=at.microsecond // 1000 * 1000)
         address = ', '.join(filter(None, (unit.property.name,
                             unit.property.city, unit.property.state, unit.property.postal_code)))
+        prior_review = next((entry for entry in reversed(record['history'])
+                             if entry['action'] == 'review-completed'), {})
         job = dict(at=at, actor=actor.pk, address=f'{address} · Unit {unit.label}',
-                   reviewer=actor.get_full_name() or 'Property manager',
-                   observations=observations.strip(), shared_notes=shared_notes.strip(),
-                   baseline_id=base['id'] if base else '')
+                   reviewer=prior_review.get('reviewer') or actor.get_full_name() or 'Property manager',
+                   observations=observations.strip() or prior_review.get('observations', ''),
+                   shared_notes=shared_notes.strip(), baseline_id=base['id'] if base else '')
         # Generate before reserving the snapshot so validation and compression
         # failures leave the review editable.
         payload = render_or_fail(record, job, base)
