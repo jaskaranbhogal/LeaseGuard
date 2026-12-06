@@ -361,9 +361,10 @@ it('keeps settings local and clears account state after a failed logout', async 
 });
 it('shared Header back button returns from inspection results', async () => {
   await mount();
+  await press('Inspections');
   await press('Review inspections');
   await press('Back', app.root.findByType(AIInspectionReviewScreen));
-  expect(navigation.getCurrentRoute()?.name).toBe('Dashboard');
+  expect(navigation.getCurrentRoute()?.name).toBe('InspectionCenter');
 });
 it('offers property management as a functional destination', async () => {
   await mount();
@@ -508,7 +509,8 @@ async function openBaseline() {
   jest.mocked(baselines.getBaselines).mockResolvedValue(baselineHistory);
   jest.mocked(baselines.createBaseline).mockResolvedValue(baselineDraft);
   await mount();
-  await press('Create Move-In Baseline');
+  await press('Inspections');
+  await press('Create move-in baseline');
   await press('Verified property · 101');
 }
 it('creates a baseline from a real unit and accepts or discards camera/gallery photos', async () => {
@@ -767,6 +769,7 @@ it('starts Jon’s move-in tour and resumes the canonical baseline workflow for 
   });
   jest.mocked(baselines.getBaselines).mockResolvedValue(baselineHistory);
   await mount();
+  await press('Inspections');
   await press('Record move-in baseline');
   expect(navigation.getCurrentRoute()?.name).toBe('MoveInTour');
   await press('Start or resume baseline');

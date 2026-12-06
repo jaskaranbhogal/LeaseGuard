@@ -70,17 +70,18 @@ export function EditProperty({
   );
 }
 export default function PropertiesScreen({
-  navigation,
+  navigation, route,
 }: NativeStackScreenProps<LandlordStackParamList, 'Properties'>) {
   const layout = useLayout();
   const styles = useStyles();
   useRefreshProperties();
   const { properties, error } = useLandlordDemo();
   const [map, setMap] = useState(false);
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(route.params?.propertyId || '');
+  const propertyId = route.params?.propertyId;
   const [linkError, setLinkError] = useState('');
   const [query, setQuery] = useState('');
-  const visible = properties.filter(p =>
+  const visible = properties.filter(p => (!propertyId || p.id === propertyId) &&
     [p.street, p.city, p.state, p.postalCode, ...p.units.map(u => u.name)]
       .join(' ')
       .toLowerCase()
@@ -100,6 +101,10 @@ export default function PropertiesScreen({
           />
         }
       />
+      {propertyId && (
+        <ActionButton compact title="Show all properties" variant="link"
+          onPress={() => navigation.setParams({ propertyId: undefined })} />
+      )}
       <Field
         label="Search properties"
         placeholder="Search address or unit"

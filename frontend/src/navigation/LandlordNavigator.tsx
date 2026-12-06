@@ -1,3 +1,4 @@
+import InspectionCenterScreen from '../screens/landlord/InspectionCenterScreen';
 import DocumentsScreen from '../screens/shared/DocumentsScreen';
 import PropertiesScreen, {
   EditProperty,
@@ -64,6 +65,7 @@ function HomeStack() {
         name="SavedMaintenanceDetail"
         component={SavedMaintenanceDetail}
       />
+      <Stack.Screen name="InspectionCenter" component={InspectionCenterScreen} />
       <Stack.Screen name="Properties" component={PropertiesScreen} />
       <Stack.Screen name="EditProperty" component={EditProperty} />
       <Stack.Screen name="FindProfessionals" component={FindProfessionals} />

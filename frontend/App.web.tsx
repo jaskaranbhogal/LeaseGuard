@@ -48,6 +48,7 @@ const landlord = {
     screens: {
       Dashboard: '',
       Properties: 'properties',
+      InspectionCenter: 'inspection-center',
       EditProperty: 'properties/:propertyId/edit',
       FindProfessionals: 'maintenance/:requestId/professionals',
       AddProperty: 'property/new',
