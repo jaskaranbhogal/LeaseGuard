@@ -61,10 +61,12 @@ export default function PhotoReview({
             contentContainerStyle={layout.content}
             testID={Platform.OS === 'web' ? 'web-photo-review' : undefined}
           >
-            <ScreenTitle
-              title="Review photo"
-              subtitle={step || `${remaining} remaining`}
-            />
+            <View tabIndex={Platform.OS === 'web' ? -1 : undefined}>
+              <ScreenTitle
+                title="Review photo"
+                subtitle={step || `${remaining} remaining`}
+              />
+            </View>
             {baselineUri && asset?.uri ? (
               <>
                 <View style={styles.pair}>

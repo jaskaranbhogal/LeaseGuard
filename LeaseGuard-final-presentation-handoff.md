@@ -59,9 +59,9 @@ Both roles have profile and privacy settings, role-scoped notifications with unr
 | Frontend validation | Native and web TypeScript passed. ESLint reported zero errors and 16 warnings. |
 | Builds | Vite production and standalone iOS and Android JavaScript builds passed. |
 | PWA | 2 passed in Chromium and WebKit |
-| Chromium and WebKit browser workflows | 51 of 51 cases passed for each engine across the suite and focused reruns. |
+| Browser workflows | 153 cases passed across Chromium, Firefox and WebKit. Coverage includes the focused photo-review and draft-discard reruns. Firefox ran in an isolated Linux container. |
 | Production npm audit | 0 findings |
-| Firefox and native runtime | The integration PR records the final exact-SHA verification. |
+| Native builds and runtime | iOS Simulator Release and Android arm64 Debug builds passed. The iOS simulator opened the sign-in screen. The [integration PR](https://github.com/jaskaranbhogal/LeaseGuard/pull/78) carries exact-SHA CI and Android runtime results. |
 
 The local screenshot set in `tmp/release-screenshots/` shows the synthetic landlord and tenant workspaces, short desktop and phone sign-in, maintenance and map views.
 
