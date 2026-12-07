@@ -738,7 +738,7 @@ export function Maintenance({ role }: { role: Role }) {
                       ? 'Continue draft'
                       : 'View request'}
                   </Link>
-                  {item.status === 'draft' && (
+                  {role === 'tenant' && item.status === 'draft' && (
                     <>
                       {' · '}
                       <Button

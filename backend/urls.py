@@ -57,6 +57,7 @@ urlpatterns = [
     path('api/maintenance/<str:request_id>/photos/', maintenance_views.photos),
     path('api/maintenance/<str:request_id>/photos/<str:photo_id>/', maintenance_views.photo_detail),
     path('api/maintenance/<str:request_id>/submit/', maintenance_views.submit),
+    path('api/maintenance/<str:request_id>/discard/', maintenance_views.discard),
     path('api/maintenance/<str:request_id>/status/', maintenance_views.status),
     path('api/inspections/compare/', inspection_views.compare_photo_view),
     path('api/inspections/recent/', inspection_views.recent_comparisons),

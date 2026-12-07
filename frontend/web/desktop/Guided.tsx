@@ -54,6 +54,7 @@ export function Guided({ id }: { id: string }) {
   const [retry, setRetry] = useState<{ asset: Asset; note: string }>();
   const [progress, setProgress] = useState<number>();
   const [confirming, setConfirming] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const record = resource.value;
   if (!record || resource.error) return <LoadState {...resource} />;
 
@@ -72,6 +73,7 @@ export function Guided({ id }: { id: string }) {
   const complete = record.progress === record.required;
   const reviewing = !editable || (complete && !retaking);
   const busy = action.busy || resource.busy || Boolean(asset);
+  const canDiscard = record.inspection_type === 'move-in' && record.status === 'draft';
 
   function select(next: number) {
     setIndex(next);
@@ -159,6 +161,11 @@ export function Guided({ id }: { id: string }) {
         <Button disabled={busy} onClick={resource.refresh}>
           Refresh saved progress
         </Button>
+        {canDiscard && (
+          <Button danger disabled={busy} onClick={() => setConfirmDiscard(true)}>
+            Discard Draft
+          </Button>
+        )}
       </div>
       {record.history
         .filter(item => item.reason)
@@ -412,7 +419,7 @@ export function Guided({ id }: { id: string }) {
           remaining={record.required - record.progress}
           onDiscard={() => setAsset(undefined)}
           withNote
-          onAccept={note => action.run(() => save(asset, note))}
+          onAccept={(selected, note) => action.run(() => save(selected, note))}
         />
       )}
       {confirming && !checking && !sessionError && (
@@ -426,6 +433,23 @@ export function Guided({ id }: { id: string }) {
             action.run(async () => {
               const saved = await guidedAction(record, 'submit');
               window.location.assign(`/tenant/submitted/${saved.id}`);
+            });
+          }}
+        />
+      )}
+      {canDiscard && confirmDiscard && !checking && !sessionError && (
+        <Confirm
+          title="Discard move-in draft?"
+          message="This clears your saved progress so you can start the assigned inspection again."
+          action="Discard Draft"
+          danger
+          onCancel={() => setConfirmDiscard(false)}
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            action.run(async () => {
+              resource.setValue(await guidedAction(record, 'discard-draft'));
+              select(0);
+              setRetaking(false);
             });
           }}
         />

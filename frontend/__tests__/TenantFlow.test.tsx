@@ -341,7 +341,7 @@ it('captures five real photos, discards previews, waits for uploads and submits'
   expect(guided.uploadGuided).not.toHaveBeenCalled();
   for (let i = 0; i < 5; i++) {
     await press('Capture photo', app.root.findByType(GuidedInspectionScreen));
-    await act(async () => app.root.findByType(PhotoReview).props.onAccept());
+    await press('Use this photo', app.root.findByType(PhotoReview));
   }
   expect(jest.mocked(launchImageLibrary)).not.toHaveBeenCalled();
   expect(guided.uploadGuided).toHaveBeenCalledTimes(5);
@@ -493,7 +493,7 @@ it('reviews multiple gallery photos individually and confirms real submission', 
   expect(maintenance.uploadMaintenancePhoto).not.toHaveBeenCalled();
   await act(async () => app.root.findByType(PhotoReview).props.onDiscard());
   for (let i = 0; i < 5; i++)
-    await act(async () => app.root.findByType(PhotoReview).props.onAccept());
+    await press('Accept photo', app.root.findByType(PhotoReview));
   expect(maintenance.uploadMaintenancePhoto).toHaveBeenCalledTimes(5);
   expect(maintenance.uploadMaintenancePhoto).toHaveBeenCalledWith(
     expect.any(String),
@@ -549,7 +549,7 @@ it('recovers a failed accepted camera upload and does not show false success', a
       a => a.text === 'Take Photo',
     )!.onPress!(),
   );
-  await act(async () => app.root.findByType(PhotoReview).props.onAccept());
+  await press('Accept photo', app.root.findByType(PhotoReview));
   expect(JSON.stringify(app.toJSON())).toContain('Storage unavailable');
   expect(JSON.stringify(app.toJSON())).not.toContain('Request submitted');
   await press('Retry accepted photo', form);
@@ -586,12 +586,26 @@ it('keeps the next gallery photo awaiting review after an upload retry', async (
       a => a.text === 'Choose from Library',
     )!.onPress!(),
   );
-  await act(async () => app.root.findByType(PhotoReview).props.onAccept());
+  await press('Accept photo', app.root.findByType(PhotoReview));
   await press('Retry accepted photo', form);
   expect(app.root.findByType(PhotoReview).props.asset.uri).toBe(
     'file:///next.jpg',
   );
   expect(maintenance.uploadMaintenancePhoto).toHaveBeenCalledTimes(2);
+});
+it('requires confirmation before discarding a saved maintenance draft', async () => {
+  const draft = { ...savedRequest, status: 'draft' as const, submitted_at: null };
+  const alert = jest.spyOn(Alert, 'alert');
+  jest.mocked(maintenance.getMaintenance).mockResolvedValue(draft);
+  await mount();
+  await act(async () => navigation.navigate('ReportMaintenance', { draftId: draft.id }));
+  await press('Discard Draft', app.root.findByType(ReportMaintenanceScreen));
+  expect(maintenance.discardMaintenanceDraft).not.toHaveBeenCalled();
+  const actions = alert.mock.calls.at(-1)?.[2];
+  await act(async () => actions?.find(action => action.text === 'Discard Draft')?.onPress?.());
+  expect(maintenance.discardMaintenanceDraft).toHaveBeenCalledWith(draft.id);
+  expect(maintenance.submitMaintenance).not.toHaveBeenCalled();
+  expect(navigation.getCurrentRoute()?.name).not.toBe('ReportMaintenance');
 });
 it('waits for backend submission confirmation and prevents repeated taps', async () => {
   const draft: maintenance.MaintenanceRequest = {

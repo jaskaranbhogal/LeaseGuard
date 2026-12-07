@@ -63,20 +63,21 @@ def units(request):
     return Unit.objects.none()
 
 
-def scope(request):
+def scope(request, *, include_discarded=False):
     query = {'unit_id': {'$in': list(units(request).values_list('pk', flat=True))}}
     if role(request) == 'tenant':
         query['tenant_id'] = request.user.pk
-        query['status'] = {'$ne': 'discarded'}
+        if not include_discarded:
+            query['status'] = {'$ne': 'discarded'}
     else:
         query['status'] = {'$in': ['submitted', 'in-review', 'in-progress', 'resolved']}
     return query
 
 
-def record_for(request, request_id):
+def record_for(request, request_id, *, include_discarded=False):
     if not re.fullmatch(r'[a-f0-9]{32}', request_id):
         return None
-    return store.collection().find_one({**scope(request), 'public_id': request_id})
+    return store.collection().find_one({**scope(request, include_discarded=include_discarded), 'public_id': request_id})
 
 
 def serialize(record):
@@ -164,24 +165,19 @@ def requests(request):
             existing = MaintenanceRequest.objects.get(creation_key=creation_key)
     if existing.unit_id != unit.pk:
         raise store.Conflict('This creation key belongs to a different unit. Resume that draft or start a new report.')
+    if existing.status == 'discarded':
+        raise store.Conflict('This draft was discarded. Start a new request.')
     record = record_for(request, existing.public_id)
     if not record:
         return missing()
     return JsonResponse({'request': serialize(record)}, status=200)
 
 
-@endpoint(['GET', 'PATCH', 'DELETE'])
+@endpoint(['GET', 'PATCH'])
 def detail(request, request_id):
     record = record_for(request, request_id)
     if not record:
         return missing()
-    if request.method == 'DELETE':
-        if role(request) != 'tenant':
-            return JsonResponse({'detail': 'Tenant access required.'}, status=403)
-        if record['status'] != 'draft':
-            raise store.Conflict('Submitted requests cannot be discarded.')
-        record = store.discard(record, str(request.user.pk))
-        return JsonResponse({'discarded': True})
     if request.method == 'PATCH':
         if role(request) != 'tenant':
             return JsonResponse({'detail': 'Tenant access required.'}, status=403)
@@ -218,7 +214,7 @@ def photos(request, request_id):
     if photo.content_type not in {'image/jpeg', 'image/png'}:
         raise ValueError
     try:
-        data = prepare_image(photo)
+        data = prepare_image(photo, int(request.POST.get('rotation', '0')))
     except AIComparisonError:
         return JsonResponse({'detail': 'Use a valid JPEG/PNG under 8 MB and 20 megapixels.'}, status=400)
     record = store.upload(record, data)
@@ -253,6 +249,17 @@ def submit(request, request_id):
     from maintenance.notifications import notify_submitted
     notify_submitted(record)
     return JsonResponse({'request': serialize(record)})
+
+
+@endpoint(['POST'])
+def discard(request, request_id):
+    if role(request) != 'tenant':
+        return missing()
+    record = record_for(request, request_id, include_discarded=True)
+    if not record:
+        return missing()
+    store.discard(record, str(request.user.pk))
+    return JsonResponse({'discarded': True})
 
 
 @endpoint(['POST'])

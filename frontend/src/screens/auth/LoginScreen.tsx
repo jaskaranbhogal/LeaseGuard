@@ -196,7 +196,7 @@ export default function LoginScreen({ navigation }: Props) {
   }
 
   return (
-    <ScreenContainer style={styles.container}>
+    <ScreenContainer style={styles.container} pageScroll>
       <Text testID={Platform.OS === 'web' ? 'web-account-brand' : undefined} style={styles.brand}>LeaseGuard</Text>
       <Header title={Platform.OS === 'web' ? 'Sign in' : 'Welcome back'} titleStyle={styles.title} />
       <Text style={styles.subtitle}>

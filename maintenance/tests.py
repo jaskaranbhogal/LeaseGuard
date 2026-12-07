@@ -70,21 +70,6 @@ class MaintenanceTests(TransactionTestCase):
             response = self.add(number)
             self.assertEqual(response.status_code, 200, response.content)
 
-    def test_tenant_can_discard_draft_but_not_submitted_request(self):
-        self.add_count(1)
-        self.client.force_login(self.landlord)
-        self.assertEqual(self.client.delete(self.url).status_code, 404)
-        self.client.force_login(self.tenant)
-        self.assertEqual(self.client.delete(self.url).status_code, 200)
-        self.assertEqual(self.client.get(self.url).status_code, 404)
-        self.assertNotIn(self.draft['id'], [r['id'] for r in self.client.get(self.base).json()['requests']])
-        record = self.create('test_creation_key_0002')
-        url = f"{self.base}{record['id']}/"
-        self.url = url
-        self.add_count(5)
-        self.assertEqual(self.post(url + 'submit/').status_code, 200)
-        self.assertEqual(self.client.delete(url).status_code, 409)
-
     def test_submitted_maintenance_alert_is_deduplicated_private_and_linked(self):
         from guided_inspections.models import InspectionNotification
         self.add_count(5)
@@ -229,6 +214,30 @@ class MaintenanceTests(TransactionTestCase):
         self.client.force_login(self.tenant)
         self.assertEqual(self.client.delete(photo_url).status_code, 409)
         self.assertEqual(self.post(self.url + 'status/', {'status': 'in-progress'}).status_code, 404)
+
+    def test_discard_is_private_idempotent_and_preserves_submitted_requests(self):
+        from guided_inspections.models import InspectionNotification
+
+        self.add_count(1)
+        photo_id = self.client.get(self.url).json()['request']['photos'][0]['id']
+        self.client.force_login(self.landlord)
+        self.assertEqual(self.post(self.url + 'discard/').status_code, 404)
+        self.client.force_login(self.tenant)
+        for _ in range(2):
+            self.assertEqual(self.post(self.url + 'discard/').json(), {'discarded': True})
+        self.client.logout()
+        self.client.force_login(self.tenant)
+        self.assertEqual(self.client.get(self.base).json()['requests'], [])
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.get(self.url + f'photos/{photo_id}/').status_code, 404)
+        self.assertEqual(self.post(self.url + 'submit/').status_code, 404)
+        self.assertFalse(InspectionNotification.objects.exists())
+
+        submitted = self.create('new_draft_after_discard')
+        new_url = self.base + submitted['id'] + '/'
+        self.assertEqual(self.post(new_url + 'submit/').status_code, 200)
+        self.assertEqual(self.post(new_url + 'discard/').status_code, 409)
+        self.assertEqual(self.client.get(new_url).json()['request']['status'], 'submitted')
 
     def test_csrf_unauthenticated_and_assignment_revocation(self):
         self.client.logout()

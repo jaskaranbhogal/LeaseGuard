@@ -83,14 +83,10 @@ async function mutate(
 }
 export const saveDraft = (id: string, fields: DraftFields) =>
   mutate(`/maintenance/${encodeURIComponent(id)}/`, 'PATCH', fields);
-export async function discardMaintenanceDraft(id: string) {
-  const { csrfToken } = await request<{ csrfToken: string }>('/auth/csrf/');
-  if (!csrfToken) throw new ApiError('Cannot verify your secure session.');
-  await request(`/maintenance/${encodeURIComponent(id)}/`, {
-    method: 'DELETE',
-    headers: { 'X-CSRFToken': csrfToken },
-  });
-}
+export const discardMaintenanceDraft = (id: string) =>
+  authPost<{ discarded: boolean }>(
+    `/maintenance/${encodeURIComponent(id)}/discard/`, {},
+  );
 export const removePhoto = (id: string, photo: string) =>
   mutate(
     `/maintenance/${encodeURIComponent(id)}/photos/${encodeURIComponent(

@@ -49,6 +49,10 @@ export type GuidedInspection = {
   baseline_source_id?: string;
   baseline_available: boolean;
   baseline_photos: Photo[];
+  report_baseline_comparisons?: Record<string, {
+    id: string;
+    baseline_photo_id: string;
+  }>;
   history: { action: string; at: string; reason?: string }[];
   comparisons: {
     id: string;

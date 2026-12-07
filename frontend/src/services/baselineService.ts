@@ -1,5 +1,5 @@
 import type { Asset } from 'react-native-image-picker';
-import { API_BASE_URL, ApiError, authPost, request } from './api';
+import { API_BASE_URL, authPost, request } from './api';
 import { privatePhotoUpload } from './privatePhotoUpload';
 import type { Step, Photo } from './guidedInspectionService';
 export type BaselineDraft = {
@@ -42,14 +42,6 @@ export const createBaseline = async (unit: string, template_id: string) =>
 export const getBaselineDraft = async (id: string) =>
   (await request<{ draft: BaselineDraft }>(`${root}baseline-drafts/${id}/`))
     .draft;
-export async function discardBaselineDraft(id: string) {
-  const { csrfToken } = await request<{ csrfToken: string }>('/auth/csrf/');
-  if (!csrfToken) throw new ApiError('Cannot verify your secure session.');
-  await request(`${root}baseline-drafts/${id}/`, {
-    method: 'DELETE',
-    headers: { 'X-CSRFToken': csrfToken },
-  });
-}
 export const approveBaseline = async (draft: BaselineDraft) =>
   (
     await authPost<{ draft: BaselineDraft }>(
@@ -60,6 +52,11 @@ export const approveBaseline = async (draft: BaselineDraft) =>
       },
     )
   ).draft;
+export const discardBaselineDraft = (draft: BaselineDraft) =>
+  authPost<{ discarded: boolean }>(
+    `${root}baseline-drafts/${draft.id}/discard/`,
+    { revision: draft.revision },
+  );
 export const uploadBaseline = (
   draft: BaselineDraft,
   step: string,

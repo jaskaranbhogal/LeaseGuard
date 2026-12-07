@@ -1,6 +1,24 @@
 import { test, expect, type Page } from '@playwright/test';
 import { guidedFixture } from '../../testFixtures/guided';
 const pageErrors = new WeakMap<Page, string[]>();
+
+async function useFixtureCamera(page: Page, browserName: string) {
+  if (browserName === 'chromium') {
+    await page.context().grantPermissions(['camera']);
+    return;
+  }
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 240;
+      const drawing = canvas.getContext('2d')!;
+      drawing.fillStyle = '#538f82';
+      drawing.fillRect(0, 0, canvas.width, canvas.height);
+      return canvas.captureStream(24);
+    };
+  });
+}
 async function fixtureLogin(
   page: Page,
   role: 'landlord' | 'tenant',
@@ -50,7 +68,7 @@ async function fixtureLogin(
   const requests: string[] = [];
   let consented = !needsConsent;
   await page.route(
-    'https://leaseguard-api-dyrb.onrender.com/api/**',
+    '**/api/**',
     async route => {
       const r = route.request();
       requests.push(r.url());
@@ -105,6 +123,7 @@ async function fixtureLogin(
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   // The workspace shell renders before Home finishes its mocked API requests.
   // Wait for the loaded content before a test navigates away from the page.
+  if (!needsConsent) await expect(page).toHaveURL(new RegExp(`/${role}/?$`));
   if (desktop && !needsConsent) {
     if (role === 'landlord') {
       await expect(
@@ -166,6 +185,42 @@ test('existing login design fits six mobile/tablet/desktop widths', async ({
       });
   }
 });
+for (const [width, surface, theme] of [
+  [375, 'mobile', 'original'],
+  [375, 'mobile', 'dark'],
+  [430, 'mobile', 'website'],
+  [1440, 'desktop', 'original'],
+  [1440, 'desktop', 'dark'],
+] as const) {
+  test(`${surface} ${theme} sign-in scrolls with the document at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 430 });
+    await page.addInitScript(({ target, preference }) => {
+      localStorage.setItem(`leaseguard.${target}Theme`, preference);
+    }, { target: surface, preference: theme });
+    await page.goto('/');
+    const invitation = page.getByRole('link', { name: 'Joining an invited unit?' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Forgot password/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Register' })).toBeVisible();
+    await invitation.scrollIntoViewIfNeeded();
+    await expect(invitation).toBeInViewport();
+    expect(await invitation.evaluate(element => {
+      for (let parent = element.parentElement; parent && parent !== document.body;
+        parent = parent.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY) &&
+          parent.scrollHeight > parent.clientHeight + 1) return false;
+      }
+      return window.scrollY > 0;
+    })).toBe(true);
+    await expect(page.locator('.pwa-install')).toHaveCSS('position', 'static');
+    if (info.project.name === 'chromium')
+      await page.screenshot({ path: `test-results/login-short-${width}-${theme}.png`, fullPage: true });
+    await invitation.click();
+    await expect(page).toHaveURL(/\/invite/);
+  });
+}
 test('landlord bearer transport, navigation, refresh and logout', async ({
   page,
 }) => {
@@ -469,40 +524,23 @@ test('synthetic webcam capture, retake and confirmation', async ({
   page,
   browserName,
 }) => {
-  test.skip(
-    browserName !== 'chromium',
-    'Chromium supplies the deterministic fake camera.',
+  await useFixtureCamera(page, browserName);
+  await fixtureLogin(page, 'tenant');
+  await page.route(`**/api/guided-inspections/${guidedFixture.id}/`, route =>
+    route.fulfill({ json: { inspection: guidedFixture } }),
   );
-  await page.context().grantPermissions(['camera']);
-  await page.goto('/');
-  await expect(
-    page.getByRole('heading', { name: 'Sign in', exact: true }),
-  ).toBeVisible();
-  await page.evaluate(async () => {
-    const { launchCamera } = await import('/imagePicker.ts');
-    (window as unknown as { cameraResult: unknown }).cameraResult =
-      launchCamera({ mediaType: 'photo' });
-  });
-  await page
-    .getByRole('button', { name: 'Capture photo', exact: true })
-    .click();
-  await expect(page.getByAltText('Captured photo preview')).toBeVisible();
-  await page.getByRole('button', { name: 'Retake', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Capture photo', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Use photo', exact: true }).click();
-  const result = await page.evaluate(
-    async () =>
-      await (
-        window as unknown as {
-          cameraResult: Promise<{ assets: { type: string; width: number }[] }>;
-        }
-      ).cameraResult,
-  );
-  expect(result.assets[0].type).toBe('image/jpeg');
-  expect(result.assets[0].width).toBeGreaterThan(0);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto(`/tenant/inspection/${guidedFixture.id}`);
+  await page.getByRole('button', { name: 'Capture photo', exact: true }).click();
+  const camera = page.getByRole('dialog', { name: 'Take inspection photo' });
+  const capture = camera.getByRole('button', { name: 'Capture photo', exact: true });
+  await capture.click();
+  await expect(camera.getByAltText('Captured photo preview')).toBeVisible();
+  await camera.getByRole('button', { name: 'Retake', exact: true }).click();
+  await expect(camera.getByAltText('Captured photo preview')).toBeHidden();
+  await capture.click();
+  await camera.getByRole('button', { name: 'Use photo', exact: true }).click();
+  await expect(camera).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Review photo', exact: true })).toBeVisible();
 });
 
 test('permitted file selection returns a validated photo preview', async ({
@@ -693,7 +731,7 @@ test('multipart web upload uses the Firebase header and preserves photo fields',
     const policy = document.createElement('meta');
     policy.httpEquiv = 'Content-Security-Policy';
     policy.content =
-      "connect-src 'self' blob: https://leaseguard-api-dyrb.onrender.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com";
+      "connect-src 'self' blob: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com";
     document.head.append(policy);
   });
   let uploaded = false;
@@ -781,6 +819,7 @@ test.afterEach(async ({ page }, info) => {
 });
 
 test.beforeEach(async ({ page }) => {
+  await page.route('https://maps.googleapis.com/**', route => route.abort());
   const errors: string[] = [];
   pageErrors.set(page, errors);
   page.on('pageerror', error => {
@@ -796,10 +835,7 @@ for (const desktop of [false, true]) {
     page,
     browserName,
   }) => {
-    test.skip(
-      browserName !== 'chromium',
-      'Deterministic synthetic camera is Chromium-only.',
-    );
+    await useFixtureCamera(page, browserName);
     await fixtureLogin(page, 'tenant', desktop);
     if (desktop)
       await expect(
@@ -833,7 +869,10 @@ for (const desktop of [false, true]) {
     );
     let saved = false;
     await page.route(api + 'photos/', async route => {
-      if (route.request().method() === 'POST') saved = true;
+      if (route.request().method() === 'POST') {
+        expect(route.request().postData()).toMatch(/name="rotation"\r\n\r\n90\r\n/);
+        saved = true;
+      }
       record = {
         ...record,
         progress: 1,
@@ -859,6 +898,7 @@ for (const desktop of [false, true]) {
     await expect(
       page.getByRole('heading', { name: 'Review photo', exact: true }),
     ).toBeInViewport();
+    await page.getByRole('button', { name: 'Rotate photo 90°' }).click();
     await page
       .getByRole('button', { name: 'Use this photo', exact: true })
       .click();
@@ -882,6 +922,46 @@ for (const desktop of [false, true]) {
         page.getByRole('heading', { name: 'Inspection submitted' }),
       ).toBeVisible();
     }
+  });
+}
+
+for (const desktop of [false, true]) {
+  test(`${desktop ? 'desktop' : 'compact'} tenant can confirm discarding a move-in draft`, async ({ page }) => {
+    await fixtureLogin(page, 'tenant', desktop);
+    let record = {
+      ...guidedFixture,
+      inspection_type: 'move-in',
+      status: 'draft',
+      progress: 1,
+      revision: 2,
+    };
+    const api = `**/api/guided-inspections/${record.id}/`;
+    await page.route(api, route => route.fulfill({ json: { inspection: record } }));
+    let discarded = false;
+    await page.route(api + 'discard-draft/', route => {
+      expect(route.request().postDataJSON()).toEqual({ revision: 2 });
+      discarded = true;
+      record = { ...record, status: 'assigned', progress: 0, photos: [], revision: 3 };
+      return route.fulfill({ json: { inspection: record } });
+    });
+
+    await page.goto(`/tenant/inspection/${record.id}`);
+    const discard = page.getByRole('button', { name: 'Discard Draft', exact: true });
+    const confirmation = desktop
+      ? page.getByRole('dialog', { name: 'Discard move-in draft?' })
+      : page;
+    await discard.click();
+    await confirmation
+      .getByRole('button', { name: desktop ? 'Cancel' : 'Keep Draft', exact: true })
+      .click();
+    expect(discarded).toBe(false);
+    await discard.click();
+    await confirmation.getByRole('button', { name: 'Discard Draft', exact: true }).click();
+    await expect(
+      page.getByText(desktop ? '0 of 5 photos saved' : '0 of 5 photos securely saved'),
+    ).toBeVisible();
+    expect(discarded).toBe(true);
+    await expect(discard).toHaveCount(0);
   });
 }
 
@@ -1262,10 +1342,6 @@ async function interceptMaps(page: Page) {
 test('desktop search keeps property markers and list selection in sync', async ({
   page,
 }, info) => {
-  test.skip(
-    !process.env.VITE_GOOGLE_MAPS_KEY,
-    'Run with a placeholder browser key and the intercepted SDK.',
-  );
   await fixtureLogin(page, 'landlord', true);
   await expect(
     page.getByRole('navigation', { name: 'Workspace' }),
@@ -1332,10 +1408,6 @@ for (const desktop of [false, true]) {
   } professional selection synchronizes with the rental map`, async ({
     page,
   }) => {
-    test.skip(
-      !process.env.VITE_GOOGLE_MAPS_KEY,
-      'Run with a placeholder browser key and the intercepted SDK.',
-    );
     await fixtureLogin(page, 'landlord', desktop);
     await expect(
       page.getByRole('heading', {
@@ -1561,16 +1633,30 @@ test('desktop tenant maintenance and report stay in the workspace', async ({ pag
 test('desktop baseline can start from an existing unit and template', async ({ page }) => {
   await fixtureLogin(page, 'landlord', true);
   await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
+  const configured = guidedFixture.steps.map((step, index) => ({
+    ...step,
+    id: `configured-${index}`,
+    room: index === 0 ? 'Laundry room' : step.room,
+  }));
+  let selectedTemplate: string | undefined;
   await page.route('**/api/guided-inspections/options/', route => route.fulfill({
     json: {
-      units: [{ id: 'unit1', property: 'Fixture rental', label: '1A' }],
-      templates: [{ id: 'template1', name: 'Kitchen layout', version: 1 }],
-      default_steps: [],
+      units: [{ id: 'unit1', property: 'Fixture rental', label: '1A', configured_steps: configured }],
+      templates: [
+        { id: 'other-template', name: 'Older layout', version: 1,
+          steps: configured.map(step => ({ ...step, instructions: 'Old instructions' })) },
+        { id: 'current-template', name: 'Current layout', version: 1, steps: configured },
+      ],
+      default_steps: guidedFixture.steps,
     },
   }));
-  await page.route('**/api/guided-inspections/units/unit1/baselines/', route =>
-    route.fulfill({ json: { status: 'missing', drafts: [], versions: [] } }),
-  );
+  await page.route('**/api/guided-inspections/units/unit1/baselines/', route => {
+    if (route.request().method() === 'POST') {
+      selectedTemplate = route.request().postDataJSON().template_id;
+      return route.fulfill({ json: { draft: { ...guidedFixture, status: 'draft', steps: configured } } });
+    }
+    return route.fulfill({ json: { status: 'missing', drafts: [], versions: [] } });
+  });
   await page.waitForLoadState('networkidle');
   await page.goto('/landlord/baseline/unit1');
   await expect(page.getByRole('heading', { name: 'Move-in baseline' })).toBeVisible();
@@ -1578,6 +1664,9 @@ test('desktop baseline can start from an existing unit and template', async ({ p
   await expect(page.getByLabel('Inspection area template')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Record baseline', exact: true })).toBeDisabled();
   await expect(page.locator('.dw-legacy-flow')).toHaveCount(0);
+  await page.getByRole('button', { name: /Use this unit.s current areas/ }).click();
+  await expect(page.getByRole('button', { name: /Laundry room/ })).toBeVisible();
+  expect(selectedTemplate).toBe('current-template');
 });
 
 for (const role of ['landlord', 'tenant'] as const) {
@@ -1608,7 +1697,6 @@ for (const role of ['landlord', 'tenant'] as const) {
 }
 
 test('compact Properties Map reveals the selected confirmed property card', async ({ page }) => {
-  test.skip(!process.env.VITE_GOOGLE_MAPS_KEY, 'Run with a placeholder key and the intercepted SDK.');
   await fixtureLogin(page, 'landlord');
   await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1660,6 +1748,49 @@ test('desktop unit history links shared feedback and the same finalized document
   await expect(page.getByText('Loose window seal', { exact: false })).toBeVisible();
   await expect(page.getByRole('link', { name: 'View finalized report' })).toHaveAttribute('href', '/tenant/documents/report/' + current.id);
 });
+
+for (const role of ['landlord', 'tenant'] as const) {
+  test(`${role} finalized report uses comparison evidence and matches the remaining slot`, async ({ page }) => {
+    await fixtureLogin(page, role, true);
+    const step = { ...guidedFixture.steps[0], count: 2 };
+    const photo = (id: string, slot: number) => ({ id, step_id: step.id, slot, state: 'ready' });
+    const record = {
+      ...guidedFixture,
+      status: 'reviewed',
+      has_report: true,
+      steps: [step],
+      photos: [photo('current-0', 0), photo('current-1', 1)],
+      baseline_photos: [photo('fallback-1', 1), photo('fallback-0', 0)],
+      report_baseline_comparisons: {
+        'current-0': { id: 'comparison-a', baseline_photo_id: 'comparison-photo-0' },
+      },
+    };
+    const api = '**/api/guided-inspections/' + record.id + '/';
+    await page.route(api, route => route.fulfill({ json: { inspection: record } }));
+    const requested: string[] = [];
+    await page.route(api + 'photos/**', route => {
+      expect(route.request().headers().authorization).toMatch(/^Bearer /);
+      const url = new URL(route.request().url());
+      requested.push(url.pathname.split('/photos/')[1] + url.search);
+      return route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1ioAAAAASUVORK5CYII=', 'base64'),
+      });
+    });
+    await page.route('**/api/housing/documents/' + record.id + '/', route => {
+      expect(route.request().headers().authorization).toMatch(/^Bearer /);
+      return route.fulfill({ contentType: 'application/pdf', body: onePagePdf() });
+    });
+    await page.goto(`/${role}/documents/report/${record.id}`);
+    await expect(page.getByRole('heading', { name: 'Finalized inspection' })).toBeVisible();
+    await expect.poll(() => requested.slice().sort()).toEqual([
+      'comparison-photo-0/?comparison=comparison-a', 'current-0/', 'current-1/', 'fallback-1/?baseline=1',
+    ]);
+    await expect(page.getByText('No photo available')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Preview PDF', exact: true }).click();
+    await expect(page.getByRole('img', { name: /PDF page 1/ })).toBeVisible();
+  });
+}
 
 
 test('desktop appointments display a confirmed time in the offered timezone', async ({ page }) => {

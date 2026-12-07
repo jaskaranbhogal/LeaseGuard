@@ -504,6 +504,18 @@ async function openBaseline() {
   await press('Create move-in baseline');
   await press('Verified property · 101');
 }
+it('asks before discarding a baseline and reloads the unit history', async () => {
+  await openBaseline();
+  const screen = app.root.findByType(MoveInBaselineScreen);
+  await press('Apartment · v1', screen);
+  await press('Discard Draft', screen);
+  expect(baselines.discardBaselineDraft).not.toHaveBeenCalled();
+  const [, , actions] = alert.mock.calls.at(-1)!;
+  await act(async () => actions.find((action: { text: string }) => action.text === 'Discard Draft').onPress());
+  expect(baselines.discardBaselineDraft).toHaveBeenCalledWith(baselineDraft);
+  expect(baselines.getBaselines).toHaveBeenCalledTimes(2);
+  expect(json()).not.toContain('0/5 photos securely');
+});
 it('creates a baseline from a real unit and accepts or discards camera/gallery photos', async () => {
   await openBaseline();
   expect(
@@ -545,12 +557,13 @@ it('creates a baseline from a real unit and accepts or discards camera/gallery p
       };
     });
   await press('Choose from gallery');
-  await act(async () => app.root.findByType(PhotoReview).props.onAccept());
+  await press('Rotate photo 90°', app.root.findByType(PhotoReview));
+  await press('Accept photo', app.root.findByType(PhotoReview));
   expect(baselines.uploadBaseline).toHaveBeenCalledWith(
     baselineDraft,
     'step-0',
     0,
-    expect.objectContaining({ uri: 'file:///gallery.jpg' }),
+    expect.objectContaining({ uri: 'file:///gallery.jpg', rotation: 90 }),
     expect.any(Function),
   );
   expect(
@@ -634,9 +647,7 @@ it('keeps upload progress separate from secure storage confirmation and permits 
       });
     });
   await press('Choose from gallery');
-  await act(async () => {
-    app.root.findByType(PhotoReview).props.onAccept();
-  });
+  await press('Accept photo', app.root.findByType(PhotoReview));
   expect(json()).toContain('Waiting for secure storage confirmation');
   expect(
     app.root

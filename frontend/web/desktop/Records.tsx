@@ -4,7 +4,6 @@ import { lazy, Suspense, useCallback, useState, type FormEvent } from 'react';
 import { authorizedFetch } from '../../src/services/api.web';
 import { getApprovedBaseline } from '../../src/services/baselineService';
 import {
-  comparisonPhotoUrl,
   getGuided,
   guidedPhotoUrl,
   listGuided,
@@ -12,7 +11,7 @@ import {
 } from '../../src/services/guidedInspectionService';
 import { landlordApi, tenantApi } from '../../src/services/leaseService';
 import { listMaintenance } from '../../src/services/maintenanceService';
-import { Evidence } from './Review';
+import { baselineEvidenceUrl, Evidence } from './Review';
 import { documentsApiPath, listDocuments, type DocumentRow } from './documents';
 import { inspectionLink } from './Workflows';
 import {
@@ -555,29 +554,13 @@ export function Report({ role, id }: { role: Role; id: string }) {
                 {record.photos
                   .filter(photo => photo.step_id === step.id)
                   .map(photo => {
-                    const comparison = record.comparisons.find(
-                      item => item.photo_id === photo.id,
-                    );
-                    const baseline = record.baseline_photos.find(
-                      item =>
-                        item.step_id === photo.step_id &&
-                        item.slot === photo.slot,
-                    );
+                    const comparison = record.report_baseline_comparisons?.[photo.id]
+                      ?? record.comparisons.find(item => item.photo_id === photo.id);
                     return (
                       <div key={photo.id} className="dw-halves">
                         <Evidence
                           title={`Baseline photo ${photo.slot + 1}`}
-                          url={
-                            comparison?.baseline_photo_id
-                              ? comparisonPhotoUrl(
-                                  id,
-                                  comparison.baseline_photo_id,
-                                  comparison.id,
-                                )
-                              : baseline
-                              ? guidedPhotoUrl(id, baseline.id, true)
-                              : undefined
-                          }
+                          url={baselineEvidenceUrl(record, photo, comparison)}
                         />
                         <Evidence
                           title={`Submitted photo ${photo.slot + 1}`}

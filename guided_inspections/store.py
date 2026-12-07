@@ -89,6 +89,20 @@ def check_revision(record, revision):
         raise Conflict('Inspection changed. Refresh before trying again.')
 
 
+def discard_move_in_draft(record, actor):
+    if record['inspection_type'] != 'move-in' or record['status'] != 'draft':
+        raise Conflict('Only an unfinished move-in draft can be discarded.')
+    now = timezone.now().isoformat()
+    if any(p['state'] == 'uploading' and p['lease_until'] > now and not p.get('replaced_at')
+           for p in record['photos']):
+        raise Conflict('Wait for the upload to finish before discarding this draft.')
+    photos = [p if p.get('replaced_at') else {**p, 'replaced_at': now} for p in record['photos']]
+    return change(record, dict(
+        status='assigned', started_at=None, photos=photos,
+        history=audit(record, 'move-in-draft-discarded', actor, revision=record['revision']),
+    ))
+
+
 def upload(record, step_id, slot, data, actor):
     editable(record)
     step = next((s for s in record['steps'] if s['id'] == step_id), None)
@@ -97,14 +111,20 @@ def upload(record, step_id, slot, data, actor):
     digest = hashlib.sha256(data).hexdigest()
     # Intent identity includes logical location; identical bytes in different slots
     # cannot accidentally replace each other.
-    key = hashlib.sha256(f'{step_id}:{slot}:{digest}'.encode()).hexdigest()
+    location = f'{step_id}:{slot}:{digest}'
+    discard = next((event for event in reversed(record['history'])
+                    if event.get('action') == 'move-in-draft-discarded'), None)
+    if discard is not None:
+        # A fresh draft can accept the same file without reviving old evidence.
+        location = f"{location}:{discard['revision']}"
+    key = hashlib.sha256(location.encode()).hexdigest()
     now = timezone.now()
     old = next((p for p in record['photos'] if p['id'] == key), None)
     if old and old['state'] == 'ready' and not old.get('replaced_at'):
         return record
     if old and old.get('replaced_at'):
         raise Conflict('Previously replaced evidence cannot be reused. Capture a new photo.')
-    if any(p['state'] == 'uploading' and p['lease_until'] > now.isoformat() and
+    if any(p['state'] == 'uploading' and not p.get('replaced_at') and p['lease_until'] > now.isoformat() and
            p['step_id'] == step_id and p['slot'] == slot for p in record['photos']):
         raise Conflict('Upload in progress. Refresh after 90 seconds to recover.')
     if not old and len(record['photos']) >= 100:
@@ -116,8 +136,12 @@ def upload(record, step_id, slot, data, actor):
         uploaded_at=now.isoformat(), retain_until=(now + timedelta(days=90, minutes=5)).isoformat())
     intent = dict(id=key, step_id=step_id, slot=slot, state='uploading', ref=ref, token=token,
                   capture_at=now.isoformat(), lease_until=(now + timedelta(seconds=90)).isoformat())
-    preserved = [{**p, 'replaced_at': now.isoformat()} if p['state'] == 'uploading' and p['step_id'] == step_id and p['slot'] == slot else p
-                 for p in record['photos'] if p['id'] != key]
+    preserved = [
+        {**p, 'replaced_at': now.isoformat()}
+        if p['state'] == 'uploading' and not p.get('replaced_at') and p['step_id'] == step_id and p['slot'] == slot
+        else p
+        for p in record['photos'] if p['id'] != key
+    ]
     record = change(record, {'photos': preserved + [intent],
                             'status': 'draft' if record['status'] == 'assigned' else record['status'],
                             'started_at': record.get('started_at') or now})
@@ -170,10 +194,19 @@ def submit(record, actor):
                                history=audit(record, 'submitted', actor)))
 
 
-def baseline(record):
+def baseline(record, *, report_at=None):
     head = collection(UnitBaseline).find_one({'unit_id': record['unit_id']})
     if not head:
         return None
+    if report_at is not None:
+        finalized = next((e for e in reversed(record['history'])
+                          if e['action'] in {'report-finalized', 'review-completed'}), None)
+        if finalized and 'baseline_id' in finalized:
+            return next((b for b in head['versions'] if b['id'] == finalized['baseline_id']), None)
+        # Older reports did not record the baseline ID. The document stores
+        # the render job timestamp, which can precede upload and finalization.
+        return next((b for b in reversed(head['versions'])
+                     if b['approved_at'] <= report_at.isoformat()), None)
     return next((b for b in head['versions'] if b['id'] == head['active_id']), None)
 
 

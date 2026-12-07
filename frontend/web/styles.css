@@ -74,6 +74,15 @@ dialog button {
 .pwa-install p {
   line-height: 1.5;
 }
+#root:has(.dw-account-shell[data-page='/'] [data-testid='web-login-content']) {
+  height: auto;
+}
+#root:has(.dw-account-shell[data-page='/'] [data-testid='web-login-content']) > .pwa-install {
+  position: static;
+  align-self: flex-end;
+  margin: 12px max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) 12px;
+}
 .pwa-status {
   position: fixed;
   top: 0;

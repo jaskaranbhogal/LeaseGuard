@@ -1,4 +1,5 @@
 import io
+from datetime import timedelta
 from random import Random
 from unittest.mock import patch
 
@@ -7,6 +8,7 @@ from django.utils import timezone
 from PIL import Image
 
 from inspections.media import REPORT_MAX_BYTES
+from . import store
 from .reports import PDF, ReportTooLarge
 
 
@@ -60,3 +62,23 @@ class ReportCompressionTests(SimpleTestCase):
                 self.assertEqual(render.call_count, 4)
         finally:
             pdf.page.close()
+
+
+class ReportBaselineTests(SimpleTestCase):
+    def test_legacy_reports_use_the_baseline_at_render_time(self):
+        rendered = timezone.now()
+        original = {'id': 'original', 'approved_at': (rendered - timedelta(days=1)).isoformat()}
+        replacement = {'id': 'replacement', 'approved_at': (rendered + timedelta(minutes=1)).isoformat()}
+        record = {'unit_id': 'unit', 'history': [{
+            'action': 'report-finalized', 'at': (rendered + timedelta(minutes=2)).isoformat(),
+        }]}
+        with patch.object(store, 'collection') as collection:
+            collection.return_value.find_one.return_value = {
+                'active_id': replacement['id'], 'versions': [original, replacement],
+            }
+            self.assertEqual(store.baseline(record), replacement)
+            self.assertEqual(store.baseline(record, report_at=rendered), original)
+            record['history'][0]['baseline_id'] = replacement['id']
+            self.assertEqual(store.baseline(record, report_at=rendered), replacement)
+            record['history'][0]['baseline_id'] = ''
+            self.assertIsNone(store.baseline(record, report_at=rendered))

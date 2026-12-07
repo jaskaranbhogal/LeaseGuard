@@ -54,6 +54,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
   const [error, setError] = useState('');
   const [progress, setProgress] = useState(0);
   const [done, setDone] = useState(false);
+  const [discarded, setDiscarded] = useState(false);
   const working = useRef(false);
   const creationKey = useRef(
     `maintenance_${Date.now()}_${Math.random().toString(36).slice(2)}`,
@@ -66,7 +67,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
     draft?.photos.filter(p => p.state === 'ready' && p.available).length || 0;
   const full = (draft?.photos.length || 0) >= 20;
   usePreventRemove(
-    !done && (busy || dirty || queue.length > 0 || !!retryAsset),
+    !done && !discarded && (busy || dirty || queue.length > 0 || !!retryAsset),
     ({ data }) => {
       if (working.current) {
         Alert.alert(
@@ -85,6 +86,9 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
       );
     },
   );
+  useEffect(() => {
+    if (discarded && !busy) navigation.goBack();
+  }, [busy, discarded, navigation]);
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -558,6 +562,26 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
                 });
             }}
           />
+          {draft?.status === 'draft' && (
+            <ActionButton title="Discard Draft" variant="secondary" disabled={busy}
+              onPress={() => Alert.alert('Discard maintenance draft?',
+                'This draft will be removed from your maintenance list.', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Discard Draft', style: 'destructive', onPress: () => {
+                    operation(async () => {
+                      await maintenance.discardMaintenanceDraft(draft.id);
+                      setDraft(undefined);
+                      setRetryAsset(undefined);
+                      setQueue([]);
+                      setDiscarded(true);
+                      setArea('');
+                      setDescription('');
+                      setUrgency('normal');
+                    });
+                  } },
+                ])}
+            />
+          )}
           <ActionButton
             title="Cancel"
             variant="secondary"
@@ -576,9 +600,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
         asset={!busy && !retryAsset ? queue[0] : undefined}
         remaining={queue.length}
         onDiscard={() => setQueue(items => items.slice(1))}
-        onAccept={() => {
-          if (queue[0]) accept(queue[0]);
-        }}
+        onAccept={accept}
       />
     </SafeAreaView>
   );

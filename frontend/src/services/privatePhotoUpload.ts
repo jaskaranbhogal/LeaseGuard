@@ -1,11 +1,10 @@
-import type { Asset } from 'react-native-image-picker';
 import { API_BASE_URL, ApiError, request } from './api';
-import { normalizePhotoAsset } from './photoAsset';
+import { normalizePhotoAsset, type OrientedPhotoAsset } from './photoAsset';
 
 /** Shared session/CSRF multipart transport. 100% transfer is not storage success. */
 export async function privatePhotoUpload<T>(
   path: string,
-  asset: Asset,
+  asset: OrientedPhotoAsset,
   fields: Record<string, string>,
   resultKey: string,
   progress: (value: number) => void,
@@ -22,6 +21,7 @@ export async function privatePhotoUpload<T>(
     name: normalized.fileName || 'photo.jpg',
   } as unknown as Blob);
   Object.entries(fields).forEach(([key, value]) => form.append(key, value));
+  if (asset.rotation) form.append('rotation', String(asset.rotation));
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${API_BASE_URL}${path}`);

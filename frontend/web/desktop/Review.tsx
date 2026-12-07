@@ -6,6 +6,7 @@ import {
   getGuided,
   guidedAction,
   guidedPhotoUrl,
+  type Photo,
   type GuidedInspection,
 } from '../../src/services/guidedInspectionService';
 import {
@@ -21,6 +22,24 @@ import {
   useAction,
   useResource,
 } from './ui';
+
+function matchingBaselinePhoto(record: GuidedInspection, photo?: Photo) {
+  return photo && record.baseline_photos.find(
+    item => item.step_id === photo.step_id && item.slot === photo.slot,
+  );
+}
+
+export function baselineEvidenceUrl(
+  record: GuidedInspection,
+  photo?: Photo,
+  comparison?: Pick<GuidedInspection['comparisons'][number], 'id' | 'baseline_photo_id'>,
+) {
+  if (comparison?.baseline_photo_id) {
+    return comparisonPhotoUrl(record.id, comparison.baseline_photo_id, comparison.id);
+  }
+  const baseline = matchingBaselinePhoto(record, photo);
+  return baseline ? guidedPhotoUrl(record.id, baseline.id, true) : undefined;
+}
 
 export function Review({
   id,
@@ -181,9 +200,7 @@ function Comparison({
   const comparison = record.comparisons.find(
     item => item.photo_id === photo?.id,
   );
-  const baseline = record.baseline_photos.find(
-    item => item.step_id === step?.id && item.slot === photo?.slot,
-  );
+  const baseline = matchingBaselinePhoto(record, photo);
   const findings = comparison?.result?.findings || [];
   const finding = findings[findingIndex];
   const decisions = comparison?.finding_decisions;
@@ -196,11 +213,7 @@ function Comparison({
     record.photos.length > 0;
   const canCompare =
     record.status === 'submitted' && photo && baseline && !comparison;
-  const baselineUrl = comparison?.baseline_photo_id
-    ? comparisonPhotoUrl(record.id, comparison.baseline_photo_id, comparison.id)
-    : baseline
-    ? guidedPhotoUrl(record.id, baseline.id, true)
-    : undefined;
+  const baselineUrl = baselineEvidenceUrl(record, photo, comparison);
   const currentUrl = comparison?.current_photo_id
     ? comparisonPhotoUrl(record.id, comparison.current_photo_id, comparison.id)
     : photo

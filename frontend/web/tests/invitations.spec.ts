@@ -26,7 +26,7 @@ test(`official email-link authentication and deliberate tenant acceptance${retry
     await route.fulfill({json:route.request().url().includes('lookup') ? {users:[{localId:uid,email,emailVerified:true,providerUserInfo:[{providerId:'password',email}]}]} : {localId:uid,email,idToken,refreshToken:'synthetic-refresh',expiresIn:'3600',isNewUser:true}});
   });
   await page.route('https://securetoken.googleapis.com/**', async route => route.fulfill({json:{access_token:idToken,id_token:idToken,refresh_token:'synthetic-refresh',expires_in:'3600',user_id:uid,project_id:'leaseguard-9141a'}}));
-  await page.route('https://leaseguard-api-dyrb.onrender.com/api/**',async route => {
+  await page.route('**/api/**',async route => {
     const path=new URL(route.request().url()).pathname;
     const request=route.request();
     expect(request.headers().cookie).toBeUndefined();
@@ -71,7 +71,7 @@ test(`official email-link authentication and deliberate tenant acceptance${retry
 test('preflight refusal does not consume the Firebase email link',async ({page}) => {
   let signIns=0;
   await page.route('https://identitytoolkit.googleapis.com/**',async route=>{signIns++;await route.abort();});
-  await page.route('https://leaseguard-api-dyrb.onrender.com/api/auth/invitation/preflight/',async route=>route.fulfill({status:409,json:{detail:'Verify your existing account using your current sign-in method first.'}}));
+  await page.route('**/api/auth/invitation/preflight/',async route=>route.fulfill({status:409,json:{detail:'Verify your existing account using your current sign-in method first.'}}));
   await page.goto(link);
   await page.getByLabel('Invited email').fill(email);
   await page.getByRole('button',{name:'Verify invitation email',exact:true}).click();
@@ -87,7 +87,7 @@ test('an existing landlord session requires deliberate account choice before ema
     if(route.request().url().includes('signInWithEmailLink')) emailLinkCalls++;
     await route.fulfill({json:route.request().url().includes('lookup')?{users:[{localId:ownerUid,email:ownerEmail,emailVerified:true,providerUserInfo:[{providerId:'password',email:ownerEmail}]}]}:{localId:ownerUid,email:ownerEmail,idToken:ownerToken,refreshToken:'synthetic-refresh',expiresIn:'3600'}});
   });
-  await page.route('https://leaseguard-api-dyrb.onrender.com/api/**',async route=>{
+  await page.route('**/api/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     await route.fulfill({json:path.startsWith('/api/auth/')?{user:{id:'bbbbbbbbbbbbbbbbbbbbbbbb',email:ownerEmail,name:'Synthetic owner',role:'landlord'}}:{consented:true,properties:[],activity:[]}});
   });
@@ -131,7 +131,7 @@ test('verifying a new account keeps the desktop registration state and opens rol
     access_token: idToken, id_token: idToken, refresh_token: 'synthetic-refresh',
     expires_in: '3600', user_id: uid, project_id: 'leaseguard-9141a',
   } }));
-  await page.route('https://leaseguard-api-dyrb.onrender.com/api/**', async route => {
+  await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/auth/firebase/session/' && !emailVerified) {
       await route.fulfill({ status: 401, json: { detail: 'Email verification required.' } });

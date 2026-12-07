@@ -1,10 +1,12 @@
 import { useCallback, useState } from 'react';
+import type { Asset } from 'react-native-image-picker';
+import PhotoReview from '../../src/components/PhotoReview';
 import {
   approveBaseline,
-  discardBaselineDraft,
   approvedBaselinePhotoUrl,
   baselinePhotoUrl,
   createBaseline,
+  discardBaselineDraft,
   getApprovedBaseline,
   getBaselineDraft,
   getBaselines,
@@ -15,6 +17,7 @@ import {
 import {
   createTemplate,
   getAssignmentOptions,
+  type Step,
 } from '../../src/services/guidedInspectionService';
 import { launchCamera, launchImageLibrary } from '../imagePicker';
 import { Evidence } from './Review';
@@ -92,7 +95,8 @@ function BaselineUnit({
   const [index, setIndex] = useState(0);
   const [review, setReview] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [discarding, setDiscarding] = useState<string>();
+  const [discarding, setDiscarding] = useState<BaselineDraft>();
+  const [candidate, setCandidate] = useState<Asset>();
   const [template, setTemplate] = useState('');
   const slots =
     draft?.steps.flatMap(step =>
@@ -121,12 +125,6 @@ function BaselineUnit({
       setReview(false);
       history.refresh();
     }, 'Baseline approved.');
-  const discard = (id: string) =>
-    action.run(async () => {
-      await discardBaselineDraft(id);
-      if (draft?.id === id) setDraft(undefined);
-      history.refresh();
-    }, 'Draft discarded.');
   const capture = (camera: boolean) =>
     action.run(async () => {
       if (!draft || !current) return;
@@ -137,7 +135,11 @@ function BaselineUnit({
       if (result.errorCode)
         throw new Error(result.errorMessage || 'Unable to load a photo.');
       const asset = result.assets?.[0];
-      if (!asset) return;
+      if (asset) setCandidate(asset);
+    });
+  const savePhoto = (asset: Asset) =>
+    action.run(async () => {
+      if (!draft || !current) return;
       const next = await uploadBaseline(
         draft,
         current.id,
@@ -146,6 +148,7 @@ function BaselineUnit({
         () => {},
       );
       setDraft(next);
+      setCandidate(undefined);
       const missing = slots.findIndex(
         step =>
           !next.photos.some(
@@ -169,29 +172,25 @@ function BaselineUnit({
                 {history.value.drafts
                   .filter(item => item.status === 'draft')
                   .map(item => (
-                    <Button
-                      key={item.id}
-                      disabled={action.busy}
-                      onClick={() =>
-                        action.run(async () =>
-                          loadDraft(await getBaselineDraft(item.id)),
-                        )
-                      }
-                    >
-                      Resume draft · {item.progress}/{item.required}
-                    </Button>
-                  ))}
-                {history.value.drafts
-                  .filter(item => item.status === 'draft')
-                  .map(item => (
-                    <Button
-                      key={'discard:' + item.id}
-                      danger
-                      disabled={action.busy}
-                      onClick={() => setDiscarding(item.id)}
-                    >
-                      Discard draft · {item.progress}/{item.required}
-                    </Button>
+                    <div className="dw-actions" key={item.id}>
+                      <Button
+                        disabled={action.busy}
+                        onClick={() =>
+                          action.run(async () =>
+                            loadDraft(await getBaselineDraft(item.id)),
+                          )
+                        }
+                      >
+                        Resume draft · {item.progress}/{item.required}
+                      </Button>
+                      <Button
+                        danger
+                        disabled={action.busy}
+                        onClick={() => setDiscarding(item)}
+                      >
+                        Discard draft · {item.progress}/{item.required}
+                      </Button>
+                    </div>
                   ))}
               </div>
               <div className="dw-actions">
@@ -222,35 +221,34 @@ function BaselineUnit({
                   disabled={action.busy}
                   onClick={() =>
                     action.run(async () => {
-                      const selected = options.units.find(
-                        item => item.id === unit,
+                      const selected = options.units.find(item => item.id === unit);
+                      const steps = selected?.configured_steps ?? options.default_steps;
+                      const layout = (items: Step[]) => JSON.stringify(
+                        items.map(({ id, room, instructions, count }) =>
+                          [id, room.trim(), instructions.trim(), count],
+                        ),
                       );
-                      const steps =
-                        selected?.configured_steps ?? options.default_steps;
-                      const shape = (list: { room: string; count: number }[]) =>
-                        JSON.stringify(list.map(s => [s.room.trim(), s.count]));
-                      const match = options.templates.find(
-                        item => shape(item.steps) === shape(steps),
+                      const currentLayout = layout(steps);
+                      const existing = options.templates.find(
+                        item => layout(item.steps) === currentLayout,
                       );
-                      let id = match?.id;
-                      if (!id) {
-                        const taken = new Set(
-                          options.templates.map(item =>
-                            item.name.toLowerCase(),
-                          ),
-                        );
+                      let templateId = existing?.id;
+                      if (!templateId) {
+                        const taken = new Set(options.templates.map(
+                          item => item.name.toLowerCase(),
+                        ));
                         const base = `${selected?.label ?? 'Unit'} areas`;
                         let name = base;
                         for (let n = 2; taken.has(name.toLowerCase()); n++)
                           name = `${base} (${n})`;
-                        id = (await createTemplate(name, steps)).id;
+                        templateId = (await createTemplate(name, steps)).id;
                         refreshOptions();
                       }
-                      loadDraft(await createBaseline(unit, id));
+                      loadDraft(await createBaseline(unit, templateId));
                     })
                   }
                 >
-                  Use this unit's current areas
+                  Use this unit’s current areas
                 </Button>
               </div>
             </Section>
@@ -262,12 +260,8 @@ function BaselineUnit({
                   {draft.progress} of {draft.required} photos saved
                 </p>
                 {editable && (
-                  <Button
-                    danger
-                    disabled={action.busy}
-                    onClick={() => setDiscarding(draft.id)}
-                  >
-                    Discard draft
+                  <Button danger disabled={action.busy} onClick={() => setDiscarding(draft)}>
+                    Discard Draft
                   </Button>
                 )}
                 <div className="dw-stack-tight">
@@ -377,20 +371,6 @@ function BaselineUnit({
           ))}
         </div>
       )}
-      {discarding && (
-        <Confirm
-          title="Discard this baseline draft?"
-          message="Its photos won't be used. The approved baseline, if there is one, stays in use."
-          action="Discard draft"
-          danger
-          onCancel={() => setDiscarding(undefined)}
-          onConfirm={() => {
-            const id = discarding;
-            setDiscarding(undefined);
-            discard(id);
-          }}
-        />
-      )}
       {confirming && (
         <Confirm
           title="Supersede the approved baseline?"
@@ -400,6 +380,37 @@ function BaselineUnit({
           onConfirm={() => {
             setConfirming(false);
             approve();
+          }}
+        />
+      )}
+      {candidate && draft && (
+        <PhotoReview asset={candidate}
+          remaining={draft.required - draft.progress}
+          step={current?.room}
+          onDiscard={() => setCandidate(undefined)}
+          onAccept={savePhoto}
+          saving={action.busy}
+          error={action.error}
+        />
+      )}
+      {discarding && (
+        <Confirm
+          title="Discard baseline draft?"
+          message="This draft will be removed. Approved baselines stay in history."
+          action="Discard Draft"
+          danger
+          onCancel={() => setDiscarding(undefined)}
+          onConfirm={() => {
+            const target = discarding;
+            setDiscarding(undefined);
+            action.run(async () => {
+              await discardBaselineDraft(target);
+              if (draft?.id === target.id) {
+                setDraft(undefined);
+                chooseSlot(0);
+              }
+              history.refresh();
+            }, 'Draft discarded.');
           }}
         />
       )}

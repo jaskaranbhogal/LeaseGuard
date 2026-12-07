@@ -257,7 +257,7 @@ def finalize(record, actor, observations, shared_notes, review_complete):
     now = timezone.now()
     audit = store.audit(record, 'report-finalized' if record['status'] == 'reviewed' else 'review-completed',
                         job['actor'], observations=job['observations'], shared_notes=job['shared_notes'],
-                        reviewer=job['reviewer'])
+                        reviewer=job['reviewer'], baseline_id=job['baseline_id'])
     data = dict(status='reviewed', reviewed_at=record.get('reviewed_at') or now,
                 updated_at=now, history=audit)
     try:

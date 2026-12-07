@@ -851,6 +851,18 @@ body,
   }
 }
 
+.dw-account-shell[data-page='/'] .dw-account-main {
+  min-height: auto;
+  padding-block: clamp(20px, 5dvh, 42px);
+}
+
+/* Let the sign-in route size the account shell instead of floating above it. */
+.dw-account-shell[data-page='/'] .dw-account-main div:has([data-testid='web-login-content']) {
+  position: relative;
+  inset: auto;
+  flex: none;
+}
+
 .dw-account-shell[data-page='/invite/accept'] .dw-account-main {
   width: min(calc(100% - 32px), 760px);
 }
@@ -1099,7 +1111,7 @@ html[data-theme='dark'] .dw-sidebar a:not(:hover):not([aria-current='page']) { c
   #root:has(.dw-account-shell) {
     height: auto;
   }
-  .dw-account-main div:has([data-testid='web-screen-content']) {
+  .dw-account-shell:not([data-page='/']) .dw-account-main div:has([data-testid='web-screen-content']) {
     position: relative !important;
     flex: none !important;
     overflow: visible !important;

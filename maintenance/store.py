@@ -46,20 +46,6 @@ def editable(record):
         raise Conflict('Submitted requests cannot be edited.')
 
 
-def discard(record, actor):
-    # Media stays under the normal 90-day retention cleanup.
-    entry = dict(action='draft-discarded', actor=actor, at=timezone.now().isoformat())
-    result = collection().find_one_and_update(
-        {'_id': record['_id'], 'revision': record['revision'], 'status': 'draft'},
-        {'$set': {'status': 'discarded', 'updated_at': timezone.now()},
-         '$push': {'history': entry}, '$inc': {'revision': 1}},
-        return_document=ReturnDocument.AFTER,
-    )
-    if result is None:
-        raise Conflict('Request changed. Refresh and try again.')
-    return result
-
-
 def upload(record, data):
     editable(record)
     digest = hashlib.sha256(data).hexdigest()
@@ -145,3 +131,21 @@ def submit(record, actor):
     now = timezone.now()
     return change(record, {'status': 'submitted', 'submitted_at': now,
                           'history': record['history'] + [{'status': 'submitted', 'at': now.isoformat(), 'actor': actor}]})
+
+
+def discard(record, actor):
+    if record['status'] == 'discarded':
+        return
+    if record['status'] != 'draft':
+        raise Conflict('Only drafts can be discarded.')
+    now = timezone.now().isoformat()
+    if any(p['state'] == 'uploading' and p['lease_until'] > now for p in record['photos']):
+        raise Conflict('Wait for the upload to finish before discarding this draft.')
+    values = {
+        'status': 'discarded',
+        'history': record['history'] + [{'status': 'discarded', 'at': now, 'actor': actor}],
+    }
+    if any(event.get('action') == 'inspection-follow-up' for event in record['history']):
+        # A later explicit follow-up creates a new draft from the same finding.
+        values['creation_key'] = f"discarded:{record['public_id']}"
+    change(record, values)

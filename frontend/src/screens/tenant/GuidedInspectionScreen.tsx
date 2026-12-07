@@ -60,6 +60,7 @@ export default function GuidedInspectionScreen({
   const [retryAsset, setRetryAsset] = useState<Asset>();
   const [busy, setBusy] = useState(false);
   const [retaking, setRetaking] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const refresh = useCallback(async () => {
@@ -90,6 +91,7 @@ export default function GuidedInspectionScreen({
   );
   const editable =
     record && ['assigned', 'draft', 'retake'].includes(record.status);
+  const canDiscard = record?.inspection_type === 'move-in' && record.status === 'draft';
   const complete = !!record && record.progress === record.required;
   const typeTitle = record
     ? TYPE_TITLES[record.inspection_type] || 'Photo inspection'
@@ -166,6 +168,21 @@ export default function GuidedInspectionScreen({
       setBusy(false);
     }
   }
+  async function discardDraft() {
+    if (!record || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      setRecord(await guidedAction(record, 'discard-draft'));
+      goTo(0);
+      setRetaking(false);
+      setConfirmDiscard(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   function goTo(next: number) {
     setIndex(next);
     setRetryAsset(undefined);
@@ -225,6 +242,36 @@ export default function GuidedInspectionScreen({
                     <Text style={styles.stepLink}>Refresh</Text>
                   </Pressable>
                 </View>
+
+                {canDiscard && (
+                  confirmDiscard ? (
+                    <View style={layout.notice}>
+                      <Text style={styles.tipTitle}>Discard move-in draft?</Text>
+                      <Text style={styles.summaryText}>
+                        This clears your saved progress so you can start the assigned inspection again.
+                      </Text>
+                      <ActionButton
+                        title="Keep Draft"
+                        variant="secondary"
+                        disabled={busy}
+                        onPress={() => setConfirmDiscard(false)}
+                      />
+                      <ActionButton
+                        title="Discard Draft"
+                        variant="secondary"
+                        disabled={busy}
+                        onPress={discardDraft}
+                      />
+                    </View>
+                  ) : (
+                    <ActionButton
+                      title="Discard Draft"
+                      variant="secondary"
+                      disabled={busy}
+                      onPress={() => setConfirmDiscard(true)}
+                    />
+                  )
+                )}
 
                 {record.history
                   .filter(h => h.reason)
@@ -550,7 +597,7 @@ export default function GuidedInspectionScreen({
         )}
         onDiscard={() => setAsset(undefined)}
         withNote
-        onAccept={note => accept(asset, note)}
+        onAccept={accept}
       />
     </SafeAreaView>
   );

@@ -31,6 +31,7 @@ import {
   approveBaseline,
   baselinePhotoUrl,
   createBaseline,
+  discardBaselineDraft,
   getBaselineDraft,
   getBaselines,
   uploadBaseline,
@@ -279,6 +280,24 @@ export default function MoveInBaselineScreen({
             style={layout.card}
           >
             <ProgressBar value={draft.progress / draft.required} />
+            {draft.status === 'draft' && (
+              <Button title="Discard Draft" disabled={busy}
+                onPress={() => Alert.alert('Discard baseline draft?',
+                  'This draft will be removed. Approved baselines stay in history.', [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Discard Draft', style: 'destructive', onPress: () => {
+                      run(async () => {
+                        await discardBaselineDraft(draft);
+                        setDraft(undefined);
+                        setAsset(undefined);
+                        setRetryAsset(undefined);
+                        setReview(false);
+                        setHistory(await getBaselines(unit));
+                      });
+                    } },
+                  ])}
+              />
+            )}
             <Text style={layout.body}>
               {draft.status} · {draft.progress}/{draft.required} photos securely
               saved
@@ -476,7 +495,7 @@ export default function MoveInBaselineScreen({
         asset={asset}
         remaining={Math.max(0, (draft?.required || 0) - (draft?.progress || 0))}
         onDiscard={() => setAsset(undefined)}
-        onAccept={() => accept(asset)}
+        onAccept={accept}
       />
     </SafeAreaView>
   );

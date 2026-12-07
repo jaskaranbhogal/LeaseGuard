@@ -1,4 +1,5 @@
 import type { Asset } from 'react-native-image-picker';
+import type { OrientedPhotoAsset } from './photoAsset';
 import { ApiError, authorizedFetch } from './api.web';
 export async function assetBlob(asset: Asset): Promise<Blob> {
   if (!asset.uri || !/^(blob:|data:image\/)/.test(asset.uri))
@@ -27,7 +28,7 @@ export async function assetBlob(asset: Asset): Promise<Blob> {
 }
 export async function privatePhotoUpload<T>(
   path: string,
-  asset: Asset,
+  asset: OrientedPhotoAsset,
   fields: Record<string, string>,
   resultKey: string,
   progress: (value: number) => void,
@@ -35,6 +36,7 @@ export async function privatePhotoUpload<T>(
   const form = new FormData();
   form.append('photo', await assetBlob(asset), asset.fileName || 'photo.jpg');
   Object.entries(fields).forEach(([k, v]) => form.append(k, v));
+  if (asset.rotation) form.append('rotation', String(asset.rotation));
   const response = await authorizedFetch(path, {
     method: 'POST',
     body: form,
