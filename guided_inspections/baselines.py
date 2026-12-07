@@ -24,7 +24,8 @@ def draft_for(request, draft_id):
     if role(request) != 'landlord' or not re.fullmatch(r'[a-f0-9]{32}', draft_id):
         return None
     return store.collection(LandlordBaselineDraft).find_one({
-        'public_id': draft_id, 'unit_id': {'$in': list(units(request).values_list('pk', flat=True))}})
+        'public_id': draft_id, 'status': {'$ne': 'discarded'},
+        'unit_id': {'$in': list(units(request).values_list('pk', flat=True))}})
 
 
 def serialize(record):
@@ -61,7 +62,7 @@ def unit_baselines(request, unit_id):
         if obj.template_id != template.pk:
             raise Conflict('Resume the existing draft using its saved template.')
         return JsonResponse({'draft': serialize(draft_for(request, obj.public_id))})
-    drafts = list(store.collection(LandlordBaselineDraft).find({'unit_id': unit.pk, 'history.action': {'$ne': 'baseline-approved'}}).sort('_id', -1).limit(20))
+    drafts = list(store.collection(LandlordBaselineDraft).find({'unit_id': unit.pk, 'status': {'$ne': 'discarded'}, 'history.action': {'$ne': 'baseline-approved'}}).sort('_id', -1).limit(20))
     versions = [dict(id=b['id'], source=b.get('source', 'tenant'),
                      status='approved' if b['id'] == active_id else 'superseded',
                      approved_at=b['approved_at'], approved_by=b['approved_by'],
@@ -71,11 +72,23 @@ def unit_baselines(request, unit_id):
                              drafts=[serialize(d) for d in drafts], versions=versions))
 
 
-@endpoint(['GET', 'POST'])
+@endpoint(['GET', 'POST', 'DELETE'])
 def draft(request, draft_id):
     record = draft_for(request, draft_id)
     if not record:
         return missing()
+    if request.method == 'DELETE':
+        if record['status'] != 'draft' or any(e['action'] == 'baseline-approved' for e in record['history']):
+            raise Conflict('Only unapproved drafts can be discarded.')
+        entry = dict(action='baseline-draft-discarded', actor=str(request.user.pk), at=timezone.now().isoformat())
+        # Release the per-unit creation key so a fresh draft can be started.
+        key = hashlib.sha256(f"discarded:{record['public_id']}".encode()).hexdigest()
+        done = store.collection(LandlordBaselineDraft).update_one(
+            {'_id': record['_id'], 'revision': record['revision'], 'status': 'draft'},
+            {'$set': {'status': 'discarded', 'creation_key': key}, '$push': {'history': entry}, '$inc': {'revision': 1}})
+        if not done.modified_count:
+            raise Conflict('This draft changed. Reload and try again.')
+        return JsonResponse({'discarded': True})
     if request.method == 'POST':
         data = body(request)
         # Retry after a lost response must return the published version even with

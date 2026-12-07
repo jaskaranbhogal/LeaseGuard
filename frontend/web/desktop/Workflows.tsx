@@ -13,6 +13,7 @@ import {
   type AssignmentOptions,
 } from '../../src/services/guidedInspectionService';
 import {
+  discardMaintenanceDraft,
   getMaintenance,
   listMaintenance,
   maintenancePhotoUrl,
@@ -638,6 +639,8 @@ function TemplateForm({
 
 export function Maintenance({ role }: { role: Role }) {
   const items = usePages(maintenancePage);
+  const discard = useAction();
+  const [discarding, setDiscarding] = useState<string>();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
   const [urgency, setUrgency] = useState('');
@@ -695,6 +698,7 @@ export function Maintenance({ role }: { role: Role }) {
           </select>
         </div>
         <LoadState {...items} />
+        <Feedback error={discard.error} notice={discard.notice} />
         {items.value && (
           <Table
             headers={[
@@ -734,6 +738,18 @@ export function Maintenance({ role }: { role: Role }) {
                       ? 'Continue draft'
                       : 'View request'}
                   </Link>
+                  {item.status === 'draft' && (
+                    <>
+                      {' · '}
+                      <Button
+                        danger
+                        disabled={discard.busy}
+                        onClick={() => setDiscarding(item.id)}
+                      >
+                        Discard
+                      </Button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
@@ -748,6 +764,23 @@ export function Maintenance({ role }: { role: Role }) {
           </div>
         )}
       </div>
+      {discarding && (
+        <Confirm
+          title="Discard this draft?"
+          message="The request and its photos won't be sent to your landlord."
+          action="Discard draft"
+          danger
+          onCancel={() => setDiscarding(undefined)}
+          onConfirm={() => {
+            const id = discarding;
+            setDiscarding(undefined);
+            discard.run(async () => {
+              await discardMaintenanceDraft(id);
+              items.refresh();
+            }, 'Draft discarded.');
+          }}
+        />
+      )}
     </>
   );
 }

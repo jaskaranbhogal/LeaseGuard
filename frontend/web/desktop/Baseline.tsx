@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import {
   approveBaseline,
+  discardBaselineDraft,
   approvedBaselinePhotoUrl,
   baselinePhotoUrl,
   createBaseline,
@@ -91,6 +92,7 @@ function BaselineUnit({
   const [index, setIndex] = useState(0);
   const [review, setReview] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [discarding, setDiscarding] = useState<string>();
   const [template, setTemplate] = useState('');
   const slots =
     draft?.steps.flatMap(step =>
@@ -119,6 +121,12 @@ function BaselineUnit({
       setReview(false);
       history.refresh();
     }, 'Baseline approved.');
+  const discard = (id: string) =>
+    action.run(async () => {
+      await discardBaselineDraft(id);
+      if (draft?.id === id) setDraft(undefined);
+      history.refresh();
+    }, 'Draft discarded.');
   const capture = (camera: boolean) =>
     action.run(async () => {
       if (!draft || !current) return;
@@ -173,6 +181,18 @@ function BaselineUnit({
                       Resume draft · {item.progress}/{item.required}
                     </Button>
                   ))}
+                {history.value.drafts
+                  .filter(item => item.status === 'draft')
+                  .map(item => (
+                    <Button
+                      key={'discard:' + item.id}
+                      danger
+                      disabled={action.busy}
+                      onClick={() => setDiscarding(item.id)}
+                    >
+                      Discard draft · {item.progress}/{item.required}
+                    </Button>
+                  ))}
               </div>
               <div className="dw-actions">
                 <select
@@ -202,19 +222,35 @@ function BaselineUnit({
                   disabled={action.busy}
                   onClick={() =>
                     action.run(async () => {
-                      const steps =
-                        options.units.find(item => item.id === unit)
-                          ?.configured_steps ?? options.default_steps;
-                      const created = await createTemplate(
-                        'Move-in baseline layout',
-                        steps,
+                      const selected = options.units.find(
+                        item => item.id === unit,
                       );
-                      loadDraft(await createBaseline(unit, created.id));
-                      refreshOptions();
+                      const steps =
+                        selected?.configured_steps ?? options.default_steps;
+                      const shape = (list: { room: string; count: number }[]) =>
+                        JSON.stringify(list.map(s => [s.room.trim(), s.count]));
+                      const match = options.templates.find(
+                        item => shape(item.steps) === shape(steps),
+                      );
+                      let id = match?.id;
+                      if (!id) {
+                        const taken = new Set(
+                          options.templates.map(item =>
+                            item.name.toLowerCase(),
+                          ),
+                        );
+                        const base = `${selected?.label ?? 'Unit'} areas`;
+                        let name = base;
+                        for (let n = 2; taken.has(name.toLowerCase()); n++)
+                          name = `${base} (${n})`;
+                        id = (await createTemplate(name, steps)).id;
+                        refreshOptions();
+                      }
+                      loadDraft(await createBaseline(unit, id));
                     })
                   }
                 >
-                  Use standard layout
+                  Use this unit's current areas
                 </Button>
               </div>
             </Section>
@@ -225,6 +261,15 @@ function BaselineUnit({
                 <p>
                   {draft.progress} of {draft.required} photos saved
                 </p>
+                {editable && (
+                  <Button
+                    danger
+                    disabled={action.busy}
+                    onClick={() => setDiscarding(draft.id)}
+                  >
+                    Discard draft
+                  </Button>
+                )}
                 <div className="dw-stack-tight">
                   {slots.map((step, i) => (
                     <Button
@@ -331,6 +376,20 @@ function BaselineUnit({
             </Section>
           ))}
         </div>
+      )}
+      {discarding && (
+        <Confirm
+          title="Discard this baseline draft?"
+          message="Its photos won't be used. The approved baseline, if there is one, stays in use."
+          action="Discard draft"
+          danger
+          onCancel={() => setDiscarding(undefined)}
+          onConfirm={() => {
+            const id = discarding;
+            setDiscarding(undefined);
+            discard(id);
+          }}
+        />
       )}
       {confirming && (
         <Confirm

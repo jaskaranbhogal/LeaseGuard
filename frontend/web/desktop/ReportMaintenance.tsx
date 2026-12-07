@@ -6,6 +6,7 @@ import { launchCamera, launchImageLibrary } from '../imagePicker';
 import { Evidence } from './Review';
 import {
   Button,
+  Confirm,
   Feedback,
   Link,
   LoadState,
@@ -53,6 +54,7 @@ function ReportForm({
   const [queue, setQueue] = useState<Asset[]>([]);
   const [retry, setRetry] = useState<Asset>();
   const [review, setReview] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const creationKey = useRef(crypto.randomUUID());
   const action = useAction();
   const valid = Boolean(unit && area.trim() && description.trim());
@@ -253,6 +255,15 @@ function ReportForm({
           <Link button href="/tenant/maintenance">
             Cancel
           </Link>
+          {draft?.status === 'draft' && (
+            <Button
+              danger
+              disabled={action.busy}
+              onClick={() => setDiscarding(true)}
+            >
+              Discard draft
+            </Button>
+          )}
           {review && (
             <Button disabled={action.busy} onClick={() => setReview(false)}>
               Edit request
@@ -290,6 +301,22 @@ function ReportForm({
           </Section>
         )}
       </aside>
+      {discarding && draft && (
+        <Confirm
+          title="Discard this draft?"
+          message="The request and its photos won't be sent to your landlord."
+          action="Discard draft"
+          danger
+          onCancel={() => setDiscarding(false)}
+          onConfirm={() => {
+            setDiscarding(false);
+            action.run(async () => {
+              await maintenance.discardMaintenanceDraft(draft.id);
+              window.location.assign('/tenant/maintenance');
+            });
+          }}
+        />
+      )}
       {!!queue.length && !retry && (
         <PhotoReview
           key={queue[0].uri}

@@ -67,6 +67,7 @@ def scope(request):
     query = {'unit_id': {'$in': list(units(request).values_list('pk', flat=True))}}
     if role(request) == 'tenant':
         query['tenant_id'] = request.user.pk
+        query['status'] = {'$ne': 'discarded'}
     else:
         query['status'] = {'$in': ['submitted', 'in-review', 'in-progress', 'resolved']}
     return query
@@ -169,11 +170,18 @@ def requests(request):
     return JsonResponse({'request': serialize(record)}, status=200)
 
 
-@endpoint(['GET', 'PATCH'])
+@endpoint(['GET', 'PATCH', 'DELETE'])
 def detail(request, request_id):
     record = record_for(request, request_id)
     if not record:
         return missing()
+    if request.method == 'DELETE':
+        if role(request) != 'tenant':
+            return JsonResponse({'detail': 'Tenant access required.'}, status=403)
+        if record['status'] != 'draft':
+            raise store.Conflict('Submitted requests cannot be discarded.')
+        record = store.discard(record, str(request.user.pk))
+        return JsonResponse({'discarded': True})
     if request.method == 'PATCH':
         if role(request) != 'tenant':
             return JsonResponse({'detail': 'Tenant access required.'}, status=403)

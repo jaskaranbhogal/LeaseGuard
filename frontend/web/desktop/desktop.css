@@ -734,20 +734,15 @@ body,
   padding-block: 42px;
   display: flex;
   flex-direction: column;
-  min-height: 680px;
+  min-height: 760px;
   justify-content: center;
 }
 .dw-account-shell[data-page='/register'] .dw-account-main {
-  min-height: 720px;
+  min-height: 800px;
 }
 .dw-account-shell[data-page='role'] .dw-account-main,
 .dw-account-shell[data-page='/privacy-policy'] .dw-account-main {
   width: min(calc(100% - 32px), 760px);
-}
-.dw-account-main div:has([data-testid='web-screen-content']) {
-  position: relative !important;
-  flex: none !important;
-  overflow: visible !important;
 }
 .dw-account-main [data-testid='web-screen-content'] {
   padding: 0;
@@ -1103,6 +1098,11 @@ html[data-theme='dark'] .dw-sidebar a:not(:hover):not([aria-current='page']) { c
 @media (max-width: 600px) {
   #root:has(.dw-account-shell) {
     height: auto;
+  }
+  .dw-account-main div:has([data-testid='web-screen-content']) {
+    position: relative !important;
+    flex: none !important;
+    overflow: visible !important;
   }
   .dw-account-shell {
     flex: 1 0 auto;

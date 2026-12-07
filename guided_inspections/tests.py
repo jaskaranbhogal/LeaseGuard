@@ -490,6 +490,19 @@ class GuidedTests(TransactionTestCase):
     def approve_draft(self, draft, **extra):
         return self.post(f"baseline-drafts/{draft['id']}/", dict(revision=draft['revision'], **extra))
 
+    def test_landlord_can_discard_baseline_draft_and_start_again(self):
+        draft = self.baseline_draft()
+        url = self.base + f"baseline-drafts/{draft['id']}/"
+        self.assertEqual(self.client.delete(url).status_code, 200)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        history = self.client.get(self.base + f'units/{self.unit.pk}/baselines/').json()
+        self.assertEqual(history['drafts'], [])
+        fresh = self.baseline_draft()
+        self.assertNotEqual(fresh['id'], draft['id'])
+        fresh = self.fill_baseline(fresh)
+        self.assertEqual(self.approve_draft(fresh).status_code, 200)
+        self.assertEqual(self.client.delete(self.base + f"baseline-drafts/{fresh['id']}/").status_code, 409)
+
     def test_landlord_baseline_without_tenant_and_future_matching(self):
         # No tenant assignment is needed to create, capture, resume or approve.
         UnitAssignment.objects.all().delete()

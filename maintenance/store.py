@@ -46,6 +46,20 @@ def editable(record):
         raise Conflict('Submitted requests cannot be edited.')
 
 
+def discard(record, actor):
+    # Media stays under the normal 90-day retention cleanup.
+    entry = dict(action='draft-discarded', actor=actor, at=timezone.now().isoformat())
+    result = collection().find_one_and_update(
+        {'_id': record['_id'], 'revision': record['revision'], 'status': 'draft'},
+        {'$set': {'status': 'discarded', 'updated_at': timezone.now()},
+         '$push': {'history': entry}, '$inc': {'revision': 1}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if result is None:
+        raise Conflict('Request changed. Refresh and try again.')
+    return result
+
+
 def upload(record, data):
     editable(record)
     digest = hashlib.sha256(data).hexdigest()

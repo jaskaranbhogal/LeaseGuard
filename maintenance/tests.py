@@ -70,6 +70,21 @@ class MaintenanceTests(TransactionTestCase):
             response = self.add(number)
             self.assertEqual(response.status_code, 200, response.content)
 
+    def test_tenant_can_discard_draft_but_not_submitted_request(self):
+        self.add_count(1)
+        self.client.force_login(self.landlord)
+        self.assertEqual(self.client.delete(self.url).status_code, 404)
+        self.client.force_login(self.tenant)
+        self.assertEqual(self.client.delete(self.url).status_code, 200)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertNotIn(self.draft['id'], [r['id'] for r in self.client.get(self.base).json()['requests']])
+        record = self.create('test_creation_key_0002')
+        url = f"{self.base}{record['id']}/"
+        self.url = url
+        self.add_count(5)
+        self.assertEqual(self.post(url + 'submit/').status_code, 200)
+        self.assertEqual(self.client.delete(url).status_code, 409)
+
     def test_submitted_maintenance_alert_is_deduplicated_private_and_linked(self):
         from guided_inspections.models import InspectionNotification
         self.add_count(5)
