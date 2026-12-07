@@ -744,6 +744,11 @@ body,
 .dw-account-shell[data-page='/privacy-policy'] .dw-account-main {
   width: min(calc(100% - 32px), 760px);
 }
+.dw-account-main div:has([data-testid='web-screen-content']) {
+  position: relative !important;
+  flex: none !important;
+  overflow: visible !important;
+}
 .dw-account-main [data-testid='web-screen-content'] {
   padding: 0;
   max-width: none;
@@ -1093,4 +1098,18 @@ html[data-theme='dark'] .dw-sidebar a:not(:hover):not([aria-current='page']) { c
 
 @media (min-width: 900px) {
   .dw-baseline-layout { grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr); }
+}
+
+@media (max-width: 600px) {
+  #root:has(.dw-account-shell) {
+    height: auto;
+  }
+  .dw-account-shell {
+    flex: 1 0 auto;
+  }
+  body:has(.dw-account-shell) .pwa-install {
+    position: static;
+    width: fit-content;
+    margin: 0 auto 16px;
+  }
 }

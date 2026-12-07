@@ -558,6 +558,11 @@ export function Report({ role, id }: { role: Role; id: string }) {
                     const comparison = record.comparisons.find(
                       item => item.photo_id === photo.id,
                     );
+                    const baseline = record.baseline_photos.find(
+                      item =>
+                        item.step_id === photo.step_id &&
+                        item.slot === photo.slot,
+                    );
                     return (
                       <div key={photo.id} className="dw-halves">
                         <Evidence
@@ -569,6 +574,8 @@ export function Report({ role, id }: { role: Role; id: string }) {
                                   comparison.baseline_photo_id,
                                   comparison.id,
                                 )
+                              : baseline
+                              ? guidedPhotoUrl(id, baseline.id, true)
                               : undefined
                           }
                         />
