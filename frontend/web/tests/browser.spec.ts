@@ -1619,6 +1619,44 @@ test('opening a notification persists read status and clears the badge', async (
 });
 
 for (const role of ['landlord', 'tenant'] as const) {
+  test(`desktop ${role} links and browser history reuse the active session`, async ({ page }) => {
+    const requests = await fixtureLogin(page, role, true);
+    const documents: string[] = [];
+    page.on('request', request => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+        documents.push(new URL(request.url()).pathname);
+      }
+    });
+    const sessionChecks = () => requests.filter(url => url.includes('/auth/firebase/session/')).length;
+    const before = sessionChecks();
+    const sidebar = page.getByRole('navigation', { name: 'Workspace' });
+    await sidebar.getByRole('link', { name: 'Maintenance' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(`/${role}/maintenance`);
+
+    // Multiple clicks before React renders still create ordered history entries.
+    await sidebar.evaluate(nav => {
+      for (const label of ['Inspections', 'Condition history', 'Documents']) {
+        const link = Array.from(nav.querySelectorAll('a')).find(a => a.textContent === label);
+        link!.click();
+      }
+    });
+    await expect(page).toHaveURL(`/${role}/documents`);
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Condition history', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(`/${role}/inspections`);
+    await page.goForward();
+    await expect(page).toHaveURL(`/${role}/history`);
+    expect(documents).toEqual([]);
+    expect(sessionChecks()).toBe(before);
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Condition history', exact: true })).toBeVisible();
+    expect(documents).toEqual([`/${role}/history`]);
+    expect(sessionChecks()).toBe(before + 1);
+  });
+
   test(`compact ${role} Documents opens an authorized portfolio`, async ({ page }) => {
     await fixtureLogin(page, role);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1651,6 +1689,91 @@ for (const role of ['landlord', 'tenant'] as const) {
     expect(Buffer.concat(chunks)).toEqual(onePagePdf());
   });
 }
+
+test('desktop and compact screens share history without reloading', async ({ page }) => {
+  const requests = await fixtureLogin(page, 'tenant', true);
+  const before = requests.filter(url => url.includes('/auth/firebase/session/')).length;
+  const documents: string[] = [];
+  page.on('request', request => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      documents.push(new URL(request.url()).pathname);
+    }
+  });
+  await page.getByRole('link', { name: 'Check for a unit invitation' }).click();
+  await expect(page).toHaveURL('/tenant?compact=1');
+  await page.getByRole('tab', { name: 'History', exact: true }).click();
+  await expect(page).toHaveURL('/tenant/history?compact=1');
+  await page.getByRole('button', { name: 'Documents', exact: true }).click();
+  await expect(page).toHaveURL('/tenant/documents?compact=1');
+  await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole('tab', { name: 'History', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(page).toHaveURL('/tenant?compact=1');
+  await page.goBack();
+  await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.goForward();
+  await expect(page).toHaveURL('/tenant/history?compact=1');
+  await page.goForward();
+  await expect(page).toHaveURL('/tenant/documents?compact=1');
+  await page.getByRole('link', { name: 'Back to history' }).click();
+  await expect(page.getByRole('tab', { name: 'History', exact: true })).toHaveAttribute('aria-selected', 'true');
+  expect(documents).toEqual([]);
+  expect(requests.filter(url => url.includes('/auth/firebase/session/'))).toHaveLength(before);
+});
+
+test('desktop renewal preserves a draft, restricts failed sessions during retry, and removes revoked access', async ({ page }) => {
+  await page.clock.install();
+  await fixtureLogin(page, 'tenant', true);
+  await page.route('**/api/maintenance/units/', route => route.fulfill({
+    json: { units: [{ id: 'unit', label: '1A', property: 'Fixture rental' }] },
+  }));
+  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Maintenance' }).click();
+  await page.getByRole('link', { name: /Report/ }).first().click();
+  const description = page.getByRole('textbox', { name: 'Description', exact: true });
+  await description.fill('Kitchen cabinet needs repair');
+
+  const user = {
+    id: 'aaaaaaaaaaaaaaaaaaaaaaaa',
+    email: 'tenant@example.invalid',
+    name: 'Web Fixture',
+    role: 'tenant',
+  };
+  type SessionResponse = { status?: number; json: object };
+  const responses: Array<(response: SessionResponse) => void> = [];
+  await page.route('**/api/auth/firebase/session/', async route => {
+    const response = await new Promise<SessionResponse>(resolve => responses.push(resolve));
+    await route.fulfill(response);
+  });
+  await page.clock.fastForward(60_000);
+  await expect.poll(() => responses.length).toBe(1);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(description).toBeEditable();
+  await expect(page.getByText('Checking your session')).toHaveCount(0);
+  await description.fill('Kitchen cabinet is loose');
+  responses[0]({ json: { user } });
+  await expect(description).toHaveValue('Kitchen cabinet is loose');
+
+  await page.clock.fastForward(60_000);
+  await expect.poll(() => responses.length).toBe(2);
+  responses[1]({ status: 503, json: { detail: 'Session service unavailable.' } });
+  await expect(page.getByRole('alert')).toHaveText('Session service unavailable.');
+  await expect(page.getByRole('heading', { name: 'Report maintenance' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Retry session check' }).click();
+  await expect.poll(() => responses.length).toBe(3);
+  await expect(page.getByRole('heading', { name: 'Report maintenance' })).toHaveCount(0);
+  responses[2]({ json: { user } });
+  await expect(description).toHaveValue('Kitchen cabinet is loose');
+
+  await page.clock.fastForward(60_000);
+  await expect.poll(() => responses.length).toBe(4);
+  responses[3]({ status: 401, json: { detail: 'Session revoked.' } });
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(description).toHaveCount(0);
+});
 
 test('desktop tenant maintenance and report stay in the workspace', async ({ page }) => {
   await fixtureLogin(page, 'tenant', true);

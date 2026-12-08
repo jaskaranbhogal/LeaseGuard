@@ -1,3 +1,4 @@
+import { navigateWeb } from '../../src/navigation/browserLocation.web';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import type { Asset } from 'react-native-image-picker';
 import PhotoReview from '../../src/components/PhotoReview';
@@ -315,7 +316,7 @@ function ReportForm({
             setConfirmDiscard(false);
             action.run(async () => {
               await maintenance.discardMaintenanceDraft(draft.id);
-              window.location.assign('/tenant/maintenance');
+              navigateWeb('/tenant/maintenance');
             });
           }}
         />

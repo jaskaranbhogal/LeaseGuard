@@ -7,6 +7,10 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from 'react';
+import {
+  isInternalLinkClick,
+  navigateWeb,
+} from '../../src/navigation/browserLocation.web';
 
 export const errorMessage = (error: unknown) =>
   error instanceof Error
@@ -134,6 +138,7 @@ export function Button({
 export function Link({
   primary,
   button,
+  onClick,
   ...props
 }: AnchorHTMLAttributes<HTMLAnchorElement> & {
   primary?: boolean;
@@ -145,6 +150,13 @@ export function Link({
         primary ? 'dw-button dw-primary' : button ? 'dw-button' : undefined
       }
       {...props}
+      onClick={event => {
+        onClick?.(event);
+        if (props.href && isInternalLinkClick(event)) {
+          event.preventDefault();
+          navigateWeb(event.currentTarget.href);
+        }
+      }}
     />
   );
 }

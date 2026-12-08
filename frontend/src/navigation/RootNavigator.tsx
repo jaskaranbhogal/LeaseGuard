@@ -10,7 +10,7 @@ import TenantNavigator from './TenantNavigator';
 import LandlordNavigator from './LandlordNavigator';
 import ChooseYourRoleScreen from '../screens/auth/ChooseYourRoleScreen';
 
-export default function RootNavigator() {
+export default function RootNavigator({ guardSession = true }: { guardSession?: boolean }) {
   const styles = useStyles();
   const colors = useColors();
   const { user, checking, sessionError, refreshSession, showLogin } = useAuth();
@@ -20,15 +20,17 @@ export default function RootNavigator() {
   if (!splashReady || (Platform.OS !== 'web' && checking && !user)) {
     return <LoadingScreen onReady={finishSplash} />;
   }
+  const suspended = guardSession && (checking || Boolean(sessionError));
   return (
     <View style={styles.container}>
       <View
         style={styles.container}
-        pointerEvents={checking || sessionError ? 'none' : 'auto'}
-        accessibilityElementsHidden={Boolean(checking || sessionError)}
+        pointerEvents={suspended ? 'none' : 'auto'}
+        accessibilityElementsHidden={suspended}
         importantForAccessibility={
-          checking || sessionError ? 'no-hide-descendants' : 'auto'
+          suspended ? 'no-hide-descendants' : 'auto'
         }
+        {...(Platform.OS === 'web' && { inert: suspended })}
       >
         {user ? (
           user.role === null && user.canChooseRole === true ? (
@@ -47,7 +49,7 @@ export default function RootNavigator() {
           <AuthNavigator />
         )}
       </View>
-      {checking || sessionError ? (
+      {suspended ? (
         <ScrollView
           style={styles.overlay}
           contentContainerStyle={styles.overlayContent}

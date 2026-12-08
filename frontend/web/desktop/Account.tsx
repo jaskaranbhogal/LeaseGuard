@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import { INTRO, SECTIONS } from '../../src/screens/shared/PrivacyPolicyScreen';
+import { Link } from './ui';
 
 export default function Account({
   children,
@@ -22,16 +23,16 @@ export default function Account({
       data-page={onboarding ? 'role' : accountPath}
     >
       <header className="dw-account-header">
-        {onboarding ? <strong>LeaseGuard</strong> : <a href="/">LeaseGuard</a>}
+        {onboarding ? <strong>LeaseGuard</strong> : <Link href="/">LeaseGuard</Link>}
         {onSignOut && (
           <button className="dw-button" type="button" onClick={onSignOut}>
             Sign out
           </button>
         )}
         {!onboarding && (
-          <a className="dw-button" href={signIn ? '/register' : '/'}>
+          <Link button href={signIn ? '/register' : '/'}>
             {signIn ? 'Create account' : 'Back to sign in'}
-          </a>
+          </Link>
         )}
       </header>
       <main className="dw-account-main">{children}</main>
@@ -39,13 +40,13 @@ export default function Account({
         <small>LeaseGuard</small>
         <nav aria-label="Help and privacy">
           <a href="mailto:leaseguard.testing@gmail.com">Help &amp; support</a>
-          <a
+          <Link
             href="/privacy-policy"
             target={accountPath === '/invite/accept' ? '_blank' : undefined}
             rel={accountPath === '/invite/accept' ? 'noopener' : undefined}
           >
             Privacy policy
-          </a>
+          </Link>
         </nav>
       </footer>
     </div>

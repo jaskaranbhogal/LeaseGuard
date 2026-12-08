@@ -1,7 +1,8 @@
 import Appointments from './Appointments';
 import { useNotifications } from '../../src/context/NotificationContext';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useAuth } from '../../src/context/AuthContext';
+import { navigateWeb } from '../../src/navigation/browserLocation.web';
 import { HousingReadyContext } from '../../src/components/HousingGate';
 import { landlordApi, tenantApi } from '../../src/services/leaseService';
 import { MyUnit, Properties, Tenants } from './Housing';
@@ -82,27 +83,15 @@ const menus: Record<Role, Item[]> = {
   ],
 };
 
-export function useDesktopLocation() {
-  const [location, setLocation] = useState(() => window.location.pathname);
-  useEffect(() => {
-    const update = () => setLocation(window.location.pathname);
-    window.addEventListener('popstate', update);
-    window.addEventListener('leaseguard:navigation', update);
-    return () => {
-      window.removeEventListener('popstate', update);
-      window.removeEventListener('leaseguard:navigation', update);
-    };
-  }, []);
-  return location;
-}
-
 export default function Workspace({
   role,
   path,
+  search,
   fallback,
 }: {
   role: Role;
   path: string;
+  search: string;
   fallback: ReactNode;
 }) {
   const { user, signOut } = useAuth();
@@ -115,8 +104,7 @@ export default function Workspace({
     housing.value && (!housing.value.consented || housing.value.pending);
   useEffect(() => {
     if (path !== base && !path.startsWith(base + '/')) {
-      window.history.replaceState(window.history.state, '', base);
-      window.dispatchEvent(new Event('leaseguard:navigation'));
+      navigateWeb(base, true);
     }
   }, [base, path]);
   const itemPath = path.startsWith(base + '/') ? path.slice(base.length) : '';
@@ -221,7 +209,7 @@ export default function Workspace({
       </>
     );
   const renderItem = (item: Item) => (
-    <a
+    <Link
       key={item.path}
       className="dw-nav-item"
       href={base + item.path}
@@ -234,7 +222,7 @@ export default function Workspace({
           {unread}
         </span>
       )}
-    </a>
+    </Link>
   );
 
   if (needsOnboarding) {
@@ -287,7 +275,7 @@ export default function Workspace({
         </div>
         <Feedback error={action.error} />
         {content ? (
-          <div className="dw-workspace" key={route}>
+          <div className="dw-workspace" key={route + search}>
             {housing.value && !housing.error ? (
               content
             ) : (

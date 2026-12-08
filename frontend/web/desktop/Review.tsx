@@ -1,3 +1,4 @@
+import { navigateWeb } from '../../src/navigation/browserLocation.web';
 import { StyleSheet } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
 import EvidenceImage from '../../src/components/EvidenceImage.web';
@@ -525,7 +526,7 @@ function Comparison({
                 shared_notes: sharedNotes,
               });
               onSaved(next);
-              window.location.assign(`/landlord/documents/report/${record.id}`);
+              navigateWeb(`/landlord/documents/report/${record.id}`);
             });
           }}
         />

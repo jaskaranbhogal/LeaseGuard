@@ -1,3 +1,4 @@
+import { navigateWeb } from '../../src/navigation/browserLocation.web';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { request, authPost } from '../../src/services/api';
 import { getAssignmentOptions } from '../../src/services/guidedInspectionService';
@@ -240,7 +241,7 @@ function PropertyForm({ property }: { property?: Property }) {
         result.properties.find(item =>
           item.units.some(unit => unit.id === result.created_unit_id),
         )?.id;
-      window.location.assign(destination ? tenancyPath(destination) : back);
+      navigateWeb(destination ? tenancyPath(destination) : back);
     });
   };
   return (
@@ -380,7 +381,7 @@ function UnitForm({ property, unit }: { property: Property; unit?: Unit }) {
           ...data,
           idempotency_key: key.current,
         });
-      window.location.assign(back);
+      navigateWeb(back);
     });
   };
   return (

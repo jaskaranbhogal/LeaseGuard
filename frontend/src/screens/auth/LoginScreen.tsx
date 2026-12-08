@@ -86,7 +86,11 @@ export default function LoginScreen({ navigation }: Props) {
       }
       failureStage = 'django-session';
       try {
-        completeSignIn(await synchronizeFirebaseUser(await firebaseUser.getIdToken()), firebaseUser.uid);
+        const user = await synchronizeFirebaseUser(
+          await firebaseUser.getIdToken(),
+          firebaseUser.uid,
+        );
+        completeSignIn(user, firebaseUser.uid);
       } catch (failure) {
         if (failure instanceof ApiError && failure.code === 'account_link_required') {
           logSignInFailure('django-session', failure);
@@ -94,6 +98,7 @@ export default function LoginScreen({ navigation }: Props) {
             const linkedUser = await linkLegacyAccount(
               await firebaseUser.getIdToken(),
               password,
+              firebaseUser.uid,
             );
             completeSignIn(linkedUser, firebaseUser.uid);
           } catch (linkFailure) {
@@ -123,7 +128,11 @@ export default function LoginScreen({ navigation }: Props) {
       if (!firebaseUser) return;
       failureStage = 'django-session';
       try {
-        completeSignIn(await synchronizeFirebaseUser(await firebaseUser.getIdToken()), firebaseUser.uid);
+        const user = await synchronizeFirebaseUser(
+          await firebaseUser.getIdToken(),
+          firebaseUser.uid,
+        );
+        completeSignIn(user, firebaseUser.uid);
       } catch (failure) {
         if (failure instanceof ApiError && failure.code === 'account_link_required') {
           logSignInFailure('django-session', failure);
@@ -159,6 +168,7 @@ export default function LoginScreen({ navigation }: Props) {
       const user = await linkLegacyAccount(
         await firebaseUser.getIdToken(),
         legacyPassword,
+        firebaseUser.uid,
       );
       completeSignIn(user, firebaseUser.uid);
     } catch (failure) {
@@ -182,7 +192,11 @@ export default function LoginScreen({ navigation }: Props) {
         googleConflict.credential,
         googleConflict.googleEmail,
       );
-      completeSignIn(await synchronizeFirebaseUser(await firebaseUser.getIdToken()), firebaseUser.uid);
+      const user = await synchronizeFirebaseUser(
+        await firebaseUser.getIdToken(),
+        firebaseUser.uid,
+      );
+      completeSignIn(user, firebaseUser.uid);
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'account_link_required') {
         setLinkRequired(true);

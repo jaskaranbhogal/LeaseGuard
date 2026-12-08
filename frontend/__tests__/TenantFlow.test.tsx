@@ -704,11 +704,17 @@ it('keeps an in-progress inspection mounted through a temporary session outage a
     emailVerified: true,
     getIdToken: jest.fn().mockResolvedValue('firebase-token'),
   };
+  jest.requireMock('@react-native-firebase/auth').onAuthStateChanged
+    .mockImplementationOnce((_auth: unknown, callback: (user: unknown) => void) => {
+      callback(firebaseAuth.currentUser);
+      return jest.fn();
+    });
   await mount();
   await press('Start guided inspection');
   expect(navigation.getCurrentRoute()?.name).toBe('GuidedInspection');
   const appStateChange = listener.mock.calls[listener.mock.calls.length - 1][1];
 
+  jest.setSystemTime(Date.now() + 60_000);
   jest
     .mocked(auth.getSession)
     .mockRejectedValueOnce(

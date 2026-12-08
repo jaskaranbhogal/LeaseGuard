@@ -1,7 +1,11 @@
+import {
+  isInternalLinkClick,
+  navigateWeb,
+} from '../../src/navigation/browserLocation.web';
 import Professionals from '../../src/maps/Professionals';
 import { useNotifications } from '../../src/context/NotificationContext';
 import { StyleSheet } from 'react-native';
-import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { authPost } from '../../src/services/api';
 import {
   createAssignment,
@@ -412,7 +416,7 @@ function AssignmentForm({ options }: { options: AssignmentOptions }) {
                 due_at: due.toISOString(),
                 idempotency_key: key.current,
               });
-              window.location.assign(inspectionLink('landlord', inspection));
+              navigateWeb(inspectionLink('landlord', inspection));
             });
           }}
         />
@@ -841,7 +845,7 @@ export function MaintenanceDetail({
           id={id}
           desktop
           onConfirmAddress={() =>
-            window.location.assign('/landlord/properties')
+            navigateWeb('/landlord/properties')
           }
         />
       )}
@@ -909,7 +913,10 @@ export function MaintenanceDetail({
 export function Notifications({ role }: { role: Role }) {
   const resource = useResource(guidedNotifications);
   const action = useAction();
-  const { unread: unreadCount, markRead } = useNotifications();
+  const { unread: unreadCount, markRead, refresh } = useNotifications();
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [selectedId, setSelectedId] = useState('');
   const all = resource.value?.notifications || [];
@@ -997,11 +1004,12 @@ export function Notifications({ role }: { role: Role }) {
                       primary
                       onClick={event => {
                         if (selected.read) return;
+                        if (!isInternalLinkClick(event)) return;
                         event.preventDefault();
                         const href = event.currentTarget.href;
                         action.run(async () => {
                           await mark(selected.id);
-                          window.location.assign(href);
+                          navigateWeb(href);
                         });
                       }}
                       href={

@@ -1,3 +1,4 @@
+import { navigateWeb } from '../../src/navigation/browserLocation.web';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Asset } from 'react-native-image-picker';
 import { useAuth } from '../../src/context/AuthContext';
@@ -390,7 +391,7 @@ export function Guided({ id }: { id: string }) {
                         id,
                         comparison.id,
                       );
-                      window.location.assign(
+                      navigateWeb(
                         `${maintenance}?draftId=${encodeURIComponent(
                           draft.maintenance_id,
                         )}`,
@@ -432,7 +433,7 @@ export function Guided({ id }: { id: string }) {
             setConfirming(false);
             action.run(async () => {
               const saved = await guidedAction(record, 'submit');
-              window.location.assign(`/tenant/submitted/${saved.id}`);
+              navigateWeb(`/tenant/submitted/${saved.id}`);
             });
           }}
         />
