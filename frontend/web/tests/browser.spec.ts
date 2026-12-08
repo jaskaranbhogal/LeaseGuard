@@ -7,17 +7,51 @@ async function useFixtureCamera(page: Page, browserName: string) {
     await page.context().grantPermissions(['camera']);
     return;
   }
-  await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
+  await page.evaluate(simulatePlayback => {
+    const frames = new WeakMap<MediaStream, HTMLCanvasElement>();
+    const getUserMedia = async () => {
       const canvas = document.createElement('canvas');
       canvas.width = 320;
       canvas.height = 240;
       const drawing = canvas.getContext('2d')!;
       drawing.fillStyle = '#538f82';
       drawing.fillRect(0, 0, canvas.width, canvas.height);
-      return canvas.captureStream(24);
+      const stream = simulatePlayback
+        ? new MediaStream()
+        : canvas.captureStream(24);
+      frames.set(stream, canvas);
+      return stream;
     };
-  });
+    Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
+      configurable: true,
+      value: getUserMedia,
+    });
+    // Linux WebKit's headless media pipeline can refuse to play a synthetic stream.
+    // Supply the fixture frame at the video boundary and keep canvas encoding real.
+    if (!simulatePlayback) return;
+    const play = HTMLVideoElement.prototype.play;
+    HTMLVideoElement.prototype.play = function () {
+      const frame =
+        this.srcObject instanceof MediaStream && frames.get(this.srcObject);
+      if (!frame) return play.call(this);
+      Object.defineProperties(this, {
+        videoWidth: { configurable: true, value: frame.width },
+        videoHeight: { configurable: true, value: frame.height },
+      });
+      return Promise.resolve();
+    };
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (
+      source: CanvasImageSource,
+      ...args: number[]
+    ) {
+      const frame =
+        source instanceof HTMLVideoElement &&
+        source.srcObject instanceof MediaStream &&
+        frames.get(source.srcObject);
+      Reflect.apply(drawImage, this, [frame || source, ...args]);
+    };
+  }, browserName === 'webkit' && process.platform === 'linux');
 }
 async function fixtureLogin(
   page: Page,
@@ -524,12 +558,12 @@ test('synthetic webcam capture, retake and confirmation', async ({
   page,
   browserName,
 }) => {
-  await useFixtureCamera(page, browserName);
   await fixtureLogin(page, 'tenant');
   await page.route(`**/api/guided-inspections/${guidedFixture.id}/`, route =>
     route.fulfill({ json: { inspection: guidedFixture } }),
   );
   await page.goto(`/tenant/inspection/${guidedFixture.id}`);
+  await useFixtureCamera(page, browserName);
   await page.getByRole('button', { name: 'Capture photo', exact: true }).click();
   const camera = page.getByRole('dialog', { name: 'Take inspection photo' });
   const capture = camera.getByRole('button', { name: 'Capture photo', exact: true });
@@ -835,7 +869,6 @@ for (const desktop of [false, true]) {
     page,
     browserName,
   }) => {
-    await useFixtureCamera(page, browserName);
     await fixtureLogin(page, 'tenant', desktop);
     if (desktop)
       await expect(
@@ -887,6 +920,7 @@ for (const desktop of [false, true]) {
       await route.fulfill({ json: { inspection: record } });
     });
     await page.goto('/tenant/inspection/' + record.id);
+    await useFixtureCamera(page, browserName);
     await page
       .getByRole('button', { name: 'Capture photo', exact: true })
       .click();

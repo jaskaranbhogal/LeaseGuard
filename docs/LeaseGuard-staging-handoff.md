@@ -43,3 +43,19 @@ Use a fresh staging database and stage-specific credentials. Enable the stage Fi
 ## Verification record
 
 See the [presentation handoff](../LeaseGuard-final-presentation-handoff.md#release-verification) for local results and the integration PR for exact-SHA Actions. Live Firebase, private Cloudinary media, Gemini, Google Maps, and email acceptance belong to the separately approved staging smoke test.
+
+## CI review and resume
+
+PR [#78](https://github.com/jaskaranbhogal/LeaseGuard/pull/78) is the release review. Use its current head for verification. The earlier iOS failure occurred at `pod install --deployment`. The checksum correction preserved the pod versions, and the Android and iOS CI builds both passed on `ddb3ee3`. [Mobile Builds run](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/47947258513)
+
+The earlier full Web Checks run passed 150 cases and failed three Linux WebKit camera cases. The fixture now installs its camera override on `MediaDevices.prototype` in the loaded inspection page and supplies synthetic playback frames on Linux WebKit. It retains the real JPEG encoder and all existing assertions. The three targeted cases passed in both WebKit and Firefox in the Playwright 1.65.1 Linux image. [PR current-head checks](https://github.com/jaskaranbhogal/LeaseGuard/pull/78/checks)
+
+Use the following commands to read exact-head checks or rerun the targeted cases in the Playwright 1.65.1 Linux environment.
+
+```bash
+gh pr checks 78 -R jaskaranbhogal/LeaseGuard --watch --interval 30
+git rev-parse HEAD
+gh run list -R jaskaranbhogal/LeaseGuard --commit "$(git rev-parse HEAD)"
+cd frontend
+npm run test:web -- --project webkit --grep 'synthetic webcam capture|guided camera review'
+```
