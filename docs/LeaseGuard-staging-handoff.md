@@ -50,6 +50,8 @@ PR [#78](https://github.com/jaskaranbhogal/LeaseGuard/pull/78) is the release re
 
 The earlier full Web Checks run passed 150 cases and failed three Linux WebKit camera cases. The fixture now installs its camera override on `MediaDevices.prototype` in the loaded inspection page and supplies synthetic playback frames on Linux WebKit. It retains the real JPEG encoder and all existing assertions. The three targeted cases passed in both WebKit and Firefox in the Playwright 1.65.1 Linux image. [PR current-head checks](https://github.com/jaskaranbhogal/LeaseGuard/pull/78/checks)
 
+On `3912627`, GitHub Actions passed all three camera cases and reported one failure in the WebKit browser history test. The history test now exercises Back and Forward before reloading the registration page. Four focused runs per browser passed across Chromium, Firefox, and WebKit in Linux. [Web Checks run](https://github.com/jaskaranbhogal/LeaseGuard/actions/runs/47950022498/job/147085449826)
+
 Use the following commands to read exact-head checks or rerun the targeted cases in the Playwright 1.65.1 Linux environment.
 
 ```bash
@@ -57,5 +59,5 @@ gh pr checks 78 -R jaskaranbhogal/LeaseGuard --watch --interval 30
 git rev-parse HEAD
 gh run list -R jaskaranbhogal/LeaseGuard --commit "$(git rev-parse HEAD)"
 cd frontend
-npm run test:web -- --project webkit --grep 'synthetic webcam capture|guided camera review'
+npm run test:web -- --project webkit --grep 'synthetic webcam capture|guided camera review|shared forms, validation, browser history'
 ```

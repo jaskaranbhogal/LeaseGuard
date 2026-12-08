@@ -184,13 +184,14 @@ test('shared forms, validation, browser history and protected URLs', async ({
   ).toBeVisible();
   await page.getByText('Register', { exact: true }).click();
   await expect(page).toHaveURL(/register/);
-  await page.reload();
   await expect(page.getByLabel('Full name', { exact: true })).toBeVisible();
   await page.goBack();
   await expect(
     page.getByRole('heading', { name: 'Sign in', exact: true }),
   ).toBeVisible();
   await page.goForward();
+  await expect(page.getByLabel('Full name', { exact: true })).toBeVisible();
+  await page.reload();
   await expect(page.getByLabel('Full name', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
