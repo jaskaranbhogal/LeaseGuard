@@ -1,8 +1,8 @@
-> Current Stage 4 outcome, public website and final release status: [RELEASE.md](RELEASE.md). Historical Stage 1 restrictions below do not override later Stage 2/3 implementation.
+> Current Stage 4 outcome, public website and final release status: [RELEASE.md](Production-Release-Handoff.md). Historical Stage 1 restrictions below do not override later Stage 2/3 implementation.
 
 # Stage 1 deployment and verification
 
-> Stage 2 adds the [React Native Web application](WEB.md). The owner upgraded the
+> Stage 2 adds the [React Native Web application](React-Native-Web.md). The owner upgraded the
 > existing Render service to 0.5 CPU / 512 MB (`0.5c-512mb`). Free-tier observations
 > below are historical Stage 1 measurements.
 
@@ -65,7 +65,7 @@ Files added/modified (48 paths including this guide):
 | Workflows | `.github/workflows/ci.yml`, `.github/workflows/mobile-build.yml`, `.github/actionlint.yaml` |
 | Native API configuration | `frontend/.gitignore`, `frontend/metro.config.js`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/scripts/configure-api.cjs`, `frontend/src/services/api.config.json`, `frontend/src/services/api.ts`, `frontend/src/services/privatePhotoUpload.ts`, `frontend/src/services/inspectionService.ts` |
 | Frontend regression tests | `frontend/__tests__/apiBaseUrl.test.ts`, `frontend/__tests__/authService.test.ts`, `frontend/__tests__/firebaseSession.test.ts`, `frontend/__tests__/maintenanceService.test.ts` |
-| Documentation | `README.md`, `docs/FIREBASE_AUTH.md`, `docs/SPRINT2_CICD.md`, `docs/DEPLOYMENT.md` |
+| Documentation | `README.md`, `docs/Miscellaneous/Firebase-Authentication.md`, `docs/Sprint-2/CI-CD-Pipeline.md`, `docs/Miscellaneous/Deployment-Guide.md` |
 
 ## Architecture and audit
 
@@ -98,7 +98,7 @@ Files added/modified (48 paths including this guide):
 
 ## Render configuration
 
-Use the root [render.yaml](../render.yaml), with no root-directory override:
+Use the root [render.yaml](../../render.yaml), with no root-directory override:
 
 | Setting | Value |
 | --- | --- |
@@ -749,14 +749,14 @@ PWA support and signed Android artifact generation are implemented. Native
 cookie/CSRF authentication remains intact. Browser phone Google sign-in, camera
 capture and upload were owner-verified. Real Firebase invitation verification and
 acceptance reached the tenant dashboard. Stage 4 live data consolidation completed
-and preserved both databases; see [DATA_PRESERVATION.md](DATA_PRESERVATION.md).
+and preserved both databases; see [DATA_PRESERVATION.md](Data-Preservation.md).
 
 The owner confirmed iPhone Safari uploads, camera access, saved drafts and home-screen
 installation. Remaining manual boundaries include explicit per-photo review controls and physical Android acceptance,
 secure off-device signing/database backups, and any coordinated network allowlist
 tightening. No Apple enrollment, domain purchase, shared network removal, merge or
 stable release publication was performed. Existing stashes and main are preserved.
-Current tests/artifacts and PR evidence are in [RELEASE.md](RELEASE.md).
+Current tests/artifacts and PR evidence are in [RELEASE.md](Production-Release-Handoff.md).
 
 ### Supervised background jobs (Stage 4)
 

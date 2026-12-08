@@ -60,7 +60,7 @@ the previous linked-account verification bypass. The explicit account-linking
 endpoint still requires both a verified Firebase token and the old Django
 password, preserving existing records and roles. Legacy password reset remains
 separate from Firebase's native email reset and requires a configured delivery
-backend and queue processor. See [deployment setup](DEPLOYMENT.md).
+backend and queue processor. See [deployment setup](Deployment-Guide.md).
 
 Firebase backend tests use the existing disposable MongoDB CI replica set and
 mock Firebase token verification. Jest mocks the native SDK. Before merging,

@@ -64,7 +64,7 @@ debug data before choosing to uninstall it, or use a separate test device.
 
 AI does not determine liability or automatically approve findings. Camera source
 labels do not guarantee provenance. Firebase invitation quotas, restricted legacy reset email delivery and physical-device installation/cameras have
-separate operational acceptance limits; see [release details](RELEASE.md).
+separate operational acceptance limits; see [release details](Production-Release-Handoff.md).
 
 After the owner reviews and merges the final PR, switch hosting branch tracking
 to main, run the explicit signed release workflow and publish the stable release

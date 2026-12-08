@@ -39,7 +39,7 @@ Resend and the existing mail backend remain for legacy Django password-reset wor
 
 ## Verification
 
-Targeted backend tests mock Firebase sends and cover real-send request construction, definite/uncertain/quota failures, recipient/global limits, unverified credentials, owner authorization, new/existing tenants, UID preservation, expiry/revocation, wrong email, revoked ownership, replay, cookie rejection and concurrent acceptance. Browser tests use the real SDK with mocked sign-in/token-refresh HTTP responses; they do not send real emails. They verify deliberate role/consent/acceptance and query scrubbing. Migration tests and private BSON restore checks are documented separately in [DATA_PRESERVATION.md](DATA_PRESERVATION.md).
+Targeted backend tests mock Firebase sends and cover real-send request construction, definite/uncertain/quota failures, recipient/global limits, unverified credentials, owner authorization, new/existing tenants, UID preservation, expiry/revocation, wrong email, revoked ownership, replay, cookie rejection and concurrent acceptance. Browser tests use the real SDK with mocked sign-in/token-refresh HTTP responses; they do not send real emails. They verify deliberate role/consent/acceptance and query scrubbing. Migration tests and private BSON restore checks are documented separately in [DATA_PRESERVATION.md](Data-Preservation.md).
 
 Real inbox receipt and deployed link acceptance must be reported separately from automated provider mocks. Reserve at most one authorized new-user test and one existing-user test if needed and the quota permits. Keep email links private. No repeated real authentication attempts are required for unaffected Stage 1–3 functionality.
 
@@ -54,4 +54,4 @@ verification and reset delivery remain independent of the supervised legacy Djan
 reset queue. Existing unverified-provider, quota, replay and account-switch guards
 are unchanged. Legacy usable-password recovery/linking is covered by backend tests;
 an unusable unmapped account requires owner-reviewed identity recovery rather than
-a mailbox-only association. See [data outcome](DATA_PRESERVATION.md).
+a mailbox-only association. See [data outcome](Data-Preservation.md).

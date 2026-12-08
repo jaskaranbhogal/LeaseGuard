@@ -1,14 +1,14 @@
 # Sprint 2 — CI/CD Pipeline (Module 9)
 
 This document records the historical Sprint 2 **pre-deployment** workflow.
-The [Stage 1 deployment guide](DEPLOYMENT.md) supersedes its pipeline behavior,
+The [Stage 1 deployment guide](../Miscellaneous/Deployment-Guide.md) supersedes its pipeline behavior,
 deployment branch, deployment commands and current verification status. Commands
 below that target `main` describe the previous proposal and must not be used for
 Stage 1. Neither this document nor a green Deploy status proves a live deployment.
 
 ## Four required pipeline stages
 
-Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
+Workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
 
 | Stage | What it does | Current status |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ The workflow runs on every branch push, pull requests to `main`, and manually. O
 
 The pipeline preserves the `Django Checks` and `React Native Checks` job names used in the `main` ruleset. The **Protect main** ruleset has now been updated to require **Django Checks**, **React Native Checks**, and **Test**, plus at least one approving teammate review and an up-to-date branch.
 
-The existing [`mobile-build.yml`](../.github/workflows/mobile-build.yml) still performs native iOS and Android build checks.
+The existing [`mobile-build.yml`](../../.github/workflows/mobile-build.yml) still performs native iOS and Android build checks.
 
 **Important:** Each job has a separate GitHub Actions runner. Dependencies are installed again in the check and test jobs using the package caches. A successful **Deploy** job that says “artifact only” means a release candidate was packaged, **not** that the live mobile app or Django API has been deployed. Never use that job alone as proof of a completed production deployment.
 

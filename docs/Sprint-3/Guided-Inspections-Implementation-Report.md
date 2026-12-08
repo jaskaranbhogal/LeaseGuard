@@ -1,6 +1,6 @@
 > Historical guided implementation report. For the latest Sprint 3 code, test totals,
 > provider verification and remaining gates, read
-> [Sprint 3 finalization report](SPRINT3_FINALIZATION_REPORT.md).
+> [Sprint 3 finalization report](Finalization-Report.md).
 
 # Guided inspections implementation report
 
@@ -67,7 +67,7 @@ its data files removed. Unrelated property/availability demos remain clearly lab
 
 Cloudinary, MongoDB, Gemini, role boundaries, retention, all API request contracts,
 exact Django/Metro/Xcode commands and a tenant/landlord demonstration are documented
-in [GUIDED_INSPECTIONS.md](GUIDED_INSPECTIONS.md).
+in [GUIDED_INSPECTIONS.md](Guided-Inspections.md).
 
 ## Completed and pending external checks
 

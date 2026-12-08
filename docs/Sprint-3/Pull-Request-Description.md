@@ -18,7 +18,7 @@ Django now loads local `.env` safely; the existing Gemini service retains strict
 quotas, one attempt, safe fallback and durable deduplication. Retrieval failures and
 supersession cannot cause a repeat paid call for a completed guided photo.
 
-Validation: see [Sprint 3 finalization report](SPRINT3_FINALIZATION_REPORT.md) for
+Validation: see [Sprint 3 finalization report](Finalization-Report.md) for
 executed Django/Jest/TypeScript/lint/Eval/native-build/security results. Evals use 21
 synthetic replay cases and zero provider calls. iOS simulator build passed; Android
 requires SDK configuration. Live Gemini, controlled Cloudinary/private-delivery,

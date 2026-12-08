@@ -67,7 +67,7 @@ The URL stays inside the backend. The client receives JPEG bytes with
 `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. Unknown
 IDs and other owners' photos both return 404; anonymous requests return 401.
 Landlord decisions still require landlord role and ownership (403 otherwise).
-Inspection comparisons remain owner-scoped. Maintenance requests separately use verified property/unit authorization; see [Sprint 3 maintenance](SPRINT3_MAINTENANCE.md).
+Inspection comparisons remain owner-scoped. Maintenance requests separately use verified property/unit authorization; see [Sprint 3 maintenance](../Sprint-3/Maintenance-Guide.md).
 
 Before Gemini, the server reads both photos through the same owner-scoped storage
 path. Upload/retrieval failure returns 503 without invoking Gemini or reserving
@@ -209,7 +209,7 @@ before deletion, and checkpoints successful deletes. It skips evidence with any
 unexpired/missing retention metadata or a request updated within 90 days. Existing
 inspection behavior and legacy GridFS compatibility remain unchanged. Complete
 API, authorization, retry and iOS procedures are in
-[the maintenance guide](SPRINT3_MAINTENANCE.md).
+[the maintenance guide](../Sprint-3/Maintenance-Guide.md).
 
 ## Guided inspection evidence
 
@@ -217,7 +217,7 @@ The guided workflow reuses authenticated uploads, normalization, recovery and Dj
 proxy delivery at `leaseguard/guided/<inspection-id>/<intent-id>`. Guided references
 and maintenance records sharing them are excluded from destructive cleanup. All
 guided evidence is under an indefinite hold; minimum timestamps alone do not permit
-deletion. See [guided storage and retention](GUIDED_INSPECTIONS.md#storage-recovery-and-retention).
+deletion. See [guided storage and retention](../Sprint-3/Guided-Inspections.md#storage-recovery-and-retention).
 Live provider checks for this namespace remain pending.
 
 
@@ -234,4 +234,4 @@ which also protects active baselines beyond 90 days. Supersession never deletes 
 The browser's `leaseguard (Test)` Usage Reports page was accessible in this run;
 64 assets / 161.44 MB were visible. No synthetic upload or asset access experiment
 was performed, and local credential-to-environment correspondence remains pending.
-See [current verification boundaries](SPRINT3_FINALIZATION_REPORT.md).
+See [current verification boundaries](../Sprint-3/Finalization-Report.md).
