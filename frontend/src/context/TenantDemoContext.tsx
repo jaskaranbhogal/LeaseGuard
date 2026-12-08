@@ -39,11 +39,19 @@ function useHousing() {
   useEffect(() => {
     refresh();
   }, [refresh]);
-  const respond = async (decision: 'accept' | 'decline') => {
+  const respond = async (
+    decision: 'accept' | 'decline',
+    onResponse?: (state: TenantState) => void,
+  ) => {
     if (busy) return;
     setBusy(true);
     try {
-      setState(await tenantApi.respond(decision, token.trim()));
+      const invite = state.pendingInvite;
+      const result = decision === 'decline' && invite?.acceptanceMethod === 'firebase-link'
+        ? await tenantApi.declineFirebaseInvite(invite.id)
+        : await tenantApi.respond(decision, token.trim());
+      onResponse?.(result);
+      setState(result);
       if (decision === 'accept') setJustJoined(true);
       setToken('');
       setError('');
@@ -72,7 +80,8 @@ function useHousing() {
       ? ('invite' as const)
       : ('ready' as const),
     acceptPendingInvite: () => respond('accept'),
-    declinePendingInvite: () => respond('decline'),
+    declinePendingInvite: (onDeclined?: (state: TenantState) => void) =>
+      respond('decline', onDeclined),
     checkForInvite: refresh,
     acceptConsent: async () => {
       try {

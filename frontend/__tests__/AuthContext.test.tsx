@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { getSession, logout } from '../src/services/authService';
 import { ApiError } from '../src/services/api';
@@ -37,6 +37,7 @@ function Probe() {
       <Text accessibilityLabel="Refresh session" onPress={refreshSession}>
         Refresh
       </Text>
+      {checking ? <Text accessibilityLabel="Checking session">Checking</Text> : null}
       {sessionError ? <Text accessibilityLabel="Session error">{sessionError}</Text> : null}
     </View>
   );
@@ -111,6 +112,16 @@ it('clears Account A before switching and only restores Account B', async () => 
   });
   expect(renderedText()).toBe(accountA.email);
 
+  let finishA!: (user: User) => void;
+  jest.mocked(getSession).mockImplementationOnce(
+    () => new Promise(resolve => { finishA = resolve; }),
+  );
+  await act(async () => {
+    app.root.findByProps({ accessibilityLabel: 'Refresh session' }).props.onPress();
+  });
+  expect(renderedText()).toBe(accountA.email);
+  expect(app.root.findAllByProps({ accessibilityLabel: 'Checking session' })).toHaveLength(0);
+
   let finishB!: (user: User) => void;
   let finishLogout!: () => void;
   jest.mocked(getSession).mockImplementationOnce(
@@ -131,9 +142,46 @@ it('clears Account A before switching and only restores Account B', async () => 
   expect(getSession).toHaveBeenCalledTimes(checksBeforeSwitch);
 
   await act(async () => finishLogout());
+  expect(getSession).toHaveBeenCalledTimes(checksBeforeSwitch);
+  await act(async () => finishA(accountA));
+  expect(renderedText()).not.toBe(accountA.email);
   expect(getSession).toHaveBeenCalledTimes(checksBeforeSwitch + 1);
   await act(async () => finishB(accountB));
   expect(renderedText()).toBe(accountB.email);
+});
+
+it('coalesces foreground and manual checks and keeps a verified account interactive', async () => {
+  const listener = jest.spyOn(AppState, 'addEventListener');
+  await act(async () => app.unmount());
+  nativeUser = { uid: 'firebase-a' };
+  jest.mocked(getSession).mockResolvedValue(accountA);
+  jest.mocked(subscribeToFirebaseAuth).mockImplementation(callback => {
+    callback(nativeUser as never);
+    return jest.fn();
+  });
+  await act(async () => { app = create(<AuthProvider><Probe /></AuthProvider>); });
+  const foreground = listener.mock.lastCall![1];
+  const refresh = () => app.root.findByProps({ accessibilityLabel: 'Refresh session' }).props.onPress();
+  const count = jest.mocked(getSession).mock.calls.length;
+
+  await act(async () => foreground('active'));
+  expect(getSession).toHaveBeenCalledTimes(count);
+
+  let finish!: (user: User) => void;
+  jest.mocked(getSession).mockImplementationOnce(
+    () => new Promise(resolve => { finish = resolve; }),
+  );
+  jest.setSystemTime(Date.now() + 60_000);
+  await act(async () => {
+    foreground('active');
+    foreground('active');
+    refresh();
+  });
+  expect(getSession).toHaveBeenCalledTimes(count + 1);
+  expect(renderedText()).toBe(accountA.email);
+  expect(app.root.findAllByProps({ accessibilityLabel: 'Checking session' })).toHaveLength(0);
+  await act(async () => finish(accountA));
+  listener.mockRestore();
 });
 
 it('clears local account data even when Django logout fails', async () => {

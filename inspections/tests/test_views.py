@@ -79,5 +79,5 @@ class ComparisonAPITests(SimpleTestCase):
         self.assertEqual(first, same)
         self.assertNotEqual(first, another)
         self.assertGreaterEqual(storage.RETENTION_DAYS, 90)
-        self.assertEqual(storage.DAILY_AI_CALLS_PER_USER, 3)
-        self.assertEqual(storage.GLOBAL_AI_CALLS_PER_DAY, 30)
+        self.assertEqual(storage.DAILY_AI_CALLS_PER_USER, 100)
+        self.assertEqual(storage.GLOBAL_AI_CALLS_PER_DAY, 500)

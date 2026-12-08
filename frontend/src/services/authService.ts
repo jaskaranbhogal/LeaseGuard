@@ -1,6 +1,11 @@
 import { ApiError, authPost, request } from './api';
 import type { User, UserRole } from '../types/user';
 import { currentFirebaseUser } from './firebaseAuthService';
+import {
+  exchangeFirebaseSession,
+  requireActiveFirebaseUser,
+  serializeSessionMutation,
+} from './sessionMutations';
 
 export type ResetDelivery = 'email' | 'console';
 
@@ -10,16 +15,6 @@ export interface RegistrationDetails {
   email: string;
   password: string;
   confirmPassword: string;
-}
-
-// Session-changing requests share one cookie jar. Serialize them so a late
-// logout cannot clear the session created by a newer sign-in (or vice versa).
-let sessionMutationQueue: Promise<void> = Promise.resolve();
-
-function serializeSessionMutation<T>(operation: () => Promise<T>): Promise<T> {
-  const result = sessionMutationQueue.then(operation, operation);
-  sessionMutationQueue = result.then(() => undefined, () => undefined);
-  return result;
 }
 
 export async function register(
@@ -105,13 +100,14 @@ export async function chooseRole(
 
 export async function synchronizeFirebaseUser(
   idToken: string,
-  signal?: AbortSignal,
+  expectedUid: string,
 ): Promise<User> {
-  return serializeSessionMutation(async () => {
+  requireActiveFirebaseUser(expectedUid);
+  return exchangeFirebaseSession(idToken, async () => {
+    requireActiveFirebaseUser(expectedUid);
     const result = await authPost<{ user: User }>(
       '/auth/firebase/session/',
       { idToken },
-      signal,
     );
     if (!isUser(result.user)) {
       throw new ApiError('LeaseGuard could not load your account. Please try again.');
@@ -123,13 +119,13 @@ export async function synchronizeFirebaseUser(
 export async function linkLegacyAccount(
   idToken: string,
   legacyPassword: string,
-  signal?: AbortSignal,
+  expectedUid: string,
 ): Promise<User> {
   return serializeSessionMutation(async () => {
+    requireActiveFirebaseUser(expectedUid);
     const result = await authPost<{ user: User }>(
       '/auth/firebase/link/',
       { idToken, legacyPassword },
-      signal,
     );
     if (!isUser(result.user)) {
       throw new ApiError('LeaseGuard could not link your account. Please try again.');
@@ -160,7 +156,9 @@ export async function getSession(signal?: AbortSignal): Promise<User | null> {
       // Let Django reject an unverified password-provider token and invalidate
       // any previous account session. An unscoped logout here could race with
       // a newer sign-in and clear that account's cookie.
-      return await synchronizeFirebaseUser(await firebaseUser.getIdToken(), signal);
+      const token = await firebaseUser.getIdToken();
+      if (signal?.aborted) return null;
+      return await synchronizeFirebaseUser(token, firebaseUser.uid);
     }
     const result = await request<{
       user: User;

@@ -21,7 +21,7 @@ Django. Landlords approve immutable unit baselines, explicitly request Gemini an
 record individual finding decisions (including resolution), receive unverified
 high-severity alerts, and link maintenance follow-ups. Images stay in authenticated
 Cloudinary storage; MongoDB persists the workflow and in-app notifications. Shared AI
-limits remain 3/account/day and 30 globally/day.
+limits are 100 calls per user and 500 calls globally per UTC day.
 
 See [architecture, API, retention, local setup and demonstration](docs/Sprint-3/Guided-Inspections.md)
 and the [Sprint 3 finalization report](docs/Sprint-3/Finalization-Report.md).
@@ -197,10 +197,10 @@ All four members participate in planning, implementation, testing, and peer revi
 ## Sprint 3 — AI Image Comparison and Golden Evals
 
 Guided and standalone comparisons share the existing Gemini service, versioned
-prompt, strict structured schema, manual fallback and daily 3/account + 30/global
-budgets. Stored findings remain advisory; landlords record individual or pair
-confirmation, dismissal, manual review and resolution. Eligible high-severity results
-create unverified in-app alerts. Provider keys remain backend-only.
+prompt, strict structured schema, manual fallback, and limits of 100 calls per user
+and 500 globally per UTC day. Stored findings remain advisory. Landlords record
+individual or pair confirmation, dismissal, manual review and resolution. Eligible
+high-severity results create unverified in-app alerts. Provider keys remain backend-only.
 
 `python manage.py run_ai_evals` replays **21 synthetic cases with zero provider calls**.
 Thresholds are 0% hallucination, at least 95% consistency and 80% expected matching.

@@ -1,5 +1,6 @@
 import { authorizedFetch } from './api.web';
 import { documentsApiPath } from './documentService';
+import { navigateWeb } from '../navigation/browserLocation.web';
 
 export async function fetchPdf(id: string, signal?: AbortSignal) {
   const response = await authorizedFetch(
@@ -35,7 +36,7 @@ export async function openDocument(
   role: 'landlord' | 'tenant',
 ) {
   if (save) return download(id, 'Inspection report.pdf');
-  window.location.assign(
+  navigateWeb(
     `/${role}/documents/report/${encodeURIComponent(id)}?compact=1`,
   );
 }

@@ -5,9 +5,10 @@ import {
   useThemePreference,
 } from './src/theme/ThemeProvider';
 import { ThemeBridge } from './src/theme/ThemeBridge';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   NavigationContainer,
+  getPathFromState,
   type LinkingOptions,
   type ParamListBase,
 } from '@react-navigation/native';
@@ -19,8 +20,35 @@ import Account, { AccountPrivacy } from './web/desktop/Account';
 import InvitationAcceptance from './web/InvitationAcceptance';
 import { Documents, Report } from './web/desktop/Records';
 import { Link } from './web/desktop/ui';
-import Workspace, { useDesktopLocation } from './web/desktop/Workspace';
-const acceptingInvitation = window.location.pathname === '/invite/accept';
+import Workspace from './web/desktop/Workspace';
+import {
+  notifyBrowserNavigation,
+  useBrowserLocation,
+} from './src/navigation/browserLocation.web';
+
+function syncNavigatorLocation() {
+  // React Navigation writes its history entry in its state listener.
+  queueMicrotask(notifyBrowserNavigation);
+}
+
+function SessionOverlay({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      className="dw-session-overlay"
+      aria-label="Session status"
+      ref={ref}
+      onCancel={event => event.preventDefault()}
+    >
+      {children}
+    </dialog>
+  );
+}
 const tenant = {
   TenantTabs: {
     path: 'tenant',
@@ -78,12 +106,19 @@ function BrowserNavigation() {
   const navigationTheme = useNavigationTheme();
   const { user, checking, sessionError, refreshSession, showLogin, signOut } =
     useAuth();
-  const path = useDesktopLocation();
+  const { path, search, entry } = useBrowserLocation();
   const { desktop: wide } = useThemePreference();
   const [initialized, setInitialized] = useState(false);
   useEffect(() => {
     if (!checking || user) setInitialized(true);
   }, [checking, user]);
+
+  if (path === '/privacy-policy') {
+    return <Account path={path}><AccountPrivacy /></Account>;
+  }
+  if (path === '/invite/accept') {
+    return <Account path={path}><InvitationAcceptance /></Account>;
+  }
 
   // Resolve the initial session before routing, then keep active forms mounted
   // when Firebase checks an identity after a user action.
@@ -111,8 +146,23 @@ function BrowserNavigation() {
           ResetEmailSent: 'reset/sent',
           InviteEmail: 'invite',
         };
+  const compact = new URLSearchParams(search).get('compact') === '1';
   const linking: LinkingOptions<ParamListBase> = {
     prefixes: [window.location.origin],
+    getPathFromState: (state, config) => {
+      const nextPath = getPathFromState(state, config);
+      const url = new URL(nextPath, window.location.origin);
+      const reset = url.pathname === '/reset' || url.pathname === '/reset/sent';
+      if (!reset && !compact) return nextPath;
+      if (reset) {
+        url.searchParams.delete('email');
+        if (url.searchParams.get('delivery') === 'email') {
+          url.searchParams.delete('delivery');
+        }
+      }
+      if (compact) url.searchParams.set('compact', '1');
+      return url.pathname + url.search;
+    },
     config: {
       screens,
       initialRouteName:
@@ -125,40 +175,36 @@ function BrowserNavigation() {
           : 'Login',
     },
   };
+  const role = user?.role;
+  const compactDocuments =
+    (!wide || compact) &&
+    role &&
+    (path === `/${role}/documents` ||
+      new RegExp(`^/${role}/documents/report/[a-f0-9]{32}$`).test(path));
+  const desktopGuard = ((wide && !compact) || compactDocuments) &&
+    (role === 'landlord' || role === 'tenant');
   const navigator = (
     <NavigationContainer
+      key={`${user?.id ?? 'signed-out'}:${entry}`}
       theme={navigationTheme}
-      onStateChange={() =>
-        window.dispatchEvent(new Event('leaseguard:navigation'))
-      }
+      onReady={syncNavigatorLocation}
+      onStateChange={syncNavigatorLocation}
       linking={linking}
       documentTitle={{
         formatter: options =>
           options?.title ? `${options.title} · LeaseGuard` : 'LeaseGuard',
       }}
     >
-      <RootNavigator />
+      <RootNavigator guardSession={!desktopGuard} />
     </NavigationContainer>
   );
-  const role = user?.role;
-  const compact =
-    new URLSearchParams(window.location.search).get('compact') === '1';
-  const compactDocuments =
-    !wide &&
-    role &&
-    (path === `/${role}/documents` ||
-      new RegExp(`^/${role}/documents/report/[a-f0-9]{32}$`).test(path));
-  if (
-    user &&
-    ((wide && !compact) || compactDocuments) &&
-    (role === 'landlord' || role === 'tenant')
-  ) {
+  if (user && desktopGuard) {
     const suspended = checking || Boolean(sessionError);
     return (
       <div className="dw-auth-guard" key={user.id}>
         <div inert={suspended} aria-hidden={suspended || undefined}>
           {compactDocuments ? (
-            <main className="dw-workspace dw-compact-documents">
+            <main className="dw-workspace dw-compact-documents" key={path + search}>
               <Link button href={`/${role}/history${compact ? '?compact=1' : ''}`}>
                 Back to history
               </Link>
@@ -169,15 +215,11 @@ function BrowserNavigation() {
               )}
             </main>
           ) : (
-            <Workspace role={role} path={path} fallback={navigator} />
+            <Workspace role={role} path={path} search={search} fallback={navigator} />
           )}
         </div>
         {suspended && (
-          <div
-            className="dw-session-overlay"
-            role="region"
-            aria-label="Session status"
-          >
+          <SessionOverlay>
             {checking ? (
               <div className="dw-session-card" role="status">
                 <h1>Checking your session</h1>
@@ -194,7 +236,7 @@ function BrowserNavigation() {
                 </div>
               </>
             )}
-          </div>
+          </SessionOverlay>
         )}
       </div>
     );
@@ -219,17 +261,7 @@ export default function App() {
       <SafeAreaProvider>
         <AuthProvider>
           <NotificationProvider>
-            {window.location.pathname === '/privacy-policy' ? (
-              <Account path="/privacy-policy">
-                <AccountPrivacy />
-              </Account>
-            ) : acceptingInvitation ? (
-              <Account path="/invite/accept">
-                <InvitationAcceptance />
-              </Account>
-            ) : (
-              <BrowserNavigation />
-            )}
+            <BrowserNavigation />
           </NotificationProvider>
         </AuthProvider>
       </SafeAreaProvider>

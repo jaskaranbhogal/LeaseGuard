@@ -1,3 +1,5 @@
+import { navigateWeb } from './browserLocation.web';
+
 export function openDocuments(role: 'landlord' | 'tenant') {
-  window.location.assign(`/${role}/documents?compact=1`);
+  navigateWeb(`/${role}/documents?compact=1`);
 }

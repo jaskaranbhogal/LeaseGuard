@@ -121,7 +121,11 @@ export default function RegisterScreen({ navigation }: Props) {
         return;
       }
       try {
-        completeSignIn(await synchronizeFirebaseUser(await firebaseUser.getIdToken(true)), firebaseUser.uid);
+        const user = await synchronizeFirebaseUser(
+          await firebaseUser.getIdToken(true),
+          firebaseUser.uid,
+        );
+        completeSignIn(user, firebaseUser.uid);
       } catch (failure) {
         if (failure instanceof ApiError && failure.code === 'account_link_required') {
           setLinkRequired(true);
@@ -146,7 +150,12 @@ export default function RegisterScreen({ navigation }: Props) {
     setLoading(true);
     setError('');
     try {
-      completeSignIn(await linkLegacyAccount(await firebaseUser.getIdToken(), legacyPassword), firebaseUser.uid);
+      const user = await linkLegacyAccount(
+        await firebaseUser.getIdToken(),
+        legacyPassword,
+        firebaseUser.uid,
+      );
+      completeSignIn(user, firebaseUser.uid);
     } catch (failure) {
       setError(firebaseErrorMessage(failure));
     } finally {

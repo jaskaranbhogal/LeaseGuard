@@ -53,9 +53,9 @@ Upstream release references: [Pillow 13.0.0](https://pillow.readthedocs.io/en/st
 - Removed/failed intents remain discoverable. Cleanup freezes expired media,
   verifies local deadlines and actual provider creation age, checkpoints confirmed
   deletion and preserves references for retry. No live deletion was performed.
-- Existing Gemini behavior, schemas and 3/account/day plus 30/global/day limits are
-  preserved. The maintenance path has no paid execution route. Evaluations used
-  mocked replay only.
+- Gemini uses the existing schemas and shared limits of 100 calls per user and
+  500 calls globally per UTC day. The maintenance path has no paid execution
+  route. Evaluations used mocked replay only.
 - Source scanning compared files against configured secret values without printing
   them and checked common private-key/token patterns. No matches were found.
   Private .env and local signing keys are ignored. Temporary files, database data,

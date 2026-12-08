@@ -299,10 +299,8 @@ class GuidedTests(TransactionTestCase):
                 retry_options=types.HttpRetryOptions(attempts=1),
             ))
 
-        # Five steps in this fixture; production's three-call daily limit is unchanged.
         with patch('guided_inspections.store.media.retrieve', return_value=image().read()), \
-                patch('inspections.services._get_client', side_effect=offline_client), \
-                patch('inspections.storage.DAILY_AI_CALLS_PER_USER', 5):
+                patch('inspections.services._get_client', side_effect=offline_client):
             for photo in self.record['photos']:
                 self.assertEqual(self.action('compare', photo_id=photo['id']).status_code, 200)
                 self.assertEqual(self.action('compare', photo_id=photo['id']).status_code, 200)
@@ -392,11 +390,18 @@ class GuidedTests(TransactionTestCase):
         self.assertEqual(self.action('compare', photo_id=self.record['photos'][0]['id']).status_code, 409)
         self.assertEqual(self.action('approve-baseline').status_code, 200)
         self.record = self.create('periodic', 'periodic_budget_001'); self.fill(); self.client.force_login(self.landlord)
-        for _ in range(3): self.assertTrue(storage.consume_daily_call(str(self.landlord.pk)))
-        with patch('guided_inspections.store.media.retrieve', return_value=b'photo'), patch('guided_inspections.store.compare_images_safe') as ai:
+        for _ in range(storage.DAILY_AI_CALLS_PER_USER):
+            self.assertTrue(storage.consume_daily_call(str(self.landlord.pk)))
+        with (
+            patch('guided_inspections.store.media.retrieve', return_value=b'photo'),
+            patch('guided_inspections.store.compare_images_safe',
+                  side_effect=AssertionError('An exhausted AI budget must prevent provider calls')) as ai,
+        ):
             self.assertEqual(self.action('compare', photo_id=self.record['photos'][0]['id']).status_code, 200)
             ai.assert_not_called()
-        self.assertEqual(self.record['comparisons'][0]['result']['analysis_status'], 'unavailable')
+        result = self.record['comparisons'][0]['result']
+        self.assertEqual(result['analysis_status'], 'unavailable')
+        self.assertTrue(result['requires_manual_review'])
 
     def test_private_photo_proxy_and_wrong_user(self):
         self.fill()
@@ -761,13 +766,17 @@ class GuidedTests(TransactionTestCase):
 
     def test_local_ai_quotas_are_atomic_across_concurrent_requests(self):
         from concurrent.futures import ThreadPoolExecutor
+        account_limit = storage.DAILY_AI_CALLS_PER_USER
+        global_limit = storage.GLOBAL_AI_CALLS_PER_DAY
         with ThreadPoolExecutor(max_workers=8) as pool:
-            reservations = list(pool.map(lambda _: storage.consume_daily_call('concurrent-account'), range(12)))
-        self.assertEqual(sum(reservations), 3)
+            reservations = list(pool.map(storage.consume_daily_call, ['concurrent-account'] * (account_limit + 12)))
+        self.assertEqual(sum(reservations), account_limit)
+
         storage.database().inspection_ai_usage.delete_many({})  # isolated test DB only
+        accounts = (f'account-{i}' for i in range(global_limit + 12))
         with ThreadPoolExecutor(max_workers=8) as pool:
-            reservations = list(pool.map(lambda i: storage.consume_daily_call(f'account-{i}'), range(42)))
-        self.assertEqual(sum(reservations), 30)
+            reservations = list(pool.map(storage.consume_daily_call, accounts))
+        self.assertEqual(sum(reservations), global_limit)
 
     def test_cross_unit_baselines_and_incompatible_templates_never_compare(self):
         from .models import LandlordBaselineDraft

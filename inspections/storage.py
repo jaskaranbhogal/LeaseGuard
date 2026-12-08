@@ -18,8 +18,8 @@ from . import media
 from .media import StorageError
 
 RETENTION_DAYS = 90
-DAILY_AI_CALLS_PER_USER = 3
-GLOBAL_AI_CALLS_PER_DAY = 30
+DAILY_AI_CALLS_PER_USER = 100
+GLOBAL_AI_CALLS_PER_DAY = 500
 
 
 @lru_cache(maxsize=1)
@@ -101,7 +101,7 @@ def create_pair(owner_id, room, area, baseline_bytes, current_bytes):
 
 
 def consume_daily_call(owner_id):
-    """Atomic global and per-user limits; never more than 30 model calls/day."""
+    """Reserve one call against the shared global and per-user UTC daily limits."""
     db = database()
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 

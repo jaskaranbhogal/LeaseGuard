@@ -28,6 +28,20 @@ type AuthState = {
   applyProfile: (user: User) => void;
 };
 const AuthContext = createContext<AuthState | null>(null);
+const SESSION_RENEWAL_MS = 60_000;
+
+function isTemporarySessionFailure(error: unknown) {
+  if (error instanceof ApiError) {
+    return error.status === undefined || error.status >= 500 || error.status === 429;
+  }
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error.code === 'auth/network-request-failed' ||
+      error.code === 'auth/too-many-requests')
+  );
+}
 
 function logSessionFailure(error: unknown) {
   if (!__DEV__) return;
@@ -48,18 +62,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const currentUser = useRef<User | null>(null);
   const [checking, setChecking] = useState(true);
   const [sessionError, setSessionError] = useState('');
-  const pending = useRef<AbortController | null>(null);
+  const pending = useRef<{ controller: AbortController; done: Promise<void> } | null>(null);
+  const lastVerifiedAt = useRef<number | null>(null);
+  const switchingIdentity = useRef(false);
+  const restorePaused = useRef(false);
   const signingOut = useRef(false);
   const authInitialized = useRef(false);
   const firebaseUid = useRef<string | null | undefined>(undefined);
   const authGeneration = useRef(0);
   const logoutPending = useRef(false);
-  const logoutInFlight = useRef(false);
+  const logoutInFlight = useRef<Promise<void> | null>(null);
   const pendingLogoutFirebaseUid = useRef<string | null>(null);
   const localSignOut = useRef(false);
 
   const cancelCheck = useCallback(() => {
-    pending.current?.abort();
+    pending.current?.controller.abort();
     pending.current = null;
   }, []);
 
@@ -68,90 +85,106 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(nextUser);
   }, []);
 
-  const invalidateBackendSession = useCallback(async () => {
-    if (logoutInFlight.current) return false;
-    logoutInFlight.current = true;
-    try {
-      await logout(undefined, pendingLogoutFirebaseUid.current ?? undefined);
-      logoutPending.current = false;
-      pendingLogoutFirebaseUid.current = null;
-      if (!currentFirebaseUser()) setSessionError('');
-      return true;
-    } catch {
-      // The local account stays cleared. Django also gives Firebase sessions
-      // a short server-side expiry so a network failure cannot leave access
-      // valid indefinitely; retry when the app returns to the foreground.
-      logoutPending.current = true;
-      setSessionError(
-        'LeaseGuard could not confirm sign-out. Reconnect to finish signing out.',
-      );
-      return false;
-    } finally {
-      logoutInFlight.current = false;
-    }
+  const invalidateBackendSession = useCallback(() => {
+    if (logoutInFlight.current) return logoutInFlight.current;
+    const generation = authGeneration.current;
+    const uid = pendingLogoutFirebaseUid.current;
+    const operation = logout(undefined, uid ?? undefined)
+      .then(() => {
+        if (pendingLogoutFirebaseUid.current === uid) {
+          logoutPending.current = false;
+          pendingLogoutFirebaseUid.current = null;
+        }
+        if (generation === authGeneration.current && !currentFirebaseUser()) {
+          setSessionError('');
+        }
+      })
+      .catch(() => {
+        // The local account stays cleared. Retry the Django logout on resume.
+        logoutPending.current = true;
+        if (generation === authGeneration.current) {
+          setSessionError(
+            'LeaseGuard could not confirm sign-out. Reconnect to finish signing out.',
+          );
+        }
+      })
+      .finally(() => {
+        logoutInFlight.current = null;
+      });
+    logoutInFlight.current = operation;
+    return operation;
   }, []);
 
   const refreshSession = useCallback(async () => {
-    if (signingOut.current || localSignOut.current) return;
+    if (
+      !authInitialized.current ||
+      signingOut.current ||
+      localSignOut.current ||
+      switchingIdentity.current
+    ) return;
     if (logoutPending.current && !currentFirebaseUser()) {
+      const generation = authGeneration.current;
       setChecking(true);
       await invalidateBackendSession();
-      setChecking(false);
+      if (generation === authGeneration.current) setChecking(false);
       return;
     }
+    if (restorePaused.current) return;
     // Do not abort an in-flight token exchange: its HTTP response may still
     // rotate the session cookie. Auth changes wait behind it in the service
     // mutation queue, and its generation check prevents stale UI updates.
-    if (pending.current) return;
+    if (pending.current) return pending.current.done;
     const controller = new AbortController();
-    pending.current = controller;
     const generation = authGeneration.current;
     const expectedUid = currentFirebaseUser()?.uid ?? null;
-    setChecking(true);
-    setSessionError('');
-    try {
-      const sessionUser = await getSession(controller.signal);
-      if (
-        !controller.signal.aborted &&
-        generation === authGeneration.current &&
-        (currentFirebaseUser()?.uid ?? null) === expectedUid
-      ) {
+    if (expectedUid !== firebaseUid.current) return;
+    const startedAt = Date.now();
+    const isCurrent = () =>
+      !controller.signal.aborted &&
+      generation === authGeneration.current &&
+      (currentFirebaseUser()?.uid ?? null) === expectedUid;
+    // Keep a verified account interactive and leave any existing recovery
+    // message in place until the retry actually verifies the session.
+    if (!currentUser.current) setChecking(true);
+    const done = (async () => {
+      try {
+        const sessionUser = await getSession(controller.signal);
+        if (!isCurrent()) return;
         if (expectedUid) {
           logoutPending.current = false;
           pendingLogoutFirebaseUid.current = null;
         }
+        lastVerifiedAt.current = sessionUser ? startedAt : null;
         updateUser(sessionUser);
-      }
-    } catch (error) {
-      if (
-        !controller.signal.aborted &&
-        generation === authGeneration.current &&
-        (currentFirebaseUser()?.uid ?? null) === expectedUid
-      ) {
+        setSessionError('');
+      } catch (error) {
+        if (!isCurrent()) return;
+        lastVerifiedAt.current = null;
         if (error instanceof ApiError && error.code === 'account_link_required') {
           logSessionFailure(error);
           updateUser(null);
           setSessionError('');
         } else if (
-          expectedUid &&
           currentUser.current &&
-          error instanceof ApiError &&
-          (error.status === undefined || error.status >= 500 || error.status === 429)
+          isTemporarySessionFailure(error)
         ) {
           // Keep the authenticated navigator mounted during temporary backend
           // outages. The overlay blocks protected UI actions while preserving
           // in-progress screen state until Firebase can renew the Django
           // session on retry or app resume.
-          setSessionError(error.message);
+          setSessionError(
+            error instanceof ApiError ? error.message : 'Unable to check your session. Please try again.',
+          );
         } else if (expectedUid) {
           updateUser(null);
+          setChecking(true);
           // A Firebase identity that Django can no longer verify must not keep
           // the old Django cookie session available to the next screen.
           if (!logoutPending.current) {
             pendingLogoutFirebaseUid.current = expectedUid;
           }
           await invalidateBackendSession();
-          if (generation === authGeneration.current) {
+          if (isCurrent()) {
             setSessionError('Your sign-in could not be verified. Please sign in again.');
           }
         } else {
@@ -162,13 +195,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               : 'Unable to check your session. Please try again.',
           );
         }
+      } finally {
+        if (pending.current?.controller === controller) pending.current = null;
+        if (isCurrent()) setChecking(false);
       }
-    } finally {
-      if (pending.current === controller) pending.current = null;
-      if (!controller.signal.aborted && generation === authGeneration.current) {
-        setChecking(false);
-      }
-    }
+    })();
+    pending.current = { controller, done };
+    return done;
   }, [invalidateBackendSession, updateUser]);
 
   useEffect(() => {
@@ -194,6 +227,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const previousUid = firebaseUid.current;
       firebaseUid.current = nextUid;
       const generation = ++authGeneration.current;
+      lastVerifiedAt.current = null;
+      restorePaused.current = false;
+      switchingIdentity.current = Boolean(firebaseUser);
       updateUser(null); // Hide the previous account before any network request.
       setSessionError('');
       setChecking(Boolean(firebaseUser));
@@ -203,7 +239,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setChecking(false);
         if (previousUid) {
           pendingLogoutFirebaseUid.current = previousUid;
-          invalidateBackendSession().catch(() => false);
+          invalidateBackendSession();
         }
         return;
       }
@@ -215,48 +251,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           pendingLogoutFirebaseUid.current = previousUid;
           await invalidateBackendSession();
         }
+        await pending.current?.done;
         if (
           generation === authGeneration.current &&
           currentFirebaseUser()?.uid === nextUid
         ) {
-          await refreshSession();
+          switchingIdentity.current = false;
+          if (!currentUser.current) await refreshSession();
         }
       })().catch(() => undefined);
     });
     return () => {
       unsubscribe();
       ++generationRef.current;
+      authInitialized.current = false;
+      switchingIdentity.current = false;
       cancelCheck();
     };
   }, [cancelCheck, invalidateBackendSession, refreshSession, updateUser]);
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') {
-        if (logoutPending.current && !currentFirebaseUser()) {
-          invalidateBackendSession().catch(() => false);
+    let timer: ReturnType<typeof setTimeout>;
+    const scheduleRenewal = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (
+          AppState.currentState === 'active' &&
+          (currentFirebaseUser() || logoutPending.current)
+        ) {
+          refreshSession().catch(() => undefined);
         }
-        else refreshSession().catch(() => undefined);
-      }
-    });
-    const timer = setInterval(() => {
-      if (AppState.currentState !== 'active') return;
-      if (logoutPending.current && !currentFirebaseUser()) {
-        invalidateBackendSession().catch(() => false);
-      }
-      else if (currentFirebaseUser() && !pending.current) {
-        refreshSession().catch(() => undefined);
-      }
-    }, 60000);
-    return () => {
-      subscription.remove();
-      clearInterval(timer);
+        scheduleRenewal();
+      }, SESSION_RENEWAL_MS);
     };
-  }, [invalidateBackendSession, refreshSession]);
+    scheduleRenewal();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active' || pending.current || switchingIdentity.current) return;
+      // A recent Firebase exchange already renewed the session. An overdue
+      // foreground check also restarts the timer so it cannot race the tick.
+      if (
+        currentFirebaseUser() &&
+        lastVerifiedAt.current !== null &&
+        Date.now() - lastVerifiedAt.current < SESSION_RENEWAL_MS
+      ) return;
+      refreshSession().catch(() => undefined);
+      scheduleRenewal();
+    });
+    return () => {
+      subscription?.remove();
+      clearTimeout(timer);
+    };
+  }, [refreshSession]);
 
   const completeSignIn = (authenticated: User, expectedUid?: string) => {
-    if (expectedUid && currentFirebaseUser()?.uid !== expectedUid) return;
+    if (signingOut.current || (expectedUid && currentFirebaseUser()?.uid !== expectedUid)) return;
+    restorePaused.current = false;
     localSignOut.current = false;
+    switchingIdentity.current = false;
+    ++authGeneration.current;
+    lastVerifiedAt.current = Date.now();
     logoutPending.current = false;
     pendingLogoutFirebaseUid.current = null;
     setSessionError('');
@@ -264,6 +317,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     updateUser(authenticated);
   };
   const showLogin = () => {
+    restorePaused.current = true;
+    switchingIdentity.current = false;
+    ++authGeneration.current;
     updateUser(null);
     setChecking(false);
     if (!logoutPending.current) setSessionError('');
@@ -272,6 +328,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const expectedUid = currentFirebaseUser()?.uid ?? firebaseUid.current ?? null;
     pendingLogoutFirebaseUid.current = expectedUid;
     localSignOut.current = true;
+    switchingIdentity.current = false;
+    lastVerifiedAt.current = null;
     ++authGeneration.current;
     updateUser(null);
     setChecking(false);

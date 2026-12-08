@@ -1,5 +1,5 @@
 import { themedStyles } from '../src/theme/ThemeProvider';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { isSignInWithEmailLink, signInWithEmailLink } from 'firebase/auth';
 import { webAuth } from './firebase';
@@ -12,10 +12,11 @@ import FormInput from '../src/components/Field';
 import Button from '../src/components/Button';
 import { spacing } from '../src/theme/spacing';
 import { INTRO, SECTIONS } from '../src/screens/shared/PrivacyPolicyScreen';
+import { navigateWeb } from '../src/navigation/browserLocation.web';
 
 // Keep secrets only in memory and scrub before rendering. No localStorage,
 // analytics, clipboard, logging or email-address URL parameters.
-const emailLink = window.location.href;
+let initialEmailLink = '';
 function invitationToken(link: string, depth = 0): string {
   if (depth > 3) return '';
   try {
@@ -27,14 +28,19 @@ function invitationToken(link: string, depth = 0): string {
     return nested ? invitationToken(nested, depth + 1) : '';
   } catch { return ''; }
 }
-const token = invitationToken(emailLink);
 if (window.location.pathname === '/invite/accept') {
+  initialEmailLink = window.location.href;
   window.history.replaceState(null, '', '/invite/accept');
 }
 
 export default function InvitationAcceptance() {
   const styles = useStyles();
   const { completeSignIn, signOut, checking } = useAuth();
+  const [emailLink] = useState(initialEmailLink);
+  useEffect(() => {
+    initialEmailLink = '';
+  }, []);
+  const token = invitationToken(emailLink);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -63,7 +69,7 @@ export default function InvitationAcceptance() {
       const firebaseUser = completedUid ? webAuth.currentUser : (await signInWithEmailLink(webAuth, email.trim(), emailLink)).user;
       if (!firebaseUser || (completedUid && firebaseUser.uid !== completedUid)) throw new Error('The active account changed. Reopen your invitation email.');
       setCompletedUid(firebaseUser.uid);
-      const user = await synchronizeFirebaseUser(await firebaseUser.getIdToken(true));
+      const user = await synchronizeFirebaseUser(await firebaseUser.getIdToken(true), firebaseUser.uid);
       if (user.role === 'landlord') throw new Error('This is a landlord account. It cannot accept a tenant invitation. Sign out and use the invited tenant account.');
       completeSignIn(user, firebaseUser.uid);
       setVerified(true);
@@ -77,7 +83,7 @@ export default function InvitationAcceptance() {
     try {
       const firebaseUser = webAuth.currentUser;
       if (!firebaseUser) throw new Error('Reopen the invitation email.');
-      const user = await linkLegacyAccount(await firebaseUser.getIdToken(true), legacyPassword);
+      const user = await linkLegacyAccount(await firebaseUser.getIdToken(true), legacyPassword, firebaseUser.uid);
       setLegacyPassword('');
       if (user.role === 'landlord') throw new Error('A landlord account cannot accept a tenant invitation.');
       completeSignIn(user, firebaseUser.uid);
@@ -91,13 +97,13 @@ export default function InvitationAcceptance() {
     try {
       const firebaseUser = webAuth.currentUser;
       if (!firebaseUser) throw new Error('Sign in through a new invitation link.');
-      let user = await synchronizeFirebaseUser(await firebaseUser.getIdToken(true));
+      let user = await synchronizeFirebaseUser(await firebaseUser.getIdToken(true), firebaseUser.uid);
       if (user.role === null && user.canChooseRole) user = await chooseRole('tenant');
       if (user.role !== 'tenant') throw new Error('A tenant account is required.');
       await authPost('/housing/consent/', { policy_version: '2026-11-21', accepted: true });
       await authPost('/tenant/invite/accept/', { token });
       completeSignIn(user, firebaseUser.uid);
-      window.location.replace('/tenant');
+      navigateWeb('/tenant', true);
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to accept the invitation.'); }
     finally { setBusy(false); }
   }
@@ -127,7 +133,7 @@ export default function InvitationAcceptance() {
       </>}
     </>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    <Button title="Return to LeaseGuard" onPress={() => window.location.replace('/')} disabled={busy} />
+    <Button title="Return to LeaseGuard" onPress={() => navigateWeb('/', true)} disabled={busy} />
     </ScreenContainer>
     <aside className="dw-invitation-help">
       <h2>Your rental</h2>

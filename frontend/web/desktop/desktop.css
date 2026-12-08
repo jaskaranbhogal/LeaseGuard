@@ -378,6 +378,11 @@ body,
 .dw-link-button:hover {
   text-decoration: underline;
 }
+.dw-invitation-check {
+  padding: 0;
+  justify-self: start;
+  text-decoration: underline;
+}
 .dw-link-button.dw-danger {
   color: #97251b;
 }
@@ -663,6 +668,12 @@ body,
   position: fixed;
   z-index: 100;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
   background: #f3f6f8;
   display: grid;
   align-content: center;
@@ -674,6 +685,12 @@ body,
   --accent: #0d766e;
   --line: #dbe5ea;
   --surface: #fff;
+}
+.dw-session-overlay::backdrop {
+  background: transparent;
+}
+.dw-session-overlay .dw-button {
+  margin: 0;
 }
 .dw-pdf-dialog {
   width: min(960px, 92vw);

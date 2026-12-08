@@ -373,13 +373,25 @@ def respond_invite(request, decision):
         return JsonResponse({'detail': 'Tenant access required.'}, status=403)
     require_consent(request)
     data = body(request)
-    token = text(data, 'token', 128)
-    if not re.fullmatch(r'[a-zA-Z0-9_-]{43}', token):
-        raise ValueError
-    digest = hashlib.sha256(token.encode()).hexdigest()
+    email = request.user.email.lower()
+    if decision == 'decline' and 'invitationId' in data:
+        invitation_id = text(data, 'invitationId', 32)
+        if not re.fullmatch(r'[a-f0-9]{32}', invitation_id) or 'token' in data:
+            raise ValueError
+        # The public ID identifies the invitation only. Declining without the
+        # email link requires the verified bearer identity of its recipient.
+        claims = getattr(request, 'firebase_claims', {})
+        if claims.get('email_verified') is not True or claims.get('email', '').lower() != email:
+            return JsonResponse({'detail': 'Sign in with the verified invited email to decline.'}, status=403)
+        selector = {'public_id': invitation_id, 'auth_method': 'firebase-link'}
+    else:
+        token = text(data, 'token', 128)
+        if not re.fullmatch(r'[a-zA-Z0-9_-]{43}', token):
+            raise ValueError
+        selector = {'token_hash': hashlib.sha256(token.encode()).hexdigest()}
     now = timezone.now()
     def respond(session):
-        invitation = coll(TenantInvitation).find_one({'token_hash': digest, 'email': request.user.email.lower(),
+        invitation = coll(TenantInvitation).find_one({**selector, 'email': email,
             'status': 'pending', 'expires_at': {'$gt': now}}, session=session)
         if not invitation:
             raise Conflict('Invitation is invalid, expired, or already used.')
