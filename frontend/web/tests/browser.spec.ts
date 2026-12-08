@@ -182,7 +182,7 @@ test('shared forms, validation, browser history and protected URLs', async ({
   await expect(
     page.getByText('Enter your email address.', { exact: true }),
   ).toBeVisible();
-  await page.getByText('Register', { exact: true }).click();
+  await page.getByRole('link', { name: 'Create account', exact: true }).click();
   await expect(page).toHaveURL(/register/);
   await expect(page.getByLabel('Full name', { exact: true })).toBeVisible();
   await page.goBack();
@@ -220,6 +220,37 @@ test('existing login design fits six mobile/tablet/desktop widths', async ({
       });
   }
 });
+
+test('web sign-in links to the Firebase password reset form without putting the email in the URL', async ({ page }) => {
+  let resetRequests = 0;
+  const email = 'reset-fixture@example.invalid';
+  await page.route('https://identitytoolkit.googleapis.com/**', async route => {
+    expect(new URL(route.request().url()).pathname).toContain(':sendOobCode');
+    expect(route.request().postDataJSON()).toMatchObject({ requestType: 'PASSWORD_RESET', email });
+    resetRequests++;
+    await route.fulfill({ json: { email } });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Create account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Register', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Joining an invited unit?' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /legacy leaseguard password/i })).toHaveCount(0);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  const resetLink = page.getByRole('link', { name: 'Forgot password?' });
+  await expect(resetLink).toHaveAttribute('href', '/reset');
+  await resetLink.click();
+  await expect(page).toHaveURL('/reset');
+  await expect(page.getByRole('heading', { name: 'Reset password' })).toBeVisible();
+  await expect(page.getByLabel('Email address')).toHaveValue(email);
+  await page.getByRole('button', { name: 'Send reset email' }).click();
+  await expect(page).toHaveURL('/reset/sent');
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  expect(resetRequests).toBe(1);
+  await page.getByRole('button', { name: 'Return to sign in' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
+
 for (const [width, surface, theme] of [
   [375, 'mobile', 'original'],
   [375, 'mobile', 'dark'],
@@ -233,15 +264,15 @@ for (const [width, surface, theme] of [
       localStorage.setItem(`leaseguard.${target}Theme`, preference);
     }, { target: surface, preference: theme });
     await page.goto('/');
-    const invitation = page.getByRole('link', { name: 'Joining an invited unit?' });
+    const privacy = page.getByRole('link', { name: 'Privacy policy' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Forgot password/i })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Register' })).toBeVisible();
-    await invitation.scrollIntoViewIfNeeded();
-    await expect(invitation).toBeInViewport();
-    expect(await invitation.evaluate(element => {
+    await expect(page.getByRole('link', { name: 'Create account', exact: true })).toBeVisible();
+    await privacy.scrollIntoViewIfNeeded();
+    await expect(privacy).toBeInViewport();
+    expect(await privacy.evaluate(element => {
       for (let parent = element.parentElement; parent && parent !== document.body;
         parent = parent.parentElement) {
         if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY) &&
@@ -252,8 +283,8 @@ for (const [width, surface, theme] of [
     await expect(page.locator('.pwa-install')).toHaveCSS('position', 'static');
     if (info.project.name === 'chromium')
       await page.screenshot({ path: `test-results/login-short-${width}-${theme}.png`, fullPage: true });
-    await invitation.click();
-    await expect(page).toHaveURL(/\/invite/);
+    await privacy.click();
+    await expect(page).toHaveURL('/privacy-policy');
   });
 }
 test('landlord bearer transport, navigation, refresh and logout', async ({
@@ -1699,10 +1730,10 @@ test('desktop and compact screens share history without reloading', async ({ pag
       documents.push(new URL(request.url()).pathname);
     }
   });
-  await page.getByRole('link', { name: 'Check for a unit invitation' }).click();
-  await expect(page).toHaveURL('/tenant?compact=1');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('tab', { name: 'History', exact: true }).click();
-  await expect(page).toHaveURL('/tenant/history?compact=1');
+  await expect(page).toHaveURL('/tenant/history');
   await page.getByRole('button', { name: 'Documents', exact: true }).click();
   await expect(page).toHaveURL('/tenant/documents?compact=1');
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
@@ -1710,19 +1741,82 @@ test('desktop and compact screens share history without reloading', async ({ pag
   await page.goBack();
   await expect(page.getByRole('tab', { name: 'History', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.goBack();
-  await expect(page).toHaveURL('/tenant?compact=1');
-  await page.goBack();
+  await expect(page).toHaveURL('/tenant');
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
   await page.goForward();
-  await expect(page.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await page.goForward();
-  await expect(page).toHaveURL('/tenant/history?compact=1');
+  await expect(page.getByRole('heading', { name: 'Condition history', exact: true })).toBeVisible();
   await page.goForward();
   await expect(page).toHaveURL('/tenant/documents?compact=1');
   await page.getByRole('link', { name: 'Back to history' }).click();
   await expect(page.getByRole('tab', { name: 'History', exact: true })).toHaveAttribute('aria-selected', 'true');
   expect(documents).toEqual([]);
   expect(requests.filter(url => url.includes('/auth/firebase/session/'))).toHaveLength(before);
+});
+
+test('checking for an invitation stays on desktop and declining returns home', async ({ page }) => {
+  await fixtureLogin(page, 'tenant', true);
+  const invitationId = 'b'.repeat(32);
+  const tenantState = {
+    consented: true,
+    welcomed: true,
+    baselineReviewed: false,
+    movePhotos: {},
+    unit: null,
+    details: null,
+    pendingInvite: null,
+  };
+  let pending = false;
+  let declineRequests = 0;
+  await page.route('**/api/tenant/state/', route => route.fulfill({
+    json: {
+      ...tenantState,
+      pendingInvite: pending ? {
+        id: invitationId,
+        email: 'tenant@example.invalid',
+        acceptanceMethod: 'firebase-link',
+        landlordName: 'Your landlord',
+        street: 'Private invitation',
+        city: '',
+        unit: 'Private',
+        bedrooms: '',
+        bathrooms: '',
+        previewLocked: true,
+      } : null,
+    },
+  }));
+  await page.route('**/api/tenant/invite/decline/', route => {
+    expect(route.request().postDataJSON()).toEqual({ invitationId });
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    if (++declineRequests === 1) {
+      return route.fulfill({ status: 503, json: { detail: 'Try declining again.' } });
+    }
+    pending = false;
+    return route.fulfill({ json: tenantState });
+  });
+  const check = page.getByRole('button', { name: 'Check for a unit invitation' });
+  await check.click();
+  await expect(page.getByText('No pending invitations.')).toBeVisible();
+  await expect(page).toHaveURL('/tenant');
+  await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
+
+  pending = true;
+  await check.click();
+  await expect(page.getByRole('heading', { name: "You've been invited" })).toBeVisible();
+  const decline = page.getByRole('button', { name: 'Decline', exact: true });
+  const confirm = page.getByRole('dialog', { name: 'Decline invite?' });
+  await decline.click();
+  await confirm.getByRole('button', { name: 'Go back' }).click();
+  expect(declineRequests).toBe(0);
+  await decline.click();
+  await confirm.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Try declining again.');
+  await decline.click();
+  await confirm.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(page).toHaveURL('/tenant');
+  await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  expect(declineRequests).toBe(2);
 });
 
 test('desktop renewal preserves a draft, restricts failed sessions during retry, and removes revoked access', async ({ page }) => {

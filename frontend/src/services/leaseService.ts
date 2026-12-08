@@ -50,6 +50,8 @@ export const tenantApi = {
   state: () => request<TenantState>('/tenant/state/'),
   respond: (decision: 'accept' | 'decline', token: string) =>
     authPost<TenantState>(`/tenant/invite/${decision}/`, { token }),
+  declineFirebaseInvite: (invitationId: string) =>
+    authPost<TenantState>('/tenant/invite/decline/', { invitationId }),
 };
 export type Appointment = {
   id: string;

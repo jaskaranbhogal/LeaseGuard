@@ -9,12 +9,14 @@ import type { Property } from '../../src/types/housing';
 import {
   Badge,
   date,
+  Feedback,
   label,
   Link,
   LoadState,
   Section,
   Table,
   Title,
+  useAction,
   useResource,
 } from './ui';
 
@@ -239,7 +241,7 @@ function LandlordOverview({
   );
 }
 
-export function TenantHome() {
+export function TenantHome({ checkForInvite }: { checkForInvite: () => Promise<void> }) {
   const resource = useResource(loadTenant);
   return (
     <>
@@ -255,17 +257,20 @@ export function TenantHome() {
         }
       />
       <LoadState {...resource} />
-      {resource.value && <TenantOverview data={resource.value} />}
+      {resource.value && <TenantOverview data={resource.value} checkForInvite={checkForInvite} />}
     </>
   );
 }
 
 function TenantOverview({
   data: [housing, guided, maintenance, updates],
+  checkForInvite,
 }: {
   data: Awaited<ReturnType<typeof loadTenant>>;
+  checkForInvite: () => Promise<void>;
 }) {
   const shared = useResource(loadSharedDocuments);
+  const invitation = useAction();
   const upcoming = guided.inspections
     .filter(item => editable(item.status))
     .sort((a, b) => a.due_at.localeCompare(b.due_at))[0];
@@ -310,9 +315,17 @@ function TenantOverview({
               <h2>No assigned inspections yet</h2>
               <p>New inspection assignments will appear here.</p>
               {!housing.unit && (
-                <Link href="/tenant?compact=1">
-                  Check for a unit invitation
-                </Link>
+                <>
+                  <button
+                    type="button"
+                    className="dw-link-button dw-invitation-check"
+                    disabled={invitation.busy}
+                    onClick={() => invitation.run(checkForInvite, 'No pending invitations.')}
+                  >
+                    Check for a unit invitation
+                  </button>
+                  <Feedback error={invitation.error} notice={invitation.notice} />
+                </>
               )}
             </>
           )}

@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Link as NavigationLink } from '@react-navigation/native';
 import Button from '../../components/Button';
 import Input from '../../components/Input';
 import ScreenContainer from '../../components/ScreenContainer';
@@ -248,26 +249,38 @@ export default function LoginScreen({ navigation }: Props) {
           returnKeyType="go"
           onSubmitEditing={submit}
         />
-        <Pressable
-          accessibilityRole="link"
-          disabled={false}
-          style={styles.forgot}
-          onPress={() =>
-            navigation.navigate('ForgotPassword', { email: email.trim() })
-          }
-        >
-          <Text style={styles.link}>Forgot password?</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Reset a legacy LeaseGuard password"
-          disabled={loading}
-          onPress={() =>
-            navigation.navigate('ForgotPassword', { email: email.trim(), legacy: true })
-          }
-        >
-          <Text style={styles.link}>Reset a legacy LeaseGuard password</Text>
-        </Pressable>
+        {Platform.OS === 'web' ? (
+          <NavigationLink<AuthStackParamList>
+            screen="ForgotPassword"
+            href="/reset"
+            params={{ email: email.trim() }}
+            style={[styles.forgot, styles.link, styles.webResetLink]}
+          >
+            Forgot password?
+          </NavigationLink>
+        ) : (
+          <Pressable
+            accessibilityRole="link"
+            style={styles.forgot}
+            onPress={() =>
+              navigation.navigate('ForgotPassword', { email: email.trim() })
+            }
+          >
+            <Text style={styles.link}>Forgot password?</Text>
+          </Pressable>
+        )}
+        {Platform.OS !== 'web' && (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Reset a legacy LeaseGuard password"
+            disabled={loading}
+            onPress={() =>
+              navigation.navigate('ForgotPassword', { email: email.trim(), legacy: true })
+            }
+          >
+            <Text style={styles.link}>Reset a legacy LeaseGuard password</Text>
+          </Pressable>
+        )}
         <Button
           title={Platform.OS === 'web' ? 'Sign in' : 'Login'}
           disabled={loading}
@@ -359,29 +372,33 @@ export default function LoginScreen({ navigation }: Props) {
             />
           </View>
         ) : null}
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Register"
-          disabled={loading}
-          style={styles.register}
-          onPress={() => navigation.navigate('Register')}
-        >
-          <Text style={styles.registerText}>
-            Don’t have an account?{' '}
-            <Text style={styles.strongLink}>Register</Text>
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Joining an invited unit?"
-          disabled={loading}
-          style={styles.register}
-          onPress={() => navigation.navigate('InviteEmail')}
-        >
-          <Text style={styles.registerText}>
-            Got an invite? <Text style={styles.strongLink}>Join your unit</Text>
-          </Text>
-        </Pressable>
+        {Platform.OS !== 'web' && (
+          <>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Register"
+              disabled={loading}
+              style={styles.register}
+              onPress={() => navigation.navigate('Register')}
+            >
+              <Text style={styles.registerText}>
+                Don’t have an account?{' '}
+                <Text style={styles.strongLink}>Register</Text>
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Joining an invited unit?"
+              disabled={loading}
+              style={styles.register}
+              onPress={() => navigation.navigate('InviteEmail')}
+            >
+              <Text style={styles.registerText}>
+                Got an invite? <Text style={styles.strongLink}>Join your unit</Text>
+              </Text>
+            </Pressable>
+          </>
+        )}
       </View>
     </ScreenContainer>
   );
@@ -415,6 +432,7 @@ const useStyles = themedStyles((colors) => StyleSheet.create({
     marginTop: -12,
   },
   link: { color: colors.primary, fontSize: 14, fontWeight: typography.medium },
+  webResetLink: { lineHeight: 44 },
   login: { marginTop: 0 },
   socialButton: {
     minHeight: 50,

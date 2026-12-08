@@ -378,6 +378,11 @@ body,
 .dw-link-button:hover {
   text-decoration: underline;
 }
+.dw-invitation-check {
+  padding: 0;
+  justify-self: start;
+  text-decoration: underline;
+}
 .dw-link-button.dw-danger {
   color: #97251b;
 }

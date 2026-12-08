@@ -1,17 +1,20 @@
 import { themedStyles, useColors, useLayout } from '../../theme/ThemeProvider';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import ActionButton from '../../components/ActionButton';
 import Icon from '../../components/Icon';
 import ScreenContainer from '../../components/ScreenContainer';
 import { useTenantDemo } from '../../context/TenantDemoContext';
 import Field from '../../components/Field';
 import { typography } from '../../theme/typography';
+import type { TenantState } from '../../services/leaseService';
 
 function rooms(count: string, word: string) {
   return `${count} ${word}${count === '1' ? '' : 's'}`;
 }
 
-export default function TenantInvitePromptScreen() {
+export default function TenantInvitePromptScreen({
+  onDeclined,
+}: { onDeclined?: (state: TenantState) => void }) {
   const styles = useStyles();
   const colors = useColors();
   const layout = useLayout();
@@ -29,7 +32,10 @@ export default function TenantInvitePromptScreen() {
   if (!pendingInvite) return null;
   const invite = pendingInvite;
   const emailLink = invite.acceptanceMethod === 'firebase-link';
-  const landlordFirst = invite.landlordName.split(' ')[0];
+  const canDeclineEmailLink = emailLink && Platform.OS === 'web';
+  const landlordFirst = canDeclineEmailLink && invite.previewLocked
+    ? 'Your landlord'
+    : invite.landlordName.split(' ')[0];
   const replacing = Boolean(unit);
 
   const rows = [
@@ -56,7 +62,7 @@ export default function TenantInvitePromptScreen() {
         {
           text: 'Decline',
           style: 'destructive',
-          onPress: declinePendingInvite,
+          onPress: () => declinePendingInvite(canDeclineEmailLink ? onDeclined : undefined),
         },
       ],
     );
@@ -125,6 +131,9 @@ export default function TenantInvitePromptScreen() {
       </>}
       {emailLink && !!error && <Text style={layout.error} accessibilityRole="alert">{error}</Text>}
       {emailLink && <ActionButton title="Refresh invitation status" disabled={busy} onPress={refresh} />}
+      {canDeclineEmailLink && (
+        <ActionButton title="Decline" disabled={busy} variant="dangerOutline" onPress={confirmDecline} />
+      )}
       <Text style={styles.fine}>
         Don't recognize this landlord? Decline and nothing is shared.
       </Text>

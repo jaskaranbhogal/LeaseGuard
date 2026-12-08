@@ -151,9 +151,16 @@ function BrowserNavigation() {
     prefixes: [window.location.origin],
     getPathFromState: (state, config) => {
       const nextPath = getPathFromState(state, config);
-      if (!compact) return nextPath;
       const url = new URL(nextPath, window.location.origin);
-      url.searchParams.set('compact', '1');
+      const reset = url.pathname === '/reset' || url.pathname === '/reset/sent';
+      if (!reset && !compact) return nextPath;
+      if (reset) {
+        url.searchParams.delete('email');
+        if (url.searchParams.get('delivery') === 'email') {
+          url.searchParams.delete('delivery');
+        }
+      }
+      if (compact) url.searchParams.set('compact', '1');
       return url.pathname + url.search;
     },
     config: {

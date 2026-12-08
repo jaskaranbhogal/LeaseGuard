@@ -1,10 +1,10 @@
 import Appointments from './Appointments';
 import { useNotifications } from '../../src/context/NotificationContext';
-import { useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import { useAuth } from '../../src/context/AuthContext';
 import { navigateWeb } from '../../src/navigation/browserLocation.web';
 import { HousingReadyContext } from '../../src/components/HousingGate';
-import { landlordApi, tenantApi } from '../../src/services/leaseService';
+import { landlordApi, tenantApi, type TenantState } from '../../src/services/leaseService';
 import { MyUnit, Properties, Tenants } from './Housing';
 import { Review } from './Review';
 import { Baseline, TenantBaseline } from './Baseline';
@@ -100,6 +100,15 @@ export default function Workspace({
   const housing = useResource(role === 'landlord' ? loadLandlord : loadTenant);
   const base = `/${role}`;
   const refreshHousing = housing.refresh;
+  const setHousing = housing.setValue;
+  const finishOnboarding = useCallback((declined?: TenantState) => {
+    if (declined) {
+      setHousing(tenantHousing(declined));
+      navigateWeb('/tenant', true);
+    } else {
+      refreshHousing();
+    }
+  }, [refreshHousing, setHousing]);
   const needsOnboarding =
     housing.value && (!housing.value.consented || housing.value.pending);
   useEffect(() => {
@@ -138,7 +147,11 @@ export default function Workspace({
   const roleName = role === 'landlord' ? 'Landlord' : 'Tenant';
   let content: ReactNode = null;
   if (route === '')
-    content = role === 'landlord' ? <LandlordHome /> : <TenantHome />;
+    content = role === 'landlord' ? (
+      <LandlordHome />
+    ) : (
+      <TenantHome checkForInvite={async () => housing.setValue(await loadTenant())} />
+    );
   if (role === 'landlord' && page === 'properties')
     content = <Properties route={route} />;
   if (role === 'landlord' && route === '/tenants') content = <Tenants />;
@@ -230,7 +243,7 @@ export default function Workspace({
       <Account path={path} onboarding onSignOut={() => action.run(signOut)}>
         <Feedback error={action.error} />
         <div className="dw-legacy dw-legacy-onboarding">
-          <HousingReadyContext.Provider value={refreshHousing}>
+          <HousingReadyContext.Provider value={finishOnboarding}>
             {fallback}
           </HousingReadyContext.Provider>
         </div>
@@ -294,11 +307,9 @@ const loadLandlord = async () => {
   const value = await landlordApi.state();
   return { consented: value.consented, pending: false, unitLabel: '' };
 };
-const loadTenant = async () => {
-  const value = await tenantApi.state();
-  return {
-    consented: value.consented,
-    pending: Boolean(value.pendingInvite),
-    unitLabel: value.unit ? `${value.unit.street} · ${value.unit.unit}` : '',
-  };
-};
+const tenantHousing = (value: TenantState) => ({
+  consented: value.consented,
+  pending: Boolean(value.pendingInvite),
+  unitLabel: value.unit ? `${value.unit.street} · ${value.unit.unit}` : '',
+});
+const loadTenant = async () => tenantHousing(await tenantApi.state());
