@@ -22,6 +22,20 @@ export type GuidedInspection = {
   property: string;
   inspection_type: string;
   due_at: string;
+  submitted_at?: string | null;
+  reviewed_at?: string | null;
+  finding_count?: number;
+  confirmed_finding_count?: number;
+  has_comparison?: boolean;
+  baseline_approved_at?: string | null;
+  review_observations?: string;
+  reviewer_name?: string;
+  has_report?: boolean;
+  report_failed?: boolean;
+  report_pending?: boolean;
+  shared_review_notes?: string;
+  confirmed_findings?: { room: string; description: string }[];
+  activity?: { action: string; at: string }[];
   status: string;
   overdue: boolean;
   upcoming: boolean;
@@ -35,6 +49,10 @@ export type GuidedInspection = {
   baseline_source_id?: string;
   baseline_available: boolean;
   baseline_photos: Photo[];
+  report_baseline_comparisons?: Record<string, {
+    id: string;
+    baseline_photo_id: string;
+  }>;
   history: { action: string; at: string; reason?: string }[];
   comparisons: {
     id: string;
@@ -69,7 +87,13 @@ export type AssignmentOptions = {
     configured_steps?: Step[];
     tenants: { id: string; label: string }[];
   }[];
-  templates: { id: string; name: string; version: number; steps: Step[] }[];
+  templates: {
+    id: string;
+    name: string;
+    version: number;
+    steps: Step[];
+    editable?: boolean;
+  }[];
   default_steps: Step[];
 };
 const root = '/guided-inspections/';
@@ -102,6 +126,7 @@ export const guidedPhotoUrl = (id: string, photo: string, baseline = false) =>
   }`;
 export const guidedNotifications = () =>
   request<{
+    unread_count?: number;
     notifications: {
       id: string;
       inspection_id: string;
@@ -111,8 +136,10 @@ export const guidedNotifications = () =>
       created_at: string;
     }[];
   }>(root + 'notifications/?include_maintenance=1');
+export const notificationCount = () =>
+  request<{ unread_count: number }>(root + 'notifications/?include_maintenance=1&count_only=1');
 export const readNotification = (id: string) =>
-  authPost(root + 'notifications/?include_maintenance=1', { id });
+  authPost<{ unread_count: number }>(root + 'notifications/?include_maintenance=1', { id });
 export function uploadGuided(
   record: GuidedInspection,
   step: string,

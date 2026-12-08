@@ -21,7 +21,7 @@ Django. Landlords approve immutable unit baselines, explicitly request Gemini an
 record individual finding decisions (including resolution), receive unverified
 high-severity alerts, and link maintenance follow-ups. Images stay in authenticated
 Cloudinary storage; MongoDB persists the workflow and in-app notifications. Shared AI
-limits remain 3/account/day and 30 globally/day.
+limits are 100 calls per user and 500 calls globally per UTC day.
 
 See [architecture, API, retention, local setup and demonstration](docs/GUIDED_INSPECTIONS.md)
 and the [Sprint 3 finalization report](docs/SPRINT3_FINALIZATION_REPORT.md).
@@ -39,10 +39,12 @@ Property/unit setup, tenant invitations, durable consent, and in-person appointm
 
 **Original Sprint 0 scope:** Screens for properties, inspections, maintenance, and history were prototypes; completing a screen does not complete its full user story. Details and priorities are tracked on the [project board](https://github.com/users/jaskaranbhogal/projects/1/views/1). The initial backlog and acceptance criteria are in [USER_STORIES.md](USER_STORIES.md).
 
+See [Google Maps setup and review](docs/GOOGLE_MAPS.md) for credential restrictions, platform configuration and local review steps.
+
 ## Sprint 3 — Maintenance workflow
 
 Tenants with verified unit assignments can save drafts, review camera/gallery
-photos individually, submit **5–20** private photos, and retrieve real maintenance
+photos individually, submit requests with **0–20** private photos, and retrieve real maintenance
 history. Authorized property managers can view requests/photos and advance status.
 MongoDB persists housing relationships, drafts, photo references and review history;
 Cloudinary stores authenticated images with at least 90-day retention. Maintenance
@@ -195,10 +197,10 @@ All four members participate in planning, implementation, testing, and peer revi
 ## Sprint 3 — AI Image Comparison and Golden Evals
 
 Guided and standalone comparisons share the existing Gemini service, versioned
-prompt, strict structured schema, manual fallback and daily 3/account + 30/global
-budgets. Stored findings remain advisory; landlords record individual or pair
-confirmation, dismissal, manual review and resolution. Eligible high-severity results
-create unverified in-app alerts. Provider keys remain backend-only.
+prompt, strict structured schema, manual fallback, and limits of 100 calls per user
+and 500 globally per UTC day. Stored findings remain advisory. Landlords record
+individual or pair confirmation, dismissal, manual review and resolution. Eligible
+high-severity results create unverified in-app alerts. Provider keys remain backend-only.
 
 `python manage.py run_ai_evals` replays **21 synthetic cases with zero provider calls**.
 Thresholds are 0% hallucination, at least 95% consistency and 80% expected matching.
@@ -236,3 +238,12 @@ GridFS transition and manual verification](docs/CLOUDINARY_STORAGE.md).
 
 Final merge and stable publication require owner approval in Stage 5. Do not treat
 emulator/browser automation as physical camera or home-screen installation acceptance.
+
+
+### Appearance and account settings
+
+Open **Settings → Appearance** to switch themes. iOS, Android and the compact website offer Original, Website and Dark. The desktop website offers Original and Dark. Native preferences are stored on the device. Browser and PWA preferences are saved separately for compact and desktop layouts.
+
+Reuse `useColors()` for themed component colors and `themedStyles()` for React Native styles. Both are exported from `frontend/src/theme/ThemeProvider.tsx`. Desktop CSS can use the `--lg-*` variables from the same palettes. Original colors remain in `frontend/src/theme/originalColors.ts` and `frontend/src/theme/colors.web.ts`.
+
+The Profile screen saves the display name. The email address and account role stay tied to the existing account. Notification badges reflect unread in-app updates. Opening a notification marks it as read.

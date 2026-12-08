@@ -1,3 +1,4 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import { useEffect, useState } from 'react';
 import {
   Image,
@@ -9,7 +10,6 @@ import {
 } from 'react-native';
 import { API_BASE_URL, authorizedFetch } from '../services/api.web';
 import { subscribeToFirebaseAuth } from '../services/firebaseAuthService.web';
-import { colors } from '../theme/colors';
 
 // Evidence stays behind the existing authenticated API. Failed delivery is visible.
 export default function EvidenceImage({
@@ -18,6 +18,7 @@ export default function EvidenceImage({
   accessibilityLabel = 'Evidence photo',
   ...props
 }: ImageProps) {
+  const styles = useStyles();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const uri =
@@ -88,7 +89,7 @@ export default function EvidenceImage({
     </View>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   frame: {
     overflow: 'hidden',
     backgroundColor: colors.readOnly,
@@ -114,4 +115,4 @@ const styles = StyleSheet.create({
     color: colors.brand,
     fontWeight: '600',
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import {
   useNavigation,
   type NavigationProp,
@@ -14,11 +15,11 @@ import {
 
 import Header from '../../components/Header';
 import ScreenContainer from '../../components/ScreenContainer';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export default function PrivacySecurityScreen() {
+  const styles = useStyles();
   // Shared by both roles, so use the generic navigation object.
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
 
@@ -110,7 +111,7 @@ export default function PrivacySecurityScreen() {
 
 // Sizes and spacing mirror SettingsScreen and the shared screens
 // (Notifications, dashboards) so the screens feel consistent.
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
@@ -190,4 +191,4 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: colors.muted,
   },
-});
+}));

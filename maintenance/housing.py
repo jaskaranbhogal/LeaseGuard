@@ -106,13 +106,20 @@ def unit_json(unit):
     return dict(id=str(unit.pk), name=unit.label, bedrooms=unit.bedrooms, bathrooms=unit.bathrooms,
                 areas=unit.areas or DEFAULT_AREAS, tenant=link, revision=unit.revision,
                 assignmentId=str(tenant.pk) if tenant else None,
-                baselineRecordedOn=baseline['approved_at'] if baseline else None)
+                baselineRecordedOn=baseline['approved_at'] if baseline else None,
+                baselinePhotoCount=len(baseline['photos']) if baseline else None)
 
 
 def landlord_state(request):
+    from inspections.storage import database
+    properties = list(Property.objects.filter(managers=request.user))
+    ids = [p.place_id for p in properties if p.place_id]
+    points = {r['_id']: r['point'] for r in database().property_map_points.find(
+        {'_id': {'$in': ids}, 'expires': {'$gt': timezone.now()}})} if ids else {}
     return dict(consented=consented(request), properties=[dict(id=str(p.pk), street=p.name, city=p.city,
+                placeId=p.place_id, location=points.get(p.place_id), name=p.display_name, state=p.state, postalCode=p.postal_code,
                 units=[unit_json(u) for u in Unit.objects.filter(property=p)[:100]])
-                for p in Property.objects.filter(managers=request.user)[:100]], activity=[])
+                for p in properties], activity=[])
 
 
 def tenant_state(request):
@@ -121,7 +128,9 @@ def tenant_state(request):
     def location(unit, landlord, email):
         return dict(email=email, landlordId=str(landlord.pk), landlordName=landlord.get_full_name() or landlord.email,
                     propertyId=str(unit.property_id), unitId=str(unit.pk), street=unit.property.name, city=unit.property.city,
-                    unit=unit.label, bedrooms=unit.bedrooms, bathrooms=unit.bathrooms, areaCount=len(unit.areas or DEFAULT_AREAS))
+                    unit=unit.label, bedrooms=unit.bedrooms, bathrooms=unit.bathrooms,
+                    areas=unit.areas or DEFAULT_AREAS, areaCount=len(unit.areas or DEFAULT_AREAS),
+                    state=unit.property.state, postalCode=unit.property.postal_code)
     # Registration alone does not prove mailbox control. Keep housing details
     # private until the email code is consumed by the intended account.
     invitation_meta = coll(TenantInvitation).find_one({'_id': invite.pk}) if invite else {}
@@ -165,16 +174,42 @@ def unit_fields(data):
     return dict(label=label, bedrooms=bedrooms, bathrooms=bathrooms, areas=[a.strip() for a in areas])
 
 
+def property_fields(data):
+    street = text(data, 'street', 160)
+    details = {}
+    for key, limit in (('city', 160), ('display_name', 160), ('state', 2), ('postal_code', 10)):
+        value = data.get(key, '')
+        if not isinstance(value, str) or len(value.strip()) > limit:
+            raise ValueError('Invalid property address.')
+        details[key] = value.strip()
+    details['state'] = details['state'].upper()
+    if details['state'] and not re.fullmatch(r'[A-Z]{2}', details['state']):
+        raise ValueError('Enter a two-letter state code.')
+    if details['postal_code'] and not re.fullmatch(r'[0-9]{5}(?:-[0-9]{4})?', details['postal_code']):
+        raise ValueError('Enter a valid ZIP code.')
+    place_id = data.get('placeId', '')
+    if not isinstance(place_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{0,255}', place_id):
+        raise ValueError('Invalid location identifier.')
+    return dict(name=street, place_id=place_id, **details)
+
+
+@endpoint(['POST'])
+def property_detail(request, property_id):
+    prop = Property.objects.filter(pk=ObjectId(property_id), managers=request.user).first() if role(request) == 'landlord' else None
+    if not prop:
+        return missing()
+    require_consent(request)
+    Property.objects.filter(pk=prop.pk).update(**property_fields(body(request)))
+    return JsonResponse(landlord_state(request))
+
+
 @endpoint(['POST'])
 def properties(request):
     if role(request) != 'landlord':
         return JsonResponse({'detail': 'Manager access required.'}, status=403)
     require_consent(request)
     data = body(request)
-    name = text(data, 'street', 160)
-    city = data.get('city', '')
-    if not isinstance(city, str) or len(city) > 160:
-        raise ValueError
+    address = property_fields(data)
     values = unit_fields({**data, 'name': data.get('unit')})
     key = text(data, 'idempotency_key', 80)
     creation_key = hashlib.sha256(f'{request.user.pk}:{key}'.encode()).hexdigest()
@@ -184,7 +219,7 @@ def properties(request):
         previous = coll(Property).find_one({'creation_key': creation_key}, session=session)
         if previous:
             return
-        coll(Property).insert_one(dict(_id=property_id, name=name, city=city, creation_key=creation_key), session=session)
+        coll(Property).insert_one(dict(_id=property_id, creation_key=creation_key, **address), session=session)
         coll(Property.managers.through).insert_one(dict(_id=ObjectId(), property_id=property_id, user_id=request.user.pk), session=session)
         coll(Unit).insert_one(dict(_id=unit_id, property_id=property_id, creation_key=None, revision=0, **values), session=session)
     transaction(create)
@@ -223,7 +258,7 @@ def unit_detail(request, unit_id):
     return JsonResponse(landlord_state(request))
 
 
-def issue_invite(request, unit, email):
+def issue_invite(request, unit, email, replace_id=None):
     from . import firebase_invitations as firebase
     firebase_delivery = settings.TENANT_INVITATION_DELIVERY == 'firebase'
     if firebase_delivery:
@@ -244,11 +279,21 @@ def issue_invite(request, unit, email):
         mutate_unit(unit, session)
         if coll(UnitAssignment).find_one({'unit_id': unit.pk, 'active': True}, session=session):
             raise Conflict('Remove an ended assignment explicitly before inviting another tenant.')
-        if coll(TenantInvitation).find_one({'unit_id': unit.pk, 'status': 'pending', 'expires_at': {'$gt': now}}, session=session):
+        invitations = coll(TenantInvitation)
+        current = {'unit_id': unit.pk, 'status': 'pending', 'expires_at': {'$gt': now}}
+        if replace_id:
+            previous = invitations.find_one({**current, 'public_id': replace_id}, session=session)
+            if not previous:
+                raise Conflict('Invitation changed. Refresh and retry.')
+        elif invitations.find_one(current, session=session):
             raise Conflict('Revoke the pending invitation before sending another.')
         if firebase_delivery:
             firebase.reserve_attempt(request.user.pk, email, now, session)
-        coll(TenantInvitation).insert_one(record, session=session)
+        if replace_id:
+            invitations.update_one({'_id': previous['_id']},
+                {'$set': {'status': 'revoked', 'responded_at': now, 'responded_by_id': request.user.pk}},
+                session=session)
+        invitations.insert_one(record, session=session)
     transaction(create)
     if firebase_delivery:
         try:
@@ -291,8 +336,13 @@ def tenant_link(request, unit_id):
         return missing()
     require_consent(request)
     data = body(request)
+    invitation_id = data.get('invitation_id')
+    if invitation_id is not None and (
+        not isinstance(invitation_id, str) or not re.fullmatch(r'[a-f0-9]{32}', invitation_id)
+    ):
+        raise ValueError('Invalid invitation reference.')
     if request.method == 'POST':
-        issue_invite(request, unit, email_address(data.get('email')))
+        issue_invite(request, unit, email_address(data.get('email')), invitation_id)
     else:
         action = data.get('action')
         if action not in {'revoke', 'end-assignment'}:
@@ -301,8 +351,13 @@ def tenant_link(request, unit_id):
         def remove(session):
             mutate_unit(unit, session)
             if action == 'revoke':
-                coll(TenantInvitation).update_many({'unit_id': unit.pk, 'status': 'pending'},
+                pending = {'unit_id': unit.pk, 'status': 'pending'}
+                if invitation_id:
+                    pending['public_id'] = invitation_id
+                result = coll(TenantInvitation).update_many(pending,
                     {'$set': {'status': 'revoked', 'responded_at': now, 'responded_by_id': request.user.pk}}, session=session)
+                if invitation_id and not result.matched_count:
+                    raise Conflict('Invitation changed. Refresh and retry.')
             else:
                 assignment = coll(UnitAssignment).find_one({'_id': ObjectId(data.get('assignment_id')), 'unit_id': unit.pk, 'active': True}, session=session)
                 if not assignment:
@@ -318,13 +373,25 @@ def respond_invite(request, decision):
         return JsonResponse({'detail': 'Tenant access required.'}, status=403)
     require_consent(request)
     data = body(request)
-    token = text(data, 'token', 128)
-    if not re.fullmatch(r'[a-zA-Z0-9_-]{43}', token):
-        raise ValueError
-    digest = hashlib.sha256(token.encode()).hexdigest()
+    email = request.user.email.lower()
+    if decision == 'decline' and 'invitationId' in data:
+        invitation_id = text(data, 'invitationId', 32)
+        if not re.fullmatch(r'[a-f0-9]{32}', invitation_id) or 'token' in data:
+            raise ValueError
+        # The public ID identifies the invitation only. Declining without the
+        # email link requires the verified bearer identity of its recipient.
+        claims = getattr(request, 'firebase_claims', {})
+        if claims.get('email_verified') is not True or claims.get('email', '').lower() != email:
+            return JsonResponse({'detail': 'Sign in with the verified invited email to decline.'}, status=403)
+        selector = {'public_id': invitation_id, 'auth_method': 'firebase-link'}
+    else:
+        token = text(data, 'token', 128)
+        if not re.fullmatch(r'[a-zA-Z0-9_-]{43}', token):
+            raise ValueError
+        selector = {'token_hash': hashlib.sha256(token.encode()).hexdigest()}
     now = timezone.now()
     def respond(session):
-        invitation = coll(TenantInvitation).find_one({'token_hash': digest, 'email': request.user.email.lower(),
+        invitation = coll(TenantInvitation).find_one({**selector, 'email': email,
             'status': 'pending', 'expires_at': {'$gt': now}}, session=session)
         if not invitation:
             raise Conflict('Invitation is invalid, expired, or already used.')
@@ -369,26 +436,32 @@ def appointments(request):
             raise Conflict('Select a verified tenant assignment.')
         zone = text(data, 'timezone', 64)
         try:
-            ZoneInfo(zone)
+            tz = ZoneInfo(zone)
         except (KeyError, ValueError):
             raise ValueError from None
         slots = data.get('slots')
         if not isinstance(slots, list) or not 1 <= len(slots) <= 10:
             raise ValueError
         offered = []
+        instants = set()
+        now = timezone.now()
         for value in slots:
             when = parse_datetime(value) if isinstance(value, str) else None
             if when and timezone.is_naive(when):
                 # Resolve wall-clock choices on the server. Reject DST gaps and
                 # ambiguous repeated hours instead of silently choosing a time.
-                local=when.replace(tzinfo=ZoneInfo(zone), fold=0)
-                alternate=when.replace(tzinfo=ZoneInfo(zone), fold=1)
-                if local.utcoffset() != alternate.utcoffset() or local.astimezone(datetime_timezone.utc).astimezone(ZoneInfo(zone)).replace(tzinfo=None) != when:
+                local=when.replace(tzinfo=tz, fold=0)
+                alternate=when.replace(tzinfo=tz, fold=1)
+                if local.utcoffset() != alternate.utcoffset() or local.astimezone(datetime_timezone.utc).astimezone(tz).replace(tzinfo=None) != when:
                     raise ValueError
                 when=local
-            if not when or not timezone.now() < when <= timezone.now()+timedelta(days=366):
-                raise ValueError
-            offered.append(dict(id=secrets.token_hex(16), at=when.isoformat()))
+            instant = when.astimezone(datetime_timezone.utc) if when else None
+            if not instant or not now < instant <= now + timedelta(days=366):
+                raise Conflict('Choose future appointment times within the next year.')
+            if instant in instants:
+                raise Conflict('Each offered appointment time must be different.')
+            instants.add(instant)
+            offered.append(dict(id=secrets.token_hex(16), at=instant.astimezone(tz).isoformat()))
         key=hashlib.sha256(f"appointment:{request.user.pk}:{text(data, 'idempotency_key', 80)}".encode()).hexdigest()
         saved,_=InspectionAppointment.objects.get_or_create(creation_key=key,defaults=dict(unit=unit,landlord=request.user,tenant=tenant.tenant,
             timezone=zone,slots=offered,history=[dict(action='offered',actor=str(request.user.pk),at=timezone.now().isoformat())]))
@@ -397,7 +470,9 @@ def appointments(request):
     qs = InspectionAppointment.objects.filter(unit__in=units(request))
     if role(request) == 'tenant':
         qs = qs.filter(tenant=request.user)
+    qs = qs.select_related('unit__property')
     return JsonResponse({'appointments': [dict(id=a.public_id, unit_id=str(a.unit_id), tenant_id=str(a.tenant_id),
+        property=a.unit.property.name, unit=a.unit.label,
         slots=a.slots, tenant_slots=a.tenant_slots, confirmed_slot=a.confirmed_slot, timezone=a.timezone,
         status=a.status, revision=a.revision, history=a.history) for a in qs.order_by('-created_at')[:100]]})
 
@@ -414,8 +489,12 @@ def appointment_action(request, appointment_id):
         raise Conflict('Appointment was cancelled.')
     if action == 'respond' and role(request) == 'tenant' and record['status'] in {'offered', 'responded'}:
         chosen = data.get('slot_ids')
-        if not isinstance(chosen, list) or len(chosen) != len(set(chosen)) or any(s not in {v['id'] for v in record['slots']} for s in chosen):
-            raise ValueError
+        available_slots = {slot['id'] for slot in record['slots'] if parse_datetime(slot['at']) > timezone.now()}
+        if not available_slots:
+            raise Conflict('These appointment options have expired. Ask your landlord to offer new times.')
+        if (not isinstance(chosen, list) or any(not isinstance(slot, str) for slot in chosen)
+                or len(chosen) != len(set(chosen)) or any(slot not in available_slots for slot in chosen)):
+            raise Conflict('Select available future times from this offer.')
         values = dict(tenant_slots=chosen, status='responded')
     elif action == 'confirm' and role(request) == 'landlord' and record['status'] == 'responded':
         chosen = data.get('slot_id')

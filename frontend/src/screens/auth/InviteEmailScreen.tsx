@@ -1,16 +1,17 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '../../navigation/types';
 import ScreenContainer from '../../components/ScreenContainer';
 import ScreenTitle from '../../components/ScreenTitle';
 import ActionButton from '../../components/ActionButton';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export default function InviteEmailScreen({
   navigation,
 }: NativeStackScreenProps<AuthStackParamList, 'InviteEmail'>) {
+  const styles = useStyles();
   return (
     <ScreenContainer style={styles.container}>
       <ScreenTitle title="Join your unit" onBack={() => navigation.goBack()} />
@@ -37,7 +38,7 @@ export default function InviteEmailScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
@@ -67,4 +68,4 @@ const styles = StyleSheet.create({
     gap: spacing.sm + spacing.xs,
     marginTop: spacing.sm,
   },
-});
+}));

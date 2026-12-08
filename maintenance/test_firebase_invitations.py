@@ -141,6 +141,34 @@ class FirebaseInvitationTests(TransactionTestCase):
         self.assertEqual(self.post('/api/tenant/invite/accept/',{'token':raw}).status_code,409)
         self.assertFalse(UnitAssignment.objects.exists())
 
+    def test_verified_recipient_can_decline_without_the_email_link(self):
+        token = self.invite()
+        invite = TenantInvitation.objects.get()
+        action = {'invitationId': invite.public_id}
+        cookie_client = Client()
+        cookie_client.force_login(self.tenant)
+        self.assertEqual(self.post('/api/tenant/invite/decline/', action, cookie_client).status_code, 403)
+        self.assertEqual(self.post('/api/tenant/invite/accept/', action, Client(), True).status_code, 400)
+
+        response = self.post('/api/tenant/invite/decline/', action, Client(), True)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(response.json()['pendingInvite'])
+        self.assertIsNone(response.json()['unit'])
+        invite.refresh_from_db()
+        self.assertEqual(invite.status, 'declined')
+        self.assertEqual(invite.responded_by_id, self.tenant.pk)
+        self.assertEqual(self.accept(token).status_code, 409)
+        self.assertFalse(UnitAssignment.objects.exists())
+
+    def test_decline_by_id_is_bound_to_the_invitation_identity(self):
+        self.lookup.return_value = 'different-firebase-uid'
+        self.invite()
+        invite = TenantInvitation.objects.get()
+        response = self.post('/api/tenant/invite/decline/', {'invitationId': invite.public_id}, Client(), True)
+        self.assertEqual(response.status_code, 409)
+        invite.refresh_from_db()
+        self.assertEqual(invite.status, 'pending')
+
     def test_new_tenant_has_normal_role_and_backend_membership(self):
         self.lookup.return_value=None
         raw=self.invite('new@example.com')

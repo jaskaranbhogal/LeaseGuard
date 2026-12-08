@@ -1,3 +1,4 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import type { ReactNode } from 'react';
 import {
   StyleSheet,
@@ -10,7 +11,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackButton from './BackButton';
 import NotificationBell from './NotificationBell';
-import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
@@ -42,6 +42,7 @@ export default function Header({
   titleStyle,
   subtitleStyle,
 }: Props) {
+  const styles = useStyles();
   const content = (
     <View style={[styles.container, style]}>
       <View style={styles.row}>
@@ -76,7 +77,7 @@ export default function Header({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   text: { flex: 1, minWidth: 0 },
@@ -84,7 +85,7 @@ const styles = StyleSheet.create({
     fontSize: 26,
     lineHeight: 34,
     fontWeight: typography.bold,
-    color: colors.headerNavy,
+    color: colors.heading,
   },
   subtitle: {
     marginTop: spacing.xs,
@@ -98,4 +99,4 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     flexShrink: 1,
   },
-});
+}));

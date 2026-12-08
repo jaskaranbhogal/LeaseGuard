@@ -1,3 +1,4 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -11,7 +12,6 @@ import {
 } from 'react-native';
 import ActionButton from '../../components/ActionButton';
 import Field from '../../components/Field';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
 const suggestions = [
@@ -38,6 +38,7 @@ export default function AddAreaSheet({
   onAdd,
   onClose,
 }: Props) {
+  const styles = useStyles();
   const [name, setName] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
@@ -144,7 +145,7 @@ export default function AddAreaSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -210,4 +211,4 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: colors.warnText,
   },
-});
+}));

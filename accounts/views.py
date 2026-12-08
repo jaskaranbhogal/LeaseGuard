@@ -53,6 +53,31 @@ def session_status(request):
     })
 
 
+@never_cache
+@require_POST
+@csrf_protect
+def update_profile(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'detail': 'Please sign in.'}, status=401)
+    try:
+        data = json.loads(request.body)
+    except (ValueError, UnicodeDecodeError):
+        data = None
+    if not isinstance(data, dict) or set(data) != {'name', 'userId'}:
+        return JsonResponse({'detail': 'Enter a full name.'}, status=400)
+    if data['userId'] != str(request.user.pk):
+        return JsonResponse({'detail': 'Your account changed. Reopen Profile.'}, status=409)
+    name = data['name']
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 150:
+        return JsonResponse({'detail': 'Enter your full name (up to 150 characters).'}, status=400)
+    user = request.user
+    if name.strip() != user_data(user)['name']:
+        user.first_name = name.strip()
+        user.last_name = ''
+        user.save(update_fields=['first_name', 'last_name'])
+    return JsonResponse({'user': user_data(user)})
+
+
 def rate_limit(scope, limit):
     def decorate(view):
         @wraps(view)

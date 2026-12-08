@@ -48,13 +48,16 @@ test('production manifest, public-only cache and offline connection page', async
     return result;
   });
   expect(urls).toContain('/offline.html');
+  expect(urls).toContain('/theme-init.js');
   expect(urls.length).toBeGreaterThan(4);
   expect(
-    urls.every(url => /^\/(assets\/|icons\/|offline\.(html|css)$)/.test(url)),
+    urls.every(url => /^\/(assets\/|icons\/|offline\.(html|css)$|theme-init\.js$)/.test(url)),
   ).toBe(true);
   expect(urls).not.toContain('/api/private-cache-probe');
+  await page.evaluate(() => localStorage.setItem('leaseguard.desktopTheme', 'dark'));
   await context.setOffline(true);
   await page.goto('/tenant/inspection/synthetic-offline-check');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(
     page.getByRole('heading', { name: 'Connection unavailable' }),
   ).toBeVisible();

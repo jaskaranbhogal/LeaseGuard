@@ -1,9 +1,9 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import { StyleSheet, Text } from 'react-native';
 import ScreenContainer from './ScreenContainer';
 import Button from './Button';
 import { useAuth } from '../context/AuthContext';
 import { useAuthRequest } from '../utils/useAuthRequest';
-import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 
 export default function AccountScreen({
@@ -13,6 +13,7 @@ export default function AccountScreen({
   title: string;
   message: string;
 }) {
+  const styles = useStyles();
   const { user, signOut } = useAuth();
   const request = useAuthRequest();
   return (
@@ -37,10 +38,10 @@ export default function AccountScreen({
     </ScreenContainer>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.lg },
   brand: { color: colors.navy, fontSize: 28, fontWeight: '700' },
   title: { color: colors.text, fontSize: 24, fontWeight: '700' },
   text: { color: colors.label, fontSize: 16, lineHeight: 24 },
   error: { color: colors.error, fontSize: 14 },
-});
+}));

@@ -1,12 +1,10 @@
-import { colors } from '../theme/colors';
+import { themedStyles, useLayout } from '../theme/ThemeProvider';
 import React, { useEffect, useState } from 'react';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import CameraFrame from './CameraFrame';
 import ActionButton from './ActionButton';
 import EvidenceImage from './EvidenceImage';
 import Field from './Field';
 import ScreenTitle from './ScreenTitle';
-import { layout } from '../theme/layout';
 import { typography } from '../theme/typography';
 import {
   Image,
@@ -16,8 +14,10 @@ import {
   StyleSheet,
   Text,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
-import type { Asset } from 'react-native-image-picker';
+import type { OrientedPhotoAsset } from '../services/photoAsset';
 
 export default function PhotoReview({
   asset,
@@ -27,23 +27,31 @@ export default function PhotoReview({
   step,
   baselineUri,
   withNote = false,
+  saving = false,
+  error,
 }: {
-  asset?: Asset;
+  asset?: OrientedPhotoAsset;
   remaining: number;
-  onAccept: (note?: string) => void;
+  onAccept: (asset: OrientedPhotoAsset, note: string) => void;
   onDiscard: () => void;
   step?: string;
   baselineUri?: string;
   withNote?: boolean;
+  saving?: boolean;
+  error?: string;
 }) {
+  const styles = useStyles();
+  const layout = useLayout();
   const [note, setNote] = useState('');
+  const [rotation, setRotation] = useState(0);
   useEffect(() => {
-    if (asset) setNote('');
+    setNote('');
+    setRotation(asset?.rotation ?? 0);
   }, [asset]);
   return (
     <Modal
       visible={!!asset}
-      onRequestClose={onDiscard}
+      onRequestClose={() => { if (!saving) onDiscard(); }}
       animationType={Platform.OS === 'web' ? 'none' : 'slide'}
     >
       <SafeAreaProvider>
@@ -51,11 +59,14 @@ export default function PhotoReview({
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={layout.content}
+            testID={Platform.OS === 'web' ? 'web-photo-review' : undefined}
           >
-            <ScreenTitle
-              title="Review photo"
-              subtitle={step || `${remaining} remaining`}
-            />
+            <View tabIndex={Platform.OS === 'web' ? -1 : undefined}>
+              <ScreenTitle
+                title="Review photo"
+                subtitle={step || `${remaining} remaining`}
+              />
+            </View>
             {baselineUri && asset?.uri ? (
               <>
                 <View style={styles.pair}>
@@ -68,11 +79,11 @@ export default function PhotoReview({
                     <Text style={styles.caption}>Baseline</Text>
                   </View>
                   <View style={styles.side}>
-                    <Image
-                      source={{ uri: asset.uri }}
+                    <RotatedPreview
+                      uri={asset.uri}
+                      rotation={rotation}
                       style={styles.tile}
-                      resizeMode="cover"
-                      accessibilityLabel="Your photo"
+                      label="Your photo"
                     />
                     <Text style={styles.caption}>Your photo • Today</Text>
                   </View>
@@ -93,7 +104,8 @@ export default function PhotoReview({
                   Check that the area is clear and in focus before accepting.
                   Accepting uploads this photo to your saved draft.
                 </Text>
-                {asset?.uri && <CameraFrame uri={asset.uri} />}
+                {asset?.uri && <RotatedPreview uri={asset.uri} rotation={rotation}
+                  style={[styles.tile, styles.single]} label="Captured photo" />}
               </>
             )}
             {withNote && (
@@ -107,13 +119,22 @@ export default function PhotoReview({
               />
             )}
             <View style={styles.actions}>
+              {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+              <ActionButton
+                title="Rotate photo 90°"
+                variant="secondary"
+                disabled={saving}
+                onPress={() => setRotation(angle => (angle + 90) % 360)}
+              />
               <ActionButton
                 title={withNote ? 'Use this photo' : 'Accept photo'}
-                onPress={() => onAccept(note)}
+                loading={saving}
+                onPress={() => { if (asset) onAccept({ ...asset, rotation }, note); }}
               />
               <ActionButton
                 title={withNote ? 'Retake' : 'Discard / retake'}
                 variant="secondary"
+                disabled={saving}
                 onPress={onDiscard}
               />
             </View>
@@ -128,7 +149,34 @@ export default function PhotoReview({
     </Modal>
   );
 }
-const styles = StyleSheet.create({
+
+function RotatedPreview({ uri, rotation, style, label }: {
+  uri: string;
+  rotation: number;
+  style: StyleProp<ViewStyle>;
+  label: string;
+}) {
+  const [frame, setFrame] = useState({ width: 0, height: 0 });
+  const sideways = rotation % 180 !== 0;
+  return (
+    <View style={[style, previewStyles.frame]}
+      onLayout={({ nativeEvent: { layout: { width, height } } }) => setFrame({ width, height })}>
+      <Image source={{ uri }} resizeMode="contain" accessibilityLabel={label}
+        style={[previewStyles.image, sideways && {
+          width: frame.height,
+          height: frame.width,
+        }, {
+          transform: [{ rotate: `${rotation}deg` }],
+        }]}
+      />
+    </View>
+  );
+}
+const previewStyles = StyleSheet.create({
+  frame: { alignItems: 'center', justifyContent: 'center' },
+  image: { width: '100%', height: '100%', flexShrink: 0 },
+});
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -143,6 +191,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   caption: { fontSize: 12, color: colors.muted },
+  single: { height: 340, aspectRatio: undefined },
   cardTitle: {
     fontSize: 15,
     fontWeight: typography.semibold,
@@ -152,4 +201,5 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   footnote: { fontSize: 12, color: colors.muted, textAlign: 'center' },
-});
+  error: { color: colors.error },
+}));

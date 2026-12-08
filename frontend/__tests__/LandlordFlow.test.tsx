@@ -165,16 +165,20 @@ async function fill(scope: ReactTestInstance, values: Record<string, string>) {
 
 it('logs a landlord in and shows authenticated API-backed dashboard', async () => {
   await mount(null);
-  jest.requireMock('@react-native-firebase/auth').signInWithEmailAndPassword
-    .mockResolvedValueOnce({
-      user: { emailVerified: true, getIdToken: jest.fn().mockResolvedValue('firebase-token') },
+  jest
+    .requireMock('@react-native-firebase/auth')
+    .signInWithEmailAndPassword.mockResolvedValueOnce({
+      user: {
+        emailVerified: true,
+        getIdToken: jest.fn().mockResolvedValue('firebase-token'),
+      },
     });
   jest.mocked(auth.synchronizeFirebaseUser).mockResolvedValueOnce(landlord);
   const login = app.root.findByType(LoginScreen);
   await fill(login, { Email: landlord.email, Password: 'fixture-password' });
   await act(async () => login.findByType(Button).props.onPress());
   expect(navigation.getCurrentRoute()?.name).toBe('Dashboard');
-  expect(json()).toContain('Alex Owner');
+  expect(json()).toMatch(/Good (morning|afternoon|evening), Alex/);
   expect(json()).not.toContain('Marcus');
   expect(json()).not.toContain('Sample records and dates');
   expect(navigation.canGoBack()).toBe(false);
@@ -187,7 +191,7 @@ it('logs a landlord in and shows authenticated API-backed dashboard', async () =
 });
 it('falls back safely when the account name is blank', async () => {
   await mount({ ...landlord, name: '  ' });
-  expect(json()).toContain(landlord.email);
+  expect(json()).toMatch(/Good (morning|afternoon|evening), owner/);
 });
 it.each([landlord, tenant])(
   'restores $role sessions and preserves role-specific navbar items',
@@ -198,11 +202,11 @@ it.each([landlord, tenant])(
     expect(bar.props.state.routes.map((r: { name: string }) => r.name)).toEqual(
       user.role === 'landlord'
         ? ['HomeStack', 'History', 'Settings']
-        : ['Home', 'Inspections', 'Settings'],
+        : ['Home', 'Inspections', 'History', 'Settings'],
     );
     expect(bar.props.state.index).toBe(0);
     await press('Settings');
-    expect(app.root.findByType(BottomNavigation).props.state.index).toBe(2);
+    expect(app.root.findByType(BottomNavigation).props.state.index).toBe(user.role === 'landlord' ? 2 : 3);
     const settings = app.root.findByType(SettingsScreen);
     expect(settings.findByType(Header).props.onBack).toBeUndefined();
     expect(settings.findAllByType(BackButton)).toHaveLength(0);
@@ -219,7 +223,7 @@ it('validates property fields and saves through the canonical housing API', asyn
   expect(json()).toContain('Enter the property address');
   expect(json()).toContain('Enter a unit name');
   await fill(form, {
-    'Property address': '18 Example St',
+    'Street address': '18 Example St',
     Unit: '1A',
     Bedrooms: '1.5',
     Bathrooms: '1.25',
@@ -239,7 +243,7 @@ it('rejects an invalid optional tenant invitation email before saving', async ()
   await press('+ Add property');
   const form = app.root.findByType(AddPropertyScreen);
   await fill(form, {
-    'Property address': '18 Example St',
+    'Street address': '18 Example St',
     Unit: '1A',
     Bedrooms: '2',
     Bathrooms: '0',
@@ -257,7 +261,9 @@ it('reviews a verified assignment and creates it through Django', async () => {
   await press('Verified property · 101', form);
   await press('Resident', form);
   await press('Apartment v1', form);
-  await fill(form, { 'Due date': '2027-12-01' });
+  const today = new Date();
+  await press('Choose a date', form);
+  await press(today.toDateString(), form);
   await press('Review assignment', form);
   await press('Confirm assignment', form);
   expect(guided.createAssignment).toHaveBeenCalledWith(
@@ -265,6 +271,7 @@ it('reviews a verified assignment and creates it through Django', async () => {
       unit_id: guidedFixture.unit_id,
       template_id: 'template',
       inspection_type: 'move-in',
+      due_at: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59).toISOString(),
     }),
   );
   expect(navigation.getCurrentRoute()?.name).toBe('AIInspectionReview');
@@ -300,6 +307,7 @@ it('shows stored photos side by side and saves a human decision', async () => {
     comparisons: [{ ...record.comparisons[0], decision: 'confirmed' }],
   });
   await mount();
+  await press('Inspections');
   await press('Open move-in inspection');
   const screen = app.root.findByType(AIInspectionReviewScreen);
   expect(screen.findAllByType(Image)).toHaveLength(2);
@@ -315,28 +323,18 @@ it('shows stored photos side by side and saves a human decision', async () => {
   expect(app.root.findAllByType(ConditionHistoryScreen)).toHaveLength(1);
 });
 
-it('keeps settings local and clears account state after a failed logout', async () => {
+it('opens the profile and clears account state after a failed logout', async () => {
   await mount();
   await press('Settings');
   const settings = app.root.findByType(SettingsScreen);
-  const getSwitch = () =>
-    settings
-      .findAllByProps({ accessibilityLabel: 'Inspection Reminders' })
-      .find(n => n.props.onValueChange)!;
-  await act(async () => getSwitch().props.onValueChange(false));
-  expect(getSwitch().props.value).toBe(false);
-  const profile = settings.findAllByProps({
-    accessibilityLabel: 'Profile, unavailable in prototype',
-  });
-  expect(
-    profile.every(
-      n => n.props.onPress === undefined && n.props.accessibilityState.disabled,
-    ),
-  ).toBe(true);
+  expect(settings.findAllByProps({ accessibilityLabel: 'Inspection Reminders' })).toHaveLength(0);
+  await press('Profile', settings);
+  expect(navigation.getCurrentRoute()?.name).toBe('Profile');
+  await press('Go back');
   jest
     .mocked(auth.logout)
     .mockRejectedValueOnce(new ApiError('Logout unavailable'));
-  await press('Log out', settings);
+  await press('Log out', app.root.findByType(SettingsScreen));
   expect(json()).toContain('could not confirm sign-out');
   expect(navigation.getCurrentRoute()?.name).toBe('Login');
   let resolve!: () => void;
@@ -354,9 +352,10 @@ it('keeps settings local and clears account state after a failed logout', async 
 });
 it('shared Header back button returns from inspection results', async () => {
   await mount();
+  await press('Inspections');
   await press('Review inspections');
   await press('Back', app.root.findByType(AIInspectionReviewScreen));
-  expect(navigation.getCurrentRoute()?.name).toBe('Dashboard');
+  expect(navigation.getCurrentRoute()?.name).toBe('InspectionCenter');
 });
 it('offers property management as a functional destination', async () => {
   await mount();
@@ -501,9 +500,22 @@ async function openBaseline() {
   jest.mocked(baselines.getBaselines).mockResolvedValue(baselineHistory);
   jest.mocked(baselines.createBaseline).mockResolvedValue(baselineDraft);
   await mount();
-  await press('Create Move-In Baseline');
+  await press('Inspections');
+  await press('Create move-in baseline');
   await press('Verified property · 101');
 }
+it('asks before discarding a baseline and reloads the unit history', async () => {
+  await openBaseline();
+  const screen = app.root.findByType(MoveInBaselineScreen);
+  await press('Apartment · v1', screen);
+  await press('Discard Draft', screen);
+  expect(baselines.discardBaselineDraft).not.toHaveBeenCalled();
+  const [, , actions] = alert.mock.calls.at(-1)!;
+  await act(async () => actions.find((action: { text: string }) => action.text === 'Discard Draft').onPress());
+  expect(baselines.discardBaselineDraft).toHaveBeenCalledWith(baselineDraft);
+  expect(baselines.getBaselines).toHaveBeenCalledTimes(2);
+  expect(json()).not.toContain('0/5 photos securely');
+});
 it('creates a baseline from a real unit and accepts or discards camera/gallery photos', async () => {
   await openBaseline();
   expect(
@@ -545,12 +557,13 @@ it('creates a baseline from a real unit and accepts or discards camera/gallery p
       };
     });
   await press('Choose from gallery');
-  await act(async () => app.root.findByType(PhotoReview).props.onAccept());
+  await press('Rotate photo 90°', app.root.findByType(PhotoReview));
+  await press('Accept photo', app.root.findByType(PhotoReview));
   expect(baselines.uploadBaseline).toHaveBeenCalledWith(
     baselineDraft,
     'step-0',
     0,
-    expect.objectContaining({ uri: 'file:///gallery.jpg' }),
+    expect.objectContaining({ uri: 'file:///gallery.jpg', rotation: 90 }),
     expect.any(Function),
   );
   expect(
@@ -634,9 +647,7 @@ it('keeps upload progress separate from secure storage confirmation and permits 
       });
     });
   await press('Choose from gallery');
-  await act(async () => {
-    app.root.findByType(PhotoReview).props.onAccept();
-  });
+  await press('Accept photo', app.root.findByType(PhotoReview));
   expect(json()).toContain('Waiting for secure storage confirmation');
   expect(
     app.root
@@ -685,6 +696,7 @@ it('allows a confirmed finding to be resolved after final review', async () => {
   jest.mocked(guided.getGuided).mockResolvedValue(record);
   jest.mocked(guided.guidedAction).mockResolvedValue(record);
   await mount();
+  await press('Inspections');
   await press('Open move-in inspection');
   await press('Mark resolved');
   expect(guided.guidedAction).toHaveBeenCalledWith(record, 'decision', {
@@ -725,6 +737,7 @@ it('records an individual finding decision using its saved result index', async 
     ],
   });
   await mount();
+  await press('Inspections');
   await press('Open move-in inspection');
   await press('Finding 1: confirmed');
   expect(guided.guidedAction).toHaveBeenCalledWith(record, 'decision', {
@@ -760,6 +773,7 @@ it('starts Jon’s move-in tour and resumes the canonical baseline workflow for 
   });
   jest.mocked(baselines.getBaselines).mockResolvedValue(baselineHistory);
   await mount();
+  await press('Inspections');
   await press('Record move-in baseline');
   expect(navigation.getCurrentRoute()?.name).toBe('MoveInTour');
   await press('Start or resume baseline');
@@ -770,20 +784,36 @@ it('starts Jon’s move-in tour and resumes the canonical baseline workflow for 
   expect(baselines.getBaselines).toHaveBeenCalledWith(guidedFixture.unit_id);
 });
 
-
 it('opens a maintenance alert in its saved request without fetching a guided inspection', async () => {
   const maintenance = require('../src/services/maintenanceService');
-  jest.spyOn(maintenance, 'getMaintenance').mockRejectedValue(new Error('Synthetic unavailable request'));
-  jest.mocked(guided.guidedNotifications).mockResolvedValue({ notifications: [{
-    id: 'maintenance-alert', inspection_id: '', maintenance_request_id: 'synthetic-maintenance',
-    message: 'New maintenance request: Kitchen', read: false, created_at: '2026-12-01',
-  }] });
+  jest
+    .spyOn(maintenance, 'getMaintenance')
+    .mockRejectedValue(new Error('Synthetic unavailable request'));
+  jest.mocked(guided.guidedNotifications).mockResolvedValue({
+    notifications: [
+      {
+        id: 'maintenance-alert',
+        inspection_id: '',
+        maintenance_request_id: 'synthetic-maintenance',
+        message: 'New maintenance request: Kitchen',
+        read: false,
+        created_at: '2026-12-01',
+      },
+    ],
+  });
   await mount();
   await act(async () => app.root.findByType(NotificationBell).props.onPress());
   const calls = jest.mocked(guided.getGuided).mock.calls.length;
-  await press('Open maintenance request', app.root.findByType(NotificationsScreen));
+  await press(
+    'Open maintenance request',
+    app.root.findByType(NotificationsScreen),
+  );
   expect(navigation.getCurrentRoute()?.name).toBe('SavedMaintenanceDetail');
-  expect(navigation.getCurrentRoute()?.params).toEqual({ requestId: 'synthetic-maintenance' });
-  expect(maintenance.getMaintenance).toHaveBeenCalledWith('synthetic-maintenance');
+  expect(navigation.getCurrentRoute()?.params).toEqual({
+    requestId: 'synthetic-maintenance',
+  });
+  expect(maintenance.getMaintenance).toHaveBeenCalledWith(
+    'synthetic-maintenance',
+  );
   expect(jest.mocked(guided.getGuided).mock.calls.length).toBe(calls);
 });

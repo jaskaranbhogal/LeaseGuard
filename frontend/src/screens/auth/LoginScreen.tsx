@@ -1,7 +1,9 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import Header from '../../components/Header';
 import { useRef, useState, type ComponentRef } from 'react';
 import {
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -9,11 +11,11 @@ import {
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Link as NavigationLink } from '@react-navigation/native';
 import Button from '../../components/Button';
 import Input from '../../components/Input';
 import ScreenContainer from '../../components/ScreenContainer';
 import type { AuthStackParamList } from '../../navigation/types';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import { emailError } from '../../utils/validation';
@@ -50,6 +52,7 @@ function logSignInFailure(
 }
 
 export default function LoginScreen({ navigation }: Props) {
+  const styles = useStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -84,7 +87,11 @@ export default function LoginScreen({ navigation }: Props) {
       }
       failureStage = 'django-session';
       try {
-        completeSignIn(await synchronizeFirebaseUser(await firebaseUser.getIdToken()), firebaseUser.uid);
+        const user = await synchronizeFirebaseUser(
+          await firebaseUser.getIdToken(),
+          firebaseUser.uid,
+        );
+        completeSignIn(user, firebaseUser.uid);
       } catch (failure) {
         if (failure instanceof ApiError && failure.code === 'account_link_required') {
           logSignInFailure('django-session', failure);
@@ -92,6 +99,7 @@ export default function LoginScreen({ navigation }: Props) {
             const linkedUser = await linkLegacyAccount(
               await firebaseUser.getIdToken(),
               password,
+              firebaseUser.uid,
             );
             completeSignIn(linkedUser, firebaseUser.uid);
           } catch (linkFailure) {
@@ -121,7 +129,11 @@ export default function LoginScreen({ navigation }: Props) {
       if (!firebaseUser) return;
       failureStage = 'django-session';
       try {
-        completeSignIn(await synchronizeFirebaseUser(await firebaseUser.getIdToken()), firebaseUser.uid);
+        const user = await synchronizeFirebaseUser(
+          await firebaseUser.getIdToken(),
+          firebaseUser.uid,
+        );
+        completeSignIn(user, firebaseUser.uid);
       } catch (failure) {
         if (failure instanceof ApiError && failure.code === 'account_link_required') {
           logSignInFailure('django-session', failure);
@@ -157,6 +169,7 @@ export default function LoginScreen({ navigation }: Props) {
       const user = await linkLegacyAccount(
         await firebaseUser.getIdToken(),
         legacyPassword,
+        firebaseUser.uid,
       );
       completeSignIn(user, firebaseUser.uid);
     } catch (failure) {
@@ -180,7 +193,11 @@ export default function LoginScreen({ navigation }: Props) {
         googleConflict.credential,
         googleConflict.googleEmail,
       );
-      completeSignIn(await synchronizeFirebaseUser(await firebaseUser.getIdToken()), firebaseUser.uid);
+      const user = await synchronizeFirebaseUser(
+        await firebaseUser.getIdToken(),
+        firebaseUser.uid,
+      );
+      completeSignIn(user, firebaseUser.uid);
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'account_link_required') {
         setLinkRequired(true);
@@ -194,10 +211,12 @@ export default function LoginScreen({ navigation }: Props) {
   }
 
   return (
-    <ScreenContainer style={styles.container}>
-      <Text style={styles.brand}>LeaseGuard</Text>
-      <Header title="Welcome back" titleStyle={styles.title} />
-      <Text style={styles.subtitle}>Sign in to your account</Text>
+    <ScreenContainer style={styles.container} pageScroll>
+      <Text testID={Platform.OS === 'web' ? 'web-account-brand' : undefined} style={styles.brand}>LeaseGuard</Text>
+      <Header title={Platform.OS === 'web' ? 'Sign in' : 'Welcome back'} titleStyle={styles.title} />
+      <Text style={styles.subtitle}>
+        {Platform.OS === 'web' ? 'Welcome back to LeaseGuard.' : 'Sign in to your account'}
+      </Text>
       <View style={styles.form}>
         <Input
           label="Email"
@@ -230,28 +249,40 @@ export default function LoginScreen({ navigation }: Props) {
           returnKeyType="go"
           onSubmitEditing={submit}
         />
-        <Pressable
-          accessibilityRole="link"
-          disabled={false}
-          style={styles.forgot}
-          onPress={() =>
-            navigation.navigate('ForgotPassword', { email: email.trim() })
-          }
-        >
-          <Text style={styles.link}>Forgot password?</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Reset a legacy LeaseGuard password"
-          disabled={loading}
-          onPress={() =>
-            navigation.navigate('ForgotPassword', { email: email.trim(), legacy: true })
-          }
-        >
-          <Text style={styles.link}>Reset a legacy LeaseGuard password</Text>
-        </Pressable>
+        {Platform.OS === 'web' ? (
+          <NavigationLink<AuthStackParamList>
+            screen="ForgotPassword"
+            href="/reset"
+            params={{ email: email.trim() }}
+            style={[styles.forgot, styles.link, styles.webResetLink]}
+          >
+            Forgot password?
+          </NavigationLink>
+        ) : (
+          <Pressable
+            accessibilityRole="link"
+            style={styles.forgot}
+            onPress={() =>
+              navigation.navigate('ForgotPassword', { email: email.trim() })
+            }
+          >
+            <Text style={styles.link}>Forgot password?</Text>
+          </Pressable>
+        )}
+        {Platform.OS !== 'web' && (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Reset a legacy LeaseGuard password"
+            disabled={loading}
+            onPress={() =>
+              navigation.navigate('ForgotPassword', { email: email.trim(), legacy: true })
+            }
+          >
+            <Text style={styles.link}>Reset a legacy LeaseGuard password</Text>
+          </Pressable>
+        )}
         <Button
-          title="Login"
+          title={Platform.OS === 'web' ? 'Sign in' : 'Login'}
           disabled={loading}
           loading={loading}
           onPress={submit}
@@ -262,7 +293,11 @@ export default function LoginScreen({ navigation }: Props) {
             {notice}
           </Text>
         ) : null}
+        {Platform.OS === 'web' && (
+          <View testID="web-account-divider"><Text>or</Text></View>
+        )}
         <Pressable
+          testID={Platform.OS === 'web' ? 'web-account-google' : undefined}
           accessibilityRole="button"
           accessibilityLabel="Continue with Google"
           accessibilityState={{
@@ -337,34 +372,38 @@ export default function LoginScreen({ navigation }: Props) {
             />
           </View>
         ) : null}
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Register"
-          disabled={loading}
-          style={styles.register}
-          onPress={() => navigation.navigate('Register')}
-        >
-          <Text style={styles.registerText}>
-            Don’t have an account?{' '}
-            <Text style={styles.strongLink}>Register</Text>
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Joining an invited unit?"
-          disabled={loading}
-          style={styles.register}
-          onPress={() => navigation.navigate('InviteEmail')}
-        >
-          <Text style={styles.registerText}>
-            Got an invite? <Text style={styles.strongLink}>Join your unit</Text>
-          </Text>
-        </Pressable>
+        {Platform.OS !== 'web' && (
+          <>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Register"
+              disabled={loading}
+              style={styles.register}
+              onPress={() => navigation.navigate('Register')}
+            >
+              <Text style={styles.registerText}>
+                Don’t have an account?{' '}
+                <Text style={styles.strongLink}>Register</Text>
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Joining an invited unit?"
+              disabled={loading}
+              style={styles.register}
+              onPress={() => navigation.navigate('InviteEmail')}
+            >
+              <Text style={styles.registerText}>
+                Got an invite? <Text style={styles.strongLink}>Join your unit</Text>
+              </Text>
+            </Pressable>
+          </>
+        )}
       </View>
     </ScreenContainer>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { maxWidth: 560, paddingTop: 36, paddingBottom: spacing.xl, gap: 0 },
   brand: {
     marginBottom: 2,
@@ -393,6 +432,7 @@ const styles = StyleSheet.create({
     marginTop: -12,
   },
   link: { color: colors.primary, fontSize: 14, fontWeight: typography.medium },
+  webResetLink: { lineHeight: 44 },
   login: { marginTop: 0 },
   socialButton: {
     minHeight: 50,
@@ -421,4 +461,4 @@ const styles = StyleSheet.create({
   error: { color: colors.error, fontSize: 13, lineHeight: 18, textAlign: 'center' },
   disabled: { opacity: 0.65 },
   linkAccount: { gap: spacing.sm },
-});
+}));

@@ -20,11 +20,13 @@ def unit_for(request, unit_id):
     return units(request).filter(pk=ObjectId(unit_id)).first() if role(request) == 'landlord' else None
 
 
-def draft_for(request, draft_id):
+def draft_for(request, draft_id, *, include_discarded=False):
     if role(request) != 'landlord' or not re.fullmatch(r'[a-f0-9]{32}', draft_id):
         return None
-    return store.collection(LandlordBaselineDraft).find_one({
-        'public_id': draft_id, 'unit_id': {'$in': list(units(request).values_list('pk', flat=True))}})
+    scope = {'public_id': draft_id, 'unit_id': {'$in': list(units(request).values_list('pk', flat=True))}}
+    if not include_discarded:
+        scope['status'] = {'$ne': 'discarded'}
+    return store.collection(LandlordBaselineDraft).find_one(scope)
 
 
 def serialize(record):
@@ -60,8 +62,14 @@ def unit_baselines(request, unit_id):
             obj = LandlordBaselineDraft.objects.get(creation_key=key)
         if obj.template_id != template.pk:
             raise Conflict('Resume the existing draft using its saved template.')
-        return JsonResponse({'draft': serialize(draft_for(request, obj.public_id))})
-    drafts = list(store.collection(LandlordBaselineDraft).find({'unit_id': unit.pk, 'history.action': {'$ne': 'baseline-approved'}}).sort('_id', -1).limit(20))
+        record = draft_for(request, obj.public_id)
+        if not record:
+            raise Conflict('This draft was discarded. Try starting a new draft.')
+        return JsonResponse({'draft': serialize(record)})
+    drafts = list(store.collection(LandlordBaselineDraft).find({
+        'unit_id': unit.pk, 'status': {'$ne': 'discarded'},
+        'history.action': {'$ne': 'baseline-approved'},
+    }).sort('_id', -1).limit(20))
     versions = [dict(id=b['id'], source=b.get('source', 'tenant'),
                      status='approved' if b['id'] == active_id else 'superseded',
                      approved_at=b['approved_at'], approved_by=b['approved_by'],
@@ -89,6 +97,28 @@ def draft(request, draft_id):
 
 
 @endpoint(['POST'])
+def discard(request, draft_id):
+    record = draft_for(request, draft_id, include_discarded=True)
+    if not record:
+        return missing()
+    if record['status'] == 'discarded':
+        return JsonResponse({'discarded': True})
+    if record['status'] != 'draft':
+        raise Conflict('Only unfinished baseline drafts can be discarded.')
+    store.check_revision(record, body(request).get('revision'))
+    now = timezone.now().isoformat()
+    if any(p['state'] == 'uploading' and p['lease_until'] > now and not p.get('replaced_at')
+           for p in record['photos']):
+        raise Conflict('Wait for the upload to finish before discarding this draft.')
+    store.change(record, {
+        'status': 'discarded',
+        'creation_key': f'discarded:{draft_id}',
+        'history': store.audit(record, 'baseline-draft-discarded', request.user.pk),
+    })
+    return JsonResponse({'discarded': True})
+
+
+@endpoint(['POST'])
 def upload(request, draft_id):
     record = draft_for(request, draft_id)
     if not record:
@@ -101,7 +131,7 @@ def upload(request, draft_id):
         raise ValueError
     store.check_revision(record, int(request.POST.get('revision', '-1')))
     try:
-        data = prepare_image(photo)
+        data = prepare_image(photo, int(request.POST.get('rotation', '0')))
     except AIComparisonError:
         return JsonResponse({'detail': 'Use JPEG/PNG photos under 8 MB and 20 megapixels.'}, status=400)
     record = store.upload(record, request.POST.get('step_id'), int(request.POST.get('slot', '-1')),

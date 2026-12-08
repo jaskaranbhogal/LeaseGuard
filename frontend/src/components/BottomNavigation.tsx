@@ -1,11 +1,12 @@
+import { themedStyles, useThemePreference } from '../theme/ThemeProvider';
 import Icon, { type IconName } from './Icon';
 import {
   BottomTabBar,
   type BottomTabBarProps,
 } from '@react-navigation/bottom-tabs';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { UserRole } from '../types/user';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 type Props = BottomTabBarProps & { role: UserRole };
@@ -26,12 +27,18 @@ const names: Record<string, IconName> = {
 };
 for (const letter of ['H', 'I', 'T', 'S']) {
   tabIcons[letter] = function TabIcon({ focused }) {
+    const styles = useStyles();
+    const { palette: colors, selected } = useThemePreference();
     return (
-      <View style={[styles.icon, focused && styles.iconActive]}>
+      <View style={[
+        styles.icon,
+        selected === 'website' && styles.iconOnGreen,
+        focused && styles.iconActive,
+      ]}>
         <Icon
           name={names[letter]}
           size={22}
-          color={focused ? colors.brand : colors.muted}
+          color={focused ? colors.brand : colors.navigationText}
         />
       </View>
     );
@@ -39,6 +46,9 @@ for (const letter of ['H', 'I', 'T', 'S']) {
 }
 
 export default function BottomNavigation({ role, ...props }: Props) {
+  const { palette: colors, selected } = useThemePreference();
+  const styles = useStyles();
+  const { bottom } = useSafeAreaInsets();
   const descriptors = Object.fromEntries(
     props.state.routes.map(route => {
       const descriptor = props.descriptors[route.key];
@@ -49,10 +59,10 @@ export default function BottomNavigation({ role, ...props }: Props) {
           ...descriptor,
           options: {
             ...descriptor.options,
-            tabBarActiveTintColor: colors.actionBlue,
-            tabBarInactiveTintColor: colors.textSecondary,
+            tabBarActiveTintColor: selected === 'website' ? colors.onPrimary : colors.brand,
+            tabBarInactiveTintColor: colors.navigationText,
             tabBarLabelStyle: styles.label,
-            tabBarStyle: styles.bar,
+            tabBarStyle: [styles.bar, { height: 68 + bottom }],
             tabBarIcon: tabIcons[letter],
           },
         },
@@ -62,9 +72,9 @@ export default function BottomNavigation({ role, ...props }: Props) {
   return <BottomTabBar {...props} descriptors={descriptors} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   bar: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.navigation,
     borderTopColor: colors.border,
     paddingTop: 8,
   },
@@ -77,5 +87,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconOnGreen: { backgroundColor: 'transparent' },
   iconActive: { backgroundColor: colors.brandSoft },
-});
+}));

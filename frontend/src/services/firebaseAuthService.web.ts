@@ -69,7 +69,13 @@ export async function registerWithEmail(
 }
 export async function sendPasswordReset(email: string) {
   configured();
-  await sendPasswordResetEmail(webAuth, email.trim());
+  try {
+    await sendPasswordResetEmail(webAuth, email.trim());
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code !== 'auth/user-not-found') {
+      throw error;
+    }
+  }
 }
 export async function resendVerificationEmail() {
   const user = currentFirebaseUser();

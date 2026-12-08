@@ -20,7 +20,7 @@ from accounts import views
 from inspections import views as inspection_views
 from django.urls import path, include
 from maintenance import views as maintenance_views
-from maintenance import housing
+from maintenance import housing, documents, maps
 from . import health
 from accounts.invitation_links import preflight
 
@@ -33,9 +33,17 @@ urlpatterns = [
     path('api/health/', health.health, name='health'),
     path('api/ready/', health.ready, name='ready'),
     path('api/housing/consent/', housing.consent),
+    path('api/housing/documents/', documents.documents),
+    path('api/housing/document-open/<str:grant>/', documents.open_document, name='private-document-open'),
+    path('api/housing/documents/<str:document_id>/', documents.download),
+    path('api/landlord/maps/suggestions/', maps.suggestions),
+    path('api/landlord/maps/address/', maps.address),
+    path('api/landlord/properties/<str:property_id>/location/', maps.property_location),
+    path('api/landlord/maintenance/<str:request_id>/professionals/', maps.professionals),
     path('api/landlord/state/', housing.state, {'actor': 'landlord'}),
     path('api/tenant/state/', housing.state, {'actor': 'tenant'}),
     path('api/landlord/properties/', housing.properties),
+    path('api/landlord/properties/<str:property_id>/', housing.property_detail),
     path('api/landlord/properties/<str:property_id>/units/', housing.add_unit),
     path('api/landlord/units/<str:unit_id>/', housing.unit_detail),
     path('api/landlord/units/<str:unit_id>/tenant/', housing.tenant_link),
@@ -49,6 +57,7 @@ urlpatterns = [
     path('api/maintenance/<str:request_id>/photos/', maintenance_views.photos),
     path('api/maintenance/<str:request_id>/photos/<str:photo_id>/', maintenance_views.photo_detail),
     path('api/maintenance/<str:request_id>/submit/', maintenance_views.submit),
+    path('api/maintenance/<str:request_id>/discard/', maintenance_views.discard),
     path('api/maintenance/<str:request_id>/status/', maintenance_views.status),
     path('api/inspections/compare/', inspection_views.compare_photo_view),
     path('api/inspections/recent/', inspection_views.recent_comparisons),
@@ -60,6 +69,7 @@ urlpatterns = [
     path('api/auth/firebase/session/', views.firebase_session),
     path('api/auth/firebase/link/', views.link_legacy_account),
     path('api/auth/role/', views.choose_role),
+    path('api/auth/profile/', views.update_profile),
     path('api/auth/session/', views.session_status),
     path('api/auth/login/', views.sign_in),
     path('api/auth/register/', views.register),

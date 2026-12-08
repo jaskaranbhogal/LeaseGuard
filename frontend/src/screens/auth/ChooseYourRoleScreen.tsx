@@ -1,6 +1,8 @@
+import { themedStyles, useColors } from '../../theme/ThemeProvider';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -11,7 +13,6 @@ import TenantIcon from '../../assets/icons/role-tenant.svg';
 import CheckIcon from '../../assets/icons/role-check.svg';
 import { useAuth } from '../../context/AuthContext';
 import { chooseRole } from '../../services/authService';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import type { UserRole } from '../../types/user';
@@ -33,6 +34,8 @@ const roles: { id: UserRole; title: string; description: string }[] = [
 ];
 
 export default function ChooseYourRoleScreen() {
+  const styles = useStyles();
+  const colors = useColors();
   const [selected, setSelected] = useState<UserRole | null>(null);
   const { completeSignIn } = useAuth();
   const request = useAuthRequest();
@@ -50,16 +53,16 @@ export default function ChooseYourRoleScreen() {
       <View style={styles.screen}>
         <View style={styles.content}>
           <View style={styles.introduction}>
-            <Text style={styles.brand}>LeaseGuard</Text>
+            <Text testID={Platform.OS === 'web' ? 'web-account-brand' : undefined} style={styles.brand}>LeaseGuard</Text>
             <View style={styles.prompt}>
-              <Text style={styles.title}>How will you use LeaseGuard?</Text>
+              <Text accessibilityRole={Platform.OS === 'web' ? 'header' : undefined} style={styles.title}>How will you use LeaseGuard?</Text>
               <Text style={styles.subtitle}>
                 Choose your role to personalize your experience.
               </Text>
             </View>
           </View>
 
-          <View style={styles.roleList} accessibilityRole="radiogroup">
+          <View testID={Platform.OS === 'web' ? 'web-role-options' : undefined} style={styles.roleList} accessibilityRole="radiogroup">
             {roles.map(role => {
               const isSelected = selected === role.id;
               const Icon = role.id === 'landlord' ? LandlordIcon : TenantIcon;
@@ -112,6 +115,7 @@ export default function ChooseYourRoleScreen() {
 
         <Pressable
           accessibilityRole="button"
+          testID={Platform.OS === 'web' ? 'web-role-continue' : undefined}
           accessibilityLabel="Continue"
           accessibilityState={{
             disabled: !selected || request.loading,
@@ -142,7 +146,7 @@ export default function ChooseYourRoleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { maxWidth: 560, flex: 1, paddingHorizontal: spacing.lg },
   screen: {
     flex: 1,
@@ -230,4 +234,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
   },
   continueLabelEnabled: { color: colors.white },
-});
+}));

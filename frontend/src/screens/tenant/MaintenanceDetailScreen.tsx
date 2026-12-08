@@ -1,5 +1,4 @@
-import { layout } from '../../theme/layout';
-import { colors } from '../../theme/colors';
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,12 +10,14 @@ import { MaintenanceRecord } from '../../components/MaintenanceRecords';
 
 type Props = NativeStackScreenProps<TenantStackParamList, 'MaintenanceDetail'>;
 export default function MaintenanceDetailScreen({ route, navigation }: Props) {
+  const styles = useStyles();
+  const layout = useLayout();
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={layout.content}>
         <ScreenTitle
           title="Maintenance request"
-          onBack={() => navigation.replace('History')}
+          onBack={() => navigation.replace('TenantTabs', { screen: 'History' })}
         />
         <MaintenanceRecord
           id={route.params.requestId}
@@ -29,12 +30,12 @@ export default function MaintenanceDetailScreen({ route, navigation }: Props) {
         <ActionButton
           title="Back to my requests"
           variant="secondary"
-          onPress={() => navigation.replace('History')}
+          onPress={() => navigation.replace('TenantTabs', { screen: 'History' })}
         />
       </ScrollView>
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-});
+}));

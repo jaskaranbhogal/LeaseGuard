@@ -1,3 +1,5 @@
+import UnitHistoryScreen from '../screens/tenant/UnitHistoryScreen';
+import { themedStyles, useLayout } from '../theme/ThemeProvider';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
@@ -17,7 +19,6 @@ import ScreenContainer from '../components/ScreenContainer';
 import GuidedRecords from '../components/GuidedRecords';
 import Button from '../components/Button';
 import ScreenTitle from '../components/ScreenTitle';
-import { layout } from '../theme/layout';
 
 const Tab = createBottomTabNavigator<TenantTabParamList>();
 
@@ -27,6 +28,8 @@ function InspectionsScreen({
   BottomTabScreenProps<TenantTabParamList, 'Inspections'>,
   NativeStackScreenProps<TenantStackParamList>
 >) {
+  const styles = useStyles();
+  const layout = useLayout();
   return (
     <ScreenContainer style={styles.inspections}>
       <ScreenTitle
@@ -82,13 +85,14 @@ export default function TenantTabs() {
 
       <Tab.Screen name="Inspections" component={InspectionsScreen} />
 
+      <Tab.Screen name="History" component={UnitHistoryScreen} />
       <Tab.Screen name="Settings" component={TenantSettingsScreen} />
     </Tab.Navigator>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   inspections: { padding: 24, gap: 24 },
   help: { ...layout.card },
   title: { ...layout.sectionTitle },
-});
+}));

@@ -11,6 +11,10 @@ export type AuthStackParamList = {
 
 export type LandlordStackParamList = {
   Notifications: undefined;
+  Properties: { propertyId?: string } | undefined;
+  InspectionCenter: undefined;
+  FindProfessionals: { requestId: string };
+  EditProperty: { propertyId: string };
   Dashboard: undefined;
   AddProperty: { propertyId?: string } | undefined;
   ScheduleInspection: { propertyId?: string; unitId?: string } | undefined;
@@ -18,6 +22,7 @@ export type LandlordStackParamList = {
   MoveInTour: { propertyId: string; unitId: string };
   EditUnit: { propertyId: string; unitId: string };
   Appointments: undefined;
+  Documents: undefined;
   AIInspectionReview: { inspectionId: string } | undefined;
   MaintenanceRequests: undefined;
   SavedMaintenanceDetail: { requestId: string };
@@ -38,11 +43,11 @@ export type LandlordTabParamList = {
 export type TenantTabParamList = {
   Home: undefined;
   Inspections: undefined;
+  History: undefined;
   Settings: undefined;
 };
 
 export type TenantStackParamList = {
-  History: undefined;
   Notifications: undefined;
   PrivacySecurity: undefined;
   PrivacyPolicy: undefined;
@@ -55,6 +60,7 @@ export type TenantStackParamList = {
   ReportMaintenance: { draftId?: string } | undefined;
   InspectionAvailability: undefined;
   Appointments: undefined;
+  Documents: undefined;
   MaintenanceDetail: {
     requestId: string;
   };

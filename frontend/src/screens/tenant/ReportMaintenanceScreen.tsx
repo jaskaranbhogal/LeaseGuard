@@ -1,3 +1,4 @@
+import { themedStyles, useColors, useLayout } from '../../theme/ThemeProvider';
 import Image from '../../components/PrivateImage';
 import Icon from '../../components/Icon';
 import Field from '../../components/Field';
@@ -5,7 +6,6 @@ import StateCard from '../../components/StateCard';
 import ProgressBar from '../../components/ProgressBar';
 import StatusBadge from '../../components/StatusBadge';
 import ScreenContainer from '../../components/ScreenContainer';
-import { layout } from '../../theme/layout';
 import ScreenTitle from '../../components/ScreenTitle';
 import ActionButton from '../../components/ActionButton';
 import { typography } from '../../theme/typography';
@@ -32,12 +32,14 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TenantStackParamList } from '../../navigation/types';
 import * as maintenance from '../../services/maintenanceService';
 import { normalizePhotoAsset } from '../../services/photoAsset';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 
 type Props = NativeStackScreenProps<TenantStackParamList, 'ReportMaintenance'>;
 
 export default function ReportMaintenanceScreen({ navigation, route }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
+  const layout = useLayout();
   const [area, setArea] = useState('');
   const [description, setDescription] = useState('');
   const [urgency, setUrgency] = useState<'normal' | 'urgent'>('normal');
@@ -52,6 +54,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
   const [error, setError] = useState('');
   const [progress, setProgress] = useState(0);
   const [done, setDone] = useState(false);
+  const [discarded, setDiscarded] = useState(false);
   const working = useRef(false);
   const creationKey = useRef(
     `maintenance_${Date.now()}_${Math.random().toString(36).slice(2)}`,
@@ -64,7 +67,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
     draft?.photos.filter(p => p.state === 'ready' && p.available).length || 0;
   const full = (draft?.photos.length || 0) >= 20;
   usePreventRemove(
-    !done && (busy || dirty || queue.length > 0 || !!retryAsset),
+    !done && !discarded && (busy || dirty || queue.length > 0 || !!retryAsset),
     ({ data }) => {
       if (working.current) {
         Alert.alert(
@@ -83,6 +86,9 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
       );
     },
   );
+  useEffect(() => {
+    if (discarded && !busy) navigation.goBack();
+  }, [busy, discarded, navigation]);
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -255,14 +261,13 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
   async function submit() {
     if (!valid()) return;
     if (
-      readyCount < 5 ||
       readyCount > 20 ||
       draft?.photos.some(p => p.state !== 'ready') ||
       retryAsset ||
       queue.length
     ) {
       setError(
-        'Securely upload 5–20 accepted photos. Retry or remove failed uploads before submitting.',
+        'Attach up to 20 photos. Retry or remove failed uploads before submitting.',
       );
       return;
     }
@@ -315,7 +320,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
         >
           <ScreenTitle
             title="Report maintenance"
-            subtitle="Tell your landlord what needs fixing. Add 5–20 photos so they can see the problem."
+            subtitle="Tell your landlord what needs fixing. Add photos if they help show the problem."
             onBack={() => {
               if (!busy) navigation.goBack();
             }}
@@ -427,14 +432,16 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
               <Text style={styles.mediaSubtitle}>
                 {!draft && (!area.trim() || !description.trim())
                   ? 'Fill in the area and description first'
-                  : `${readyCount} of 20 photos saved • minimum 5`}
+                  : `${readyCount} of 20 photos saved • optional`}
               </Text>
             </Pressable>
             {readyCount > 0 && <ProgressBar value={readyCount / 20} />}
           </View>
           {busy && (
             <Text style={styles.status} accessibilityLiveRegion="polite">
-              {`Saving… photo transfer ${progress}% (waiting for server confirmation)`}
+              {progress === 0
+                ? 'Saving…'
+                : `Saving… photo transfer ${progress}% (waiting for server confirmation)`}
             </Text>
           )}
           {retryAsset && !busy && (
@@ -541,7 +548,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
           </View>
           <ActionButton
             title="Submit request"
-            disabled={busy || loading || readyCount < 5}
+            disabled={busy || loading}
             onPress={submit}
           />
           <ActionButton
@@ -555,6 +562,26 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
                 });
             }}
           />
+          {draft?.status === 'draft' && (
+            <ActionButton title="Discard Draft" variant="secondary" disabled={busy}
+              onPress={() => Alert.alert('Discard maintenance draft?',
+                'This draft will be removed from your maintenance list.', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Discard Draft', style: 'destructive', onPress: () => {
+                    operation(async () => {
+                      await maintenance.discardMaintenanceDraft(draft.id);
+                      setDraft(undefined);
+                      setRetryAsset(undefined);
+                      setQueue([]);
+                      setDiscarded(true);
+                      setArea('');
+                      setDescription('');
+                      setUrgency('normal');
+                    });
+                  } },
+                ])}
+            />
+          )}
           <ActionButton
             title="Cancel"
             variant="secondary"
@@ -573,15 +600,13 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
         asset={!busy && !retryAsset ? queue[0] : undefined}
         remaining={queue.length}
         onDiscard={() => setQueue(items => items.slice(1))}
-        onAccept={() => {
-          if (queue[0]) accept(queue[0]);
-        }}
+        onAccept={accept}
       />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.background },
   content: { ...layout.content },
@@ -732,4 +757,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
   },
-});
+}));

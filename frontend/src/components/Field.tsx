@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from '../theme/ThemeProvider';
 import { useState } from 'react';
 import {
   StyleSheet,
@@ -8,7 +9,6 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 type Props = TextInputProps & {
@@ -28,6 +28,8 @@ export default function Field({
   onBlur,
   ...props
 }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const [focused, setFocused] = useState(false);
 
   return (
@@ -65,7 +67,7 @@ export default function Field({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { gap: 6 },
   label: {
     fontSize: 13,
@@ -78,7 +80,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.cardBorder,
     borderRadius: 14,
-    backgroundColor: colors.white,
+    backgroundColor: colors.input,
     paddingHorizontal: 14,
     fontSize: 15,
     color: colors.ink,
@@ -88,4 +90,4 @@ const styles = StyleSheet.create({
   invalid: { borderColor: colors.error },
   hint: { fontSize: 12, lineHeight: 17, color: colors.muted, marginTop: 2 },
   error: { fontSize: 12, lineHeight: 17, color: colors.error, marginTop: 2 },
-});
+}));

@@ -97,7 +97,8 @@ The final executed totals are recorded below.
 Database tests use the dedicated local MongoDB 8 replica set `guided-test` on port
 27019 and isolated `test_leaseguard_sprint3_local`. Provider calls are mocked. Raw
 comparison/quota ledgers are explicitly isolated between Django transaction tests.
-Concurrent tests enforce 3/account/day, 30/global/day and one call for a contested pair.
+Concurrent tests enforce 100 calls per user and 500 globally per UTC day, plus
+one call for a contested pair.
 No test connects to, drops, migrates, or writes the configured shared Atlas database.
 
 ## Actual service and device verification

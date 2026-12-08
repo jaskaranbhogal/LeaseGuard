@@ -1,14 +1,13 @@
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import EvidenceImage from '../../components/EvidenceImage';
-import { layout } from '../../theme/layout';
 import StateCard from '../../components/StateCard';
 import ScreenTitle from '../../components/ScreenTitle';
 import PhotoTile from '../../components/PhotoTile';
 import { View } from 'react-native';
-import { colors } from '../../theme/colors';
 import EvidenceNotes from '../../components/EvidenceNotes';
 import ProgressBar from '../../components/ProgressBar';
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { ChoiceList } from '../../components/ChoiceList';
 import { typography } from '../../theme/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,6 +20,8 @@ import {
 } from 'react-native-image-picker';
 import type { LandlordStackParamList } from '../../navigation/types';
 import Button from '../../components/Button';
+import ActionButton from '../../components/ActionButton';
+import { useLandlordDemo } from '../../context/LandlordDemoContext';
 import PhotoReview from '../../components/PhotoReview';
 import {
   createTemplate,
@@ -32,6 +33,7 @@ import {
   approveBaseline,
   baselinePhotoUrl,
   createBaseline,
+  discardBaselineDraft,
   getBaselineDraft,
   getBaselines,
   uploadBaseline,
@@ -44,8 +46,14 @@ export default function MoveInBaselineScreen({
   navigation,
   route,
 }: NativeStackScreenProps<LandlordStackParamList, 'MoveInBaseline'>) {
+  const styles = useStyles();
+  const layout = useLayout();
   const [options, setOptions] = useState<AssignmentOptions>();
   const [unit, setUnit] = useState('');
+  const { properties } = useLandlordDemo();
+  const property = properties.find(item =>
+    item.units.some(candidate => candidate.id === unit),
+  );
   const [history, setHistory] = useState<BaselineHistory>();
   const [draft, setDraft] = useState<BaselineDraft>();
   const [asset, setAsset] = useState<Asset>();
@@ -134,6 +142,7 @@ export default function MoveInBaselineScreen({
   return (
     <SafeAreaView style={styles.root}>
       <ScrollView
+        testID={Platform.OS === 'web' ? 'web-baseline-scroll' : undefined}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={layout.content}
       >
@@ -204,6 +213,17 @@ export default function MoveInBaselineScreen({
             ))}
             {(!draft || draft.status === 'reviewed') && (
               <>
+                {property && (
+                  <ActionButton
+                    title="Rename, add or remove areas"
+                    variant="link"
+                    disabled={busy}
+                    onPress={() => navigation.navigate('EditUnit', {
+                      propertyId: property.id,
+                      unitId: unit,
+                    })}
+                  />
+                )}
                 <Text style={layout.body}>
                   Create Move-In Baseline — select a saved template
                 </Text>
@@ -239,9 +259,62 @@ export default function MoveInBaselineScreen({
             )}
           </View>
         )}
+        {Platform.OS === 'web' && draft && (
+          <View testID="web-baseline-areas" style={layout.card}>
+            <Text accessibilityRole="header" style={layout.sectionTitle}>
+              Required areas
+            </Text>
+            <Text style={layout.muted}>
+              {draft.progress} of {draft.required} photos saved
+            </Text>
+            {draft.steps.map(area => {
+              const firstIndex = slots.findIndex(slot => slot.id === area.id);
+              const count = draft.photos.filter(
+                photo => photo.step_id === area.id && photo.state === 'ready',
+              ).length;
+              return (
+                <Pressable
+                  key={area.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: step?.id === area.id && !review }}
+                  disabled={busy || firstIndex < 0}
+                  onPress={() => {
+                    setIndex(firstIndex);
+                    setRetryAsset(undefined);
+                    setReview(false);
+                  }}
+                >
+                  <Text style={layout.body}>{area.room}</Text>
+                  <Text style={layout.muted}>{count} of {area.count} photos</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
         {draft && (
-          <View style={layout.card}>
+          <View
+            testID={Platform.OS === 'web' ? 'web-baseline-capture' : undefined}
+            style={layout.card}
+          >
             <ProgressBar value={draft.progress / draft.required} />
+            {draft.status === 'draft' && (
+              <Button title="Discard Draft" disabled={busy}
+                onPress={() => Alert.alert('Discard baseline draft?',
+                  'This draft will be removed. Approved baselines stay in history.', [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Discard Draft', style: 'destructive', onPress: () => {
+                      run(async () => {
+                        await discardBaselineDraft(draft);
+                        setDraft(undefined);
+                        setAsset(undefined);
+                        setRetryAsset(undefined);
+                        setReview(false);
+                        setHistory(await getBaselines(unit));
+                      });
+                    } },
+                  ])}
+              />
+            )}
             <Text style={layout.body}>
               {draft.status} · {draft.progress}/{draft.required} photos securely
               saved
@@ -297,7 +370,9 @@ export default function MoveInBaselineScreen({
                 )}
                 {busy && (
                   <Text style={layout.body}>
-                    {progress < 100
+                    {progress === 0
+                      ? 'Uploading photo…'
+                      : progress < 100
                       ? `Transferring ${progress}%`
                       : 'Waiting for secure storage confirmation…'}
                   </Text>
@@ -437,12 +512,12 @@ export default function MoveInBaselineScreen({
         asset={asset}
         remaining={Math.max(0, (draft?.required || 0) - (draft?.progress || 0))}
         onDiscard={() => setAsset(undefined)}
-        onAccept={() => accept(asset)}
+        onAccept={accept}
       />
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   reviewTile: { width: '47%', minWidth: 130, flexGrow: 1 },
   reviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   root: { flex: 1, backgroundColor: colors.background },
@@ -461,4 +536,4 @@ const styles = StyleSheet.create({
   stack: { gap: 10 },
   row: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
-});
+}));

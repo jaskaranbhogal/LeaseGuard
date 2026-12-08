@@ -1,0 +1,15 @@
+.rental-map { width: 100%; min-width: 0; }
+.rental-map-canvas { height: clamp(320px, 58vh, 720px); }
+.rental-map-canvas[hidden] { display: none !important; }
+.rental-map-status {
+  padding: 16px;
+  background: var(--lg-surface);
+  color: var(--lg-muted);
+}
+.rental-map-status button {
+  background: var(--lg-surface);
+  color: var(--lg-brand);
+  border: 1px solid var(--lg-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}

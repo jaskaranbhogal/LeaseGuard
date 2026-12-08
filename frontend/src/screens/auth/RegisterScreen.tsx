@@ -1,7 +1,9 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import Header from '../../components/Header';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,7 +15,6 @@ import Button from '../../components/Button';
 import Input from '../../components/Input';
 import ScreenContainer from '../../components/ScreenContainer';
 import type { AuthStackParamList } from '../../navigation/types';
-import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import { emailError } from '../../utils/validation';
@@ -31,6 +32,7 @@ import { ApiError } from '../../services/api';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 export default function RegisterScreen({ navigation }: Props) {
+  const styles = useStyles();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -119,7 +121,11 @@ export default function RegisterScreen({ navigation }: Props) {
         return;
       }
       try {
-        completeSignIn(await synchronizeFirebaseUser(await firebaseUser.getIdToken(true)), firebaseUser.uid);
+        const user = await synchronizeFirebaseUser(
+          await firebaseUser.getIdToken(true),
+          firebaseUser.uid,
+        );
+        completeSignIn(user, firebaseUser.uid);
       } catch (failure) {
         if (failure instanceof ApiError && failure.code === 'account_link_required') {
           setLinkRequired(true);
@@ -144,7 +150,12 @@ export default function RegisterScreen({ navigation }: Props) {
     setLoading(true);
     setError('');
     try {
-      completeSignIn(await linkLegacyAccount(await firebaseUser.getIdToken(), legacyPassword), firebaseUser.uid);
+      const user = await linkLegacyAccount(
+        await firebaseUser.getIdToken(),
+        legacyPassword,
+        firebaseUser.uid,
+      );
+      completeSignIn(user, firebaseUser.uid);
     } catch (failure) {
       setError(firebaseErrorMessage(failure));
     } finally {
@@ -155,79 +166,84 @@ export default function RegisterScreen({ navigation }: Props) {
     navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
   }
 
+  const verifyingOnWeb = Platform.OS === 'web' && pendingVerification;
   return (
     <ScreenContainer style={styles.container}>
-      <Text style={styles.brand}>LeaseGuard</Text>
-      <Header title="Create an account" titleStyle={styles.title} />
-      <Text style={styles.subtitle}>Get started with LeaseGuard</Text>
+      <Text testID={Platform.OS === 'web' ? 'web-account-brand' : undefined} style={styles.brand}>LeaseGuard</Text>
+      <Header title={verifyingOnWeb ? 'Verify your email' : 'Create an account'} titleStyle={styles.title} />
+      {!verifyingOnWeb && <Text style={styles.subtitle}>Get started with LeaseGuard</Text>}
       <View style={styles.form}>
-        <Input
-          label="Full name"
-          placeholder="Enter your full name"
-          value={name}
-          onChangeText={value => {
-            setName(value);
-          }}
-          error={submitted ? invalidName : undefined}
-          autoCapitalize="words"
-          autoComplete="name"
-          textContentType="name"
-          editable={!pendingVerification && !loading}
-          returnKeyType="next"
-          onSubmitEditing={() => emailInput.current?.focus()}
-        />
-        <Input
-          ref={emailInput}
-          label="Email"
-          placeholder="Enter your email"
-          value={email}
-          onChangeText={value => {
-            setEmail(value);
-          }}
-          error={submitted ? invalidEmail : undefined}
-          keyboardType="email-address"
-          autoComplete="email"
-          textContentType="emailAddress"
-          editable={!pendingVerification && !loading}
-          returnKeyType="next"
-          onSubmitEditing={() => passwordInput.current?.focus()}
-        />
-        <Input
-          ref={passwordInput}
-          label="Password"
-          placeholder="Create a password"
-          value={password}
-          onChangeText={value => {
-            setPassword(value);
-          }}
-          error={submitted ? invalidPassword : undefined}
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          editable={!pendingVerification && !loading}
-          returnKeyType="next"
-          onSubmitEditing={() => confirmInput.current?.focus()}
-        />
-        <Text style={styles.hint}>
-          Use at least 8 characters. Avoid common passwords, only numbers, and
-          passwords similar to your name or email.
-        </Text>
-        <Input
-          ref={confirmInput}
-          label="Confirm password"
-          placeholder="Re-enter your password"
-          value={confirmPassword}
-          onChangeText={value => {
-            setConfirmPassword(value);
-          }}
-          error={submitted ? invalidConfirmation : undefined}
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          editable={!pendingVerification && !loading}
-          returnKeyType="go"
-          onSubmitEditing={submit}
-        />
+        {!verifyingOnWeb && (
+          <>
+            <Input
+              label="Full name"
+              placeholder="Enter your full name"
+              value={name}
+              onChangeText={value => {
+                setName(value);
+              }}
+              error={submitted ? invalidName : undefined}
+              autoCapitalize="words"
+              autoComplete="name"
+              textContentType="name"
+              editable={!pendingVerification && !loading}
+              returnKeyType="next"
+              onSubmitEditing={() => emailInput.current?.focus()}
+            />
+            <Input
+              ref={emailInput}
+              label="Email"
+              placeholder="Enter your email"
+              value={email}
+              onChangeText={value => {
+                setEmail(value);
+              }}
+              error={submitted ? invalidEmail : undefined}
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+              editable={!pendingVerification && !loading}
+              returnKeyType="next"
+              onSubmitEditing={() => passwordInput.current?.focus()}
+            />
+            <Input
+              ref={passwordInput}
+              label="Password"
+              placeholder="Create a password"
+              value={password}
+              onChangeText={value => {
+                setPassword(value);
+              }}
+              error={submitted ? invalidPassword : undefined}
+              secureTextEntry
+              autoComplete="new-password"
+              textContentType="newPassword"
+              editable={!pendingVerification && !loading}
+              returnKeyType="next"
+              onSubmitEditing={() => confirmInput.current?.focus()}
+            />
+            <Text style={styles.hint}>
+              Use at least 8 characters. Avoid common passwords, only numbers, and
+              passwords similar to your name or email.
+            </Text>
+            <Input
+              ref={confirmInput}
+              label="Confirm password"
+              placeholder="Re-enter your password"
+              value={confirmPassword}
+              onChangeText={value => {
+                setConfirmPassword(value);
+              }}
+              error={submitted ? invalidConfirmation : undefined}
+              secureTextEntry
+              autoComplete="new-password"
+              textContentType="newPassword"
+              editable={!pendingVerification && !loading}
+              returnKeyType="go"
+              onSubmitEditing={submit}
+            />
+          </>
+        )}
         {pendingVerification ? (
           <View style={styles.verification}>
             <Text style={styles.notice}>
@@ -285,7 +301,7 @@ export default function RegisterScreen({ navigation }: Props) {
     </ScreenContainer>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { maxWidth: 560, paddingTop: 36, paddingBottom: spacing.xl, gap: 0 },
   brand: {
     marginBottom: 2,
@@ -314,4 +330,4 @@ const styles = StyleSheet.create({
   signIn: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   linkMuted: { color: colors.label, fontSize: 14, textAlign: 'center' },
   link: { color: colors.primary, fontWeight: typography.semibold },
-});
+}));

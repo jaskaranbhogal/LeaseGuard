@@ -1,5 +1,5 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 interface Props {
@@ -8,6 +8,7 @@ interface Props {
 }
 
 export default function UnitChip({ label, onPress }: Props) {
+  const styles = useStyles();
   if (!onPress) {
     return (
       <View style={styles.chip} accessible accessibilityLabel={label}>
@@ -28,7 +29,7 @@ export default function UnitChip({ label, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -49,4 +50,4 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   pressed: { opacity: 0.7 },
-});
+}));

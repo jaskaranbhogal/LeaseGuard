@@ -4,10 +4,10 @@ body,
   margin: 0;
   width: 100%;
   height: 100%;
-  background: #f5f9fc;
+  background: #f3f6f8;
 }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: Inter, system-ui, sans-serif;
 }
 #root {
   display: flex;
@@ -18,7 +18,7 @@ body {
   box-sizing: border-box;
 }
 :focus-visible {
-  outline: 3px solid #1257e6;
+  outline: 3px solid #0d766e;
   outline-offset: 3px;
 }
 input,
@@ -27,10 +27,10 @@ textarea {
 }
 dialog {
   max-width: min(92vw, 560px);
-  color: #141f2e;
+  color: #142c3f;
   background: #fff;
-  border: 1px solid #d1dbe8;
-  border-radius: 18px;
+  border: 1px solid #dbe5ea;
+  border-radius: 8px;
   padding: 24px;
 }
 dialog::backdrop {
@@ -38,19 +38,19 @@ dialog::backdrop {
 }
 dialog button {
   font: inherit;
-  border: 1px solid #d1dbe8;
-  border-radius: 12px;
+  border: 1px solid #dbe5ea;
+  border-radius: 6px;
   padding: 12px 18px;
   margin: 8px;
-  color: #1257e6;
-  background: #eef3ff;
+  color: #0d766e;
+  background: #e3f2ee;
   cursor: pointer;
 }
 @media (min-width: 768px) {
   #root {
     max-width: 1200px;
     margin-inline: auto;
-    border-inline: 1px solid #e6ecf3;
+    border-inline: 1px solid #dbe5ea;
   }
 }
 .pwa-install {
@@ -61,18 +61,27 @@ dialog button {
   max-width: 280px;
   padding: 8px 12px;
   background: #fff;
-  color: #141f2e;
-  border: 1px solid #d1dbe8;
-  border-radius: 12px;
+  color: #142c3f;
+  border: 1px solid #dbe5ea;
+  border-radius: 6px;
   font-size: 12px;
-  box-shadow: 0 2px 8px #141f2e12;
+  box-shadow: 0 2px 8px #142c3f12;
 }
 .pwa-install summary {
   cursor: pointer;
-  color: #1257e6;
+  color: #0d766e;
 }
 .pwa-install p {
   line-height: 1.5;
+}
+#root:has(.dw-account-shell[data-page='/'] [data-testid='web-login-content']) {
+  height: auto;
+}
+#root:has(.dw-account-shell[data-page='/'] [data-testid='web-login-content']) > .pwa-install {
+  position: static;
+  align-self: flex-end;
+  margin: 12px max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) 12px;
 }
 .pwa-status {
   position: fixed;
@@ -80,19 +89,45 @@ dialog button {
   left: 0;
   right: 0;
   z-index: 10000;
-  background: #eef3ff;
-  color: #141f2e;
+  background: #e3f2ee;
+  color: #142c3f;
   padding: 12px;
   text-align: center;
-  border-bottom: 1px solid #d1dbe8;
+  border-bottom: 1px solid #dbe5ea;
 }
 .pwa-install button,
 .pwa-status button {
   font: inherit;
-  color: #1257e6;
-  background: #eef3ff;
-  border: 1px solid #d1dbe8;
+  color: #0d766e;
+  background: #e3f2ee;
+  border: 1px solid #dbe5ea;
   border-radius: 8px;
   padding: 8px;
   cursor: pointer;
 }
+
+dialog:not(.dw-dialog) h2 {
+  margin: 0 0 8px;
+  font: 600 22px/1.25 'IBM Plex Sans', Inter, system-ui, sans-serif;
+}
+dialog button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+html[data-theme] #root { background: var(--lg-background, transparent); }
+html[data-theme='dark'] body,
+html[data-theme='dark'] dialog,
+html[data-theme='dark'] .pwa-install,
+html[data-theme='dark'] .pwa-status {
+  color: var(--lg-text);
+  background: var(--lg-surface, #101722);
+  border-color: var(--lg-border);
+}
+html[data-theme='dark'] :is(dialog button, .pwa-install button, .pwa-status button) {
+  color: var(--lg-brand);
+  background: var(--lg-brandSoft);
+  border-color: var(--lg-border);
+}
+html[data-theme='dark'] :is(.pwa-install summary, a) { color: var(--lg-brand); }
+html[data-theme='dark'] :focus-visible { outline-color: var(--lg-brand); }

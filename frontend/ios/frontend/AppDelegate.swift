@@ -1,5 +1,6 @@
 import FirebaseCore
 import UIKit
+import GoogleMaps
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -9,6 +10,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    if let key = Bundle.main.object(forInfoDictionaryKey: "GoogleMapsKey") as? String, !key.isEmpty {
+      GMSServices.provideAPIKey(key)
+    }
     FirebaseApp.configure()
     return true
   }

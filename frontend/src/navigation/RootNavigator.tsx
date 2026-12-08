@@ -1,31 +1,36 @@
+import { themedStyles, useColors } from '../theme/ThemeProvider';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import AccountScreen from '../components/AccountScreen';
 import Button from '../components/Button';
 import LoadingScreen from '../screens/auth/LoadingScreen';
-import { colors } from '../theme/colors';
 import AuthNavigator from './AuthNavigator';
 import TenantNavigator from './TenantNavigator';
 import LandlordNavigator from './LandlordNavigator';
 import ChooseYourRoleScreen from '../screens/auth/ChooseYourRoleScreen';
 
-export default function RootNavigator() {
+export default function RootNavigator({ guardSession = true }: { guardSession?: boolean }) {
+  const styles = useStyles();
+  const colors = useColors();
   const { user, checking, sessionError, refreshSession, showLogin } = useAuth();
   const [splashReady, setSplashReady] = useState(false);
   const finishSplash = useCallback(() => setSplashReady(true), []);
-  if (!splashReady || (checking && !user)) {
+  // On web, keep the active form mounted while Firebase checks a new identity.
+  if (!splashReady || (Platform.OS !== 'web' && checking && !user)) {
     return <LoadingScreen onReady={finishSplash} />;
   }
+  const suspended = guardSession && (checking || Boolean(sessionError));
   return (
     <View style={styles.container}>
       <View
         style={styles.container}
-        pointerEvents={checking || sessionError ? 'none' : 'auto'}
-        accessibilityElementsHidden={Boolean(checking || sessionError)}
+        pointerEvents={suspended ? 'none' : 'auto'}
+        accessibilityElementsHidden={suspended}
         importantForAccessibility={
-          checking || sessionError ? 'no-hide-descendants' : 'auto'
+          suspended ? 'no-hide-descendants' : 'auto'
         }
+        {...(Platform.OS === 'web' && { inert: suspended })}
       >
         {user ? (
           user.role === null && user.canChooseRole === true ? (
@@ -44,14 +49,21 @@ export default function RootNavigator() {
           <AuthNavigator />
         )}
       </View>
-      {checking || sessionError ? (
+      {suspended ? (
         <ScrollView
           style={styles.overlay}
           contentContainerStyle={styles.overlayContent}
           accessibilityViewIsModal
           keyboardShouldPersistTaps="handled"
         >
-          {checking ? (
+          {checking && Platform.OS === 'web' ? (
+            <View accessibilityLiveRegion="polite" style={styles.webStatus}>
+              <Text accessibilityRole="header" style={styles.webStatusTitle}>
+                Checking your session
+              </Text>
+              <Text style={styles.webStatusText}>Please wait while we reconnect to LeaseGuard.</Text>
+            </View>
+          ) : checking ? (
             <ActivityIndicator
               accessibilityLabel="Checking your session"
               color={colors.primary}
@@ -75,7 +87,7 @@ export default function RootNavigator() {
     </View>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1 },
   overlay: {
     position: 'absolute',
@@ -93,4 +105,14 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   error: { color: colors.error, fontSize: 16, lineHeight: 24 },
-});
+  webStatus: {
+    backgroundColor: colors.white,
+    borderColor: colors.cardBorder,
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 18,
+    gap: 6,
+  },
+  webStatusTitle: { color: colors.ink, fontSize: 22, fontWeight: '600' },
+  webStatusText: { color: colors.muted, fontSize: 14 },
+}));

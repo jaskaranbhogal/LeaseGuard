@@ -12,7 +12,7 @@ export function publicShellWorker(): Plugin {
       output = path.resolve(config.root, config.build.outDir);
     },
     closeBundle() {
-      const urls = ['/offline.html', '/offline.css'];
+      const urls = ['/offline.html', '/offline.css', '/theme-init.js'];
       for (const dir of ['assets', 'icons']) {
         for (const name of fs.readdirSync(path.join(output, dir))) {
           urls.push(`/${dir}/${name}`);

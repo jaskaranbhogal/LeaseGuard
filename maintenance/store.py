@@ -123,11 +123,29 @@ def submit(record, actor):
         return record  # Lost responses can be retried without another transition.
     editable(record)
     photos = active_photos(record)
-    if not 5 <= len(photos) <= 20 or any(p['state'] != 'ready' or not p['ref'].get('asset_id')
+    if len(photos) > 20 or any(p['state'] != 'ready' or not p['ref'].get('asset_id')
                                          or p.get('deleted_at') for p in photos):
-        raise Conflict('Accept and securely upload 5–20 photos before submitting.')
+        raise Conflict('Finish or remove incomplete uploads before submitting (maximum 20 photos).')
     if not record['area'].strip() or not record['description'].strip():
         raise Conflict('Area and description are required.')
     now = timezone.now()
     return change(record, {'status': 'submitted', 'submitted_at': now,
                           'history': record['history'] + [{'status': 'submitted', 'at': now.isoformat(), 'actor': actor}]})
+
+
+def discard(record, actor):
+    if record['status'] == 'discarded':
+        return
+    if record['status'] != 'draft':
+        raise Conflict('Only drafts can be discarded.')
+    now = timezone.now().isoformat()
+    if any(p['state'] == 'uploading' and p['lease_until'] > now for p in record['photos']):
+        raise Conflict('Wait for the upload to finish before discarding this draft.')
+    values = {
+        'status': 'discarded',
+        'history': record['history'] + [{'status': 'discarded', 'at': now, 'actor': actor}],
+    }
+    if any(event.get('action') == 'inspection-follow-up' for event in record['history']):
+        # A later explicit follow-up creates a new draft from the same finding.
+        values['creation_key'] = f"discarded:{record['public_id']}"
+    change(record, values)

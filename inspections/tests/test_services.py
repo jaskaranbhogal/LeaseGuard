@@ -117,6 +117,27 @@ class CompareImagesTests(SimpleTestCase):
 
 
 class HelperTests(SimpleTestCase):
+    def test_photo_rotation_applies_after_exif_and_preserves_the_source(self):
+        source = Image.new('RGB', (80, 40), 'black')
+        source.paste('white', (0, 0, 20, 20))
+        exif = source.getexif()
+        exif[274] = 6  # EXIF rotates clockwise by 90 degrees.
+        original = io.BytesIO()
+        source.save(original, format='JPEG', exif=exif)
+        payload = original.getvalue()
+        expectations = [(0, (40, 80), (30, 10)), (90, (80, 40), (70, 30)),
+                        (180, (40, 80), (10, 70)), (270, (80, 40), (10, 10))]
+        for rotation, dimensions, corner in expectations:
+            with self.subTest(rotation=rotation):
+                with Image.open(io.BytesIO(prepare_image(payload, rotation))) as result:
+                    self.assertEqual(result.size, dimensions)
+                    self.assertGreater(result.getpixel(corner)[0], 230)
+                    self.assertIsNone(result.getexif().get(274))
+        with Image.open(io.BytesIO(payload)) as unchanged:
+            self.assertEqual(unchanged.getexif()[274], 6)
+        with self.assertRaises(ValueError):
+            prepare_image(payload, 45)
+
 
     def test_blank_fields_become_none(self):
         message = build_message("Bathroom", "Toilet")

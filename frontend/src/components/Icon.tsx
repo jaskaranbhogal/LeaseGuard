@@ -1,5 +1,5 @@
+import { useColors } from '../theme/ThemeProvider';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { colors } from '../theme/colors';
 
 export type IconName =
   | 'back'
@@ -23,11 +23,12 @@ type Props = {
 export default function Icon({
   name,
   size = 20,
-  color = colors.ink,
+  color,
   strokeWidth = 2,
 }: Props) {
+  const colors = useColors();
   const stroke = {
-    stroke: color,
+    stroke: color ?? colors.ink,
     strokeWidth,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,

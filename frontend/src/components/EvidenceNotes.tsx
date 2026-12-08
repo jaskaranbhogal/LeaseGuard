@@ -1,8 +1,8 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Field from './Field';
 import ActionButton from './ActionButton';
-import { colors } from '../theme/colors';
 export type EvidenceNote = {
   text: string;
   kind: string;
@@ -23,6 +23,7 @@ export default function EvidenceNotes({
   busy?: boolean;
   baseline?: boolean;
 }) {
+  const styles = useStyles();
   const [text, setText] = useState('');
   const [known, setKnown] = useState(false);
   return (
@@ -81,7 +82,7 @@ export default function EvidenceNotes({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   content: { gap: 8 },
   note: {
     color: colors.muted,
@@ -91,4 +92,4 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: colors.brandSoft,
   },
-});
+}));

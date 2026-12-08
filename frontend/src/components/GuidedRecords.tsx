@@ -1,4 +1,4 @@
-import { colors } from '../theme/colors';
+import { themedStyles, useColors, useLayout } from '../theme/ThemeProvider';
 import React, { useCallback, useState } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -8,7 +8,6 @@ import { typography } from '../theme/typography';
 import StateCard from './StateCard';
 import StatusBadge from './StatusBadge';
 import ProgressBar from './ProgressBar';
-import { layout } from '../theme/layout';
 import {
   listGuided,
   GuidedInspection,
@@ -22,6 +21,9 @@ export default function GuidedRecords({
   tenant?: boolean;
   showTitle?: boolean;
 }) {
+  const styles = useStyles();
+  const layout = useLayout();
+  const colors = useColors();
   const [records, setRecords] = useState<GuidedInspection[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -48,26 +50,16 @@ export default function GuidedRecords({
   );
   return (
     <View style={styles.list}>
-      <View style={styles.headerRow}>
-        {showTitle ? (
-          <Text style={styles.title}>Photo inspections</Text>
-        ) : (
-          <View />
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Refresh inspections"
-          disabled={loading}
-          onPress={() => load()}
-          hitSlop={8}
-        >
-          <Text style={styles.link}>Refresh</Text>
-        </Pressable>
-      </View>
+      {showTitle && <Text style={styles.title}>Photo inspections</Text>}
       {!!error && (
         <Text style={layout.error} accessibilityRole="alert">
           {error}
         </Text>
+      )}
+      {!!error && (
+        <Pressable accessibilityRole="button" onPress={() => load()} disabled={loading}>
+          <Text style={styles.link}>Retry</Text>
+        </Pressable>
       )}
       {loading && !records.length && (
         <StateCard title="Loading inspections…" loading />
@@ -99,7 +91,7 @@ export default function GuidedRecords({
         const primary =
           tenant && ['assigned', 'draft', 'retake'].includes(r.status);
         return (
-          <View key={r.id} style={styles.card}>
+          <View key={r.id} style={[styles.card, primary && styles.activeCard]}>
             <View style={styles.topRow}>
               <View style={styles.flex}>
                 <Text style={styles.cardTitle}>
@@ -162,13 +154,8 @@ const TYPE_TITLES: Record<string, string> = {
   'follow-up': 'Follow-up',
 };
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   list: { gap: 12 },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   card: {
     borderWidth: 1,
     borderColor: colors.cardBorder,
@@ -178,6 +165,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderRadius: 18,
   },
+  activeCard: { borderColor: colors.brand },
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   flex: { flex: 1, minWidth: 0, gap: 3 },
   badges: { alignItems: 'flex-end', gap: 4 },
@@ -196,4 +184,4 @@ const styles = StyleSheet.create({
   },
   openRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   more: { alignSelf: 'center', paddingVertical: 8 },
-});
+}));

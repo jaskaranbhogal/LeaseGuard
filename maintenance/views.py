@@ -63,19 +63,21 @@ def units(request):
     return Unit.objects.none()
 
 
-def scope(request):
+def scope(request, *, include_discarded=False):
     query = {'unit_id': {'$in': list(units(request).values_list('pk', flat=True))}}
     if role(request) == 'tenant':
         query['tenant_id'] = request.user.pk
+        if not include_discarded:
+            query['status'] = {'$ne': 'discarded'}
     else:
         query['status'] = {'$in': ['submitted', 'in-review', 'in-progress', 'resolved']}
     return query
 
 
-def record_for(request, request_id):
+def record_for(request, request_id, *, include_discarded=False):
     if not re.fullmatch(r'[a-f0-9]{32}', request_id):
         return None
-    return store.collection().find_one({**scope(request), 'public_id': request_id})
+    return store.collection().find_one({**scope(request, include_discarded=include_discarded), 'public_id': request_id})
 
 
 def serialize(record):
@@ -163,6 +165,8 @@ def requests(request):
             existing = MaintenanceRequest.objects.get(creation_key=creation_key)
     if existing.unit_id != unit.pk:
         raise store.Conflict('This creation key belongs to a different unit. Resume that draft or start a new report.')
+    if existing.status == 'discarded':
+        raise store.Conflict('This draft was discarded. Start a new request.')
     record = record_for(request, existing.public_id)
     if not record:
         return missing()
@@ -179,7 +183,19 @@ def detail(request, request_id):
             return JsonResponse({'detail': 'Tenant access required.'}, status=403)
         store.editable(record)
         record = store.change(record, fields(body(request)))
-    return JsonResponse({'request': serialize(record)})
+    return JsonResponse({'request': request_details(record, role(request))})
+
+
+def request_details(record, actor_role):
+    result = serialize(record)
+    if actor_role == 'landlord':
+        from django.contrib.auth import get_user_model
+        ids = [e['actor'] for e in record['history'] if re.fullmatch(r'[a-f0-9]{24}', str(e.get('actor', '')))]
+        users = {str(u.pk): u.get_full_name() or u.email or u.get_username() for u in
+                 get_user_model().objects.filter(pk__in=[record['tenant_id'], *ids])}
+        result['tenant'] = users.get(str(record['tenant_id']), '')
+        result['history'] = [dict(e, actor_name=users.get(e.get('actor'), '')) for e in record['history']]
+    return result
 
 
 @endpoint(['POST'])
@@ -198,7 +214,7 @@ def photos(request, request_id):
     if photo.content_type not in {'image/jpeg', 'image/png'}:
         raise ValueError
     try:
-        data = prepare_image(photo)
+        data = prepare_image(photo, int(request.POST.get('rotation', '0')))
     except AIComparisonError:
         return JsonResponse({'detail': 'Use a valid JPEG/PNG under 8 MB and 20 megapixels.'}, status=400)
     record = store.upload(record, data)
@@ -236,6 +252,17 @@ def submit(request, request_id):
 
 
 @endpoint(['POST'])
+def discard(request, request_id):
+    if role(request) != 'tenant':
+        return missing()
+    record = record_for(request, request_id, include_discarded=True)
+    if not record:
+        return missing()
+    store.discard(record, str(request.user.pk))
+    return JsonResponse({'discarded': True})
+
+
+@endpoint(['POST'])
 def status(request, request_id):
     record = record_for(request, request_id)
     if not record or role(request) != 'landlord':
@@ -243,9 +270,9 @@ def status(request, request_id):
     target = body(request).get('status')
     transitions = {'submitted': 'in-review', 'in-review': 'in-progress', 'in-progress': 'resolved'}
     if target == record['status']:
-        return JsonResponse({'request': serialize(record)})
+        return JsonResponse({'request': request_details(record, 'landlord')})
     if target != transitions.get(record['status']) or len(record['history']) >= 10:
         raise store.Conflict('Choose the next status in the review process.')
     history = record['history'] + [{'status': target, 'actor': str(request.user.pk),
                                     'at': timezone.now().isoformat()}]
-    return JsonResponse({'request': serialize(store.change(record, {'status': target, 'history': history}))})
+    return JsonResponse({'request': request_details(store.change(record, {'status': target, 'history': history}), 'landlord')})

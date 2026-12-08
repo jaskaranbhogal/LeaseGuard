@@ -1,5 +1,5 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import Image from './PrivateImage';
-import { colors } from '../theme/colors';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { typography } from '../theme/typography';
 
@@ -18,6 +18,7 @@ export default function CameraFrame({
   overlayUri,
   overlayLabel,
 }: Props) {
+  const styles = useStyles();
   const showOverlay = !uri && (overlayUri || overlayLabel);
   return (
     <View style={styles.frame}>
@@ -72,7 +73,7 @@ export default function CameraFrame({
 }
 
 const CORNER = 30;
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   frame: {
     height: 340,
     borderRadius: 18,
@@ -140,6 +141,6 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 12,
     fontWeight: typography.semibold,
-    color: colors.white,
+    color: '#FFFFFF',
   },
-});
+}));

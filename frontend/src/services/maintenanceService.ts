@@ -10,6 +10,7 @@ export type MaintenancePhoto = {
 };
 export type MaintenanceRequest = {
   id: string;
+  tenant?: string;
   unit_id: string;
   property: string;
   unit: string;
@@ -21,7 +22,13 @@ export type MaintenanceRequest = {
   updated_at: string;
   submitted_at: string | null;
   photos: MaintenancePhoto[];
-  history: Array<{ status: string; at: string; actor: string }>;
+  history: Array<{
+    status: string;
+    at: string;
+    actor: string;
+    actor_name?: string;
+    note?: string;
+  }>;
   comparison_available: boolean;
   comparison_limitation: string;
 };
@@ -76,6 +83,10 @@ async function mutate(
 }
 export const saveDraft = (id: string, fields: DraftFields) =>
   mutate(`/maintenance/${encodeURIComponent(id)}/`, 'PATCH', fields);
+export const discardMaintenanceDraft = (id: string) =>
+  authPost<{ discarded: boolean }>(
+    `/maintenance/${encodeURIComponent(id)}/discard/`, {},
+  );
 export const removePhoto = (id: string, photo: string) =>
   mutate(
     `/maintenance/${encodeURIComponent(id)}/photos/${encodeURIComponent(

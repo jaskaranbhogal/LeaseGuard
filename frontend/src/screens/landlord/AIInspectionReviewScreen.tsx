@@ -1,9 +1,9 @@
+import { DocumentActions } from '../../components/InspectionDocuments';
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import EvidenceImage from '../../components/EvidenceImage';
-import { layout } from '../../theme/layout';
 import StateCard from '../../components/StateCard';
 import StatusBadge from '../../components/StatusBadge';
 import ScreenTitle from '../../components/ScreenTitle';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import EvidenceNotes from '../../components/EvidenceNotes';
 import React, { useCallback, useState } from 'react';
@@ -34,10 +34,13 @@ export default function AIInspectionReviewScreen({
   route,
   navigation,
 }: NativeStackScreenProps<LandlordStackParamList, 'AIInspectionReview'>) {
+  const styles = useStyles();
+  const layout = useLayout();
   const id = route.params?.inspectionId;
   const [record, setRecord] = useState<GuidedInspection>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sharedNotes, setSharedNotes] = useState('');
   const [reason, setReason] = useState('');
   const [maintenance, setMaintenance] = useState('');
   const refresh = useCallback(async () => {
@@ -514,22 +517,53 @@ export default function AIInspectionReviewScreen({
                       disabled={busy || !reason.trim()}
                       onPress={() => action('retake', { reason })}
                     />
-                    <Button
-                      title="Finalize review"
-                      disabled={busy}
-                      onPress={() => action('finalize')}
-                    />
                   </>
                 )}
-                <Text style={styles.title}>Decision and evidence history</Text>
-                <View style={styles.card}>
-                  {record.history.map((h, i) => (
-                    <Text key={i} style={styles.meta}>
-                      {new Date(h.at).toLocaleString()} · {h.action}
-                      {h.reason ? ` · ${h.reason}` : ''}
-                    </Text>
-                  ))}
-                </View>
+                {record.has_report && <DocumentActions id={record.id} />}
+                {!record.has_report &&
+                  ['submitted', 'reviewed'].includes(record.status) && (
+                    <>
+                      {record.report_failed && (
+                        <Text style={layout.error}>
+                          The PDF could not be saved. Retry finalization.
+                        </Text>
+                      )}
+                      {!record.report_pending && (
+                        <TextInput
+                          style={layout.input}
+                          multiline
+                          maxLength={2000}
+                          accessibilityLabel="Notes shared with tenant"
+                          placeholder="Notes shared with tenant"
+                          value={sharedNotes}
+                          onChangeText={setSharedNotes}
+                        />
+                      )}
+                      <Button
+                        title={
+                          busy
+                            ? 'Saving inspection report…'
+                            : 'Finalize and save report'
+                        }
+                        disabled={busy}
+                        onPress={() =>
+                          action('finalize', { shared_notes: sharedNotes })
+                        }
+                      />
+                    </>
+                  )}
+                {record.history.some(event => event.reason) && (
+                  <View style={styles.card}>
+                    <Text style={styles.title}>Retake notes</Text>
+                    {record.history
+                      .filter(event => event.reason)
+                      .map((event, index) => (
+                        <Text key={`${event.at}-${index}`} style={styles.meta}>
+                          {event.reason}
+                        </Text>
+                      ))}
+                  </View>
+                )}
               </>
             )}
           </>
@@ -547,6 +581,7 @@ function Chip({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -563,7 +598,7 @@ function Chip({
     </Pressable>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors, layout) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   title: { ...layout.sectionTitle },
   card: { ...layout.card, gap: 10 },
@@ -643,4 +678,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
     color: colors.brand,
   },
-});
+}));

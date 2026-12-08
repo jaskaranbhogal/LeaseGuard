@@ -108,9 +108,9 @@ or submit tenant drafts; they link the resulting submitted request from review.
 
 The existing structured schema, versioned prompt, 20-second provider timeout,
 one-shot service and safe fallback are reused. The same MongoDB quota function
-reserves **3 calls/account/day and 30 globally/day** across both workflows. Global
-reservation happens first and is conservative: rejected account requests may still
-consume a global reservation. A unit/content/room/step claim prevents duplicate
+reserves **100 calls per user and 500 globally per UTC day** across both workflows.
+The global reservation happens first. A request that exceeds the user limit may
+still consume a global reservation. A unit/content/room/step claim prevents duplicate
 charges across managed inspections and managers. The first manager requesting new
 analysis consumes their account quota.
 

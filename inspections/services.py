@@ -33,7 +33,9 @@ def _get_client():
     )
 
 
-def prepare_image(image):
+def prepare_image(image, rotation=0):
+    if type(rotation) is not int or rotation not in (0, 90, 180, 270):
+        raise ValueError("Use a photo rotation of 0, 90, 180 or 270 degrees.")
     if isinstance(image, bytes):
         data = image
     else:
@@ -50,6 +52,12 @@ def prepare_image(image):
             if source.width * source.height > MAX_IMAGE_PIXELS:
                 raise AIComparisonError("Photo dimensions exceed safety limits")
             img = ImageOps.exif_transpose(source).convert("RGB")
+            if rotation:
+                img = img.transpose({
+                    90: Image.Transpose.ROTATE_270,
+                    180: Image.Transpose.ROTATE_180,
+                    270: Image.Transpose.ROTATE_90,
+                }[rotation])
             img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
             out = io.BytesIO()
             img.save(out, format="JPEG", quality=85)

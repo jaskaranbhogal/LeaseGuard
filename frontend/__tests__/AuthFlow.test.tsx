@@ -53,7 +53,11 @@ jest.mock('../src/services/firebaseAuthService', () => ({
 const login = jest.mocked(firebase.signInWithEmail);
 const googleLogin = jest.mocked(firebase.signInWithGoogle);
 const register = jest.mocked(firebase.registerWithEmail);
-const verifiedUser = { emailVerified: true, getIdToken: jest.fn().mockResolvedValue('firebase-token') } as unknown as Awaited<ReturnType<typeof firebase.signInWithEmail>>;
+const verifiedUser = {
+  uid: 'verified-user',
+  emailVerified: true,
+  getIdToken: jest.fn().mockResolvedValue('firebase-token'),
+} as unknown as Awaited<ReturnType<typeof firebase.signInWithEmail>>;
 const registrationResult = { user: verifiedUser, profileUpdated: true, verificationSent: true };
 const reset = jest.mocked(auth.requestPasswordReset);
 let app: ReactTestRenderer;
@@ -64,6 +68,7 @@ let navigation: ReturnType<
 beforeEach(async () => {
   jest.useFakeTimers();
   jest.clearAllMocks();
+  jest.mocked(firebase.currentFirebaseUser).mockReturnValue(null);
   jest.mocked(auth.getSession).mockResolvedValue(null);
   navigation = createNavigationContainerRef<AuthStackParamList>();
   await act(async () => {
@@ -146,6 +151,7 @@ it('passes credentials to the service and never treats a rejection as success', 
 });
 it('acknowledges a legacy account without granting access to a role dashboard', async () => {
   login.mockResolvedValue(verifiedUser);
+  jest.mocked(firebase.currentFirebaseUser).mockReturnValue(verifiedUser);
   jest.mocked(auth.synchronizeFirebaseUser).mockResolvedValue({
     id: '000000000000000000000001',
     email: 'resident@example.com',
@@ -162,6 +168,7 @@ it('acknowledges a legacy account without granting access to a role dashboard', 
 });
 it('links an existing account after Firebase verifies its email and password', async () => {
   login.mockResolvedValue(verifiedUser);
+  jest.mocked(firebase.currentFirebaseUser).mockReturnValue(verifiedUser);
   jest.mocked(auth.synchronizeFirebaseUser).mockRejectedValueOnce(
     new ApiError('Link your previous LeaseGuard account.', 409, 'account_link_required'),
   );
@@ -180,6 +187,7 @@ it('links an existing account after Firebase verifies its email and password', a
   expect(auth.linkLegacyAccount).toHaveBeenCalledWith(
     'firebase-token',
     'legacy-password',
+    verifiedUser.uid,
   );
   expect(app.root.findAllByType(LoginScreen)).toHaveLength(0);
 });
@@ -218,6 +226,7 @@ it('shows the secure legacy password link flow after Google receives account_lin
   expect(auth.linkLegacyAccount).toHaveBeenCalledWith(
     'firebase-token',
     'previous-leaseguard-password',
+    verifiedUser.uid,
   );
   expect(app.root.findAllByType(LoginScreen)).toHaveLength(0);
 });
@@ -430,6 +439,7 @@ it.each(['tenant', 'landlord'] as const)(
     await fillRegistration(form);
     register.mockResolvedValueOnce(registrationResult);
     jest.mocked(firebase.refreshEmailVerification).mockResolvedValueOnce(verifiedUser);
+    jest.mocked(firebase.currentFirebaseUser).mockReturnValue(verifiedUser);
     const user = { id: '000000000000000000000014', name: 'New Resident', email: 'new@example.com' };
     jest.mocked(auth.synchronizeFirebaseUser).mockResolvedValueOnce({ ...user, role: null, canChooseRole: true });
     jest.mocked(auth.chooseRole).mockResolvedValueOnce({ ...user, role });

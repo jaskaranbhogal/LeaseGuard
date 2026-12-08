@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from '../../theme/ThemeProvider';
 import { useCallback } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import {
@@ -19,7 +20,6 @@ import GuidedRecords from '../../components/GuidedRecords';
 import { MaintenanceRecords } from '../../components/MaintenanceRecords';
 import { useAuth } from '../../context/AuthContext';
 import { useTenantDemo } from '../../context/TenantDemoContext';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
 type Props = CompositeScreenProps<
@@ -28,6 +28,8 @@ type Props = CompositeScreenProps<
 >;
 
 export default function TenantDashboardScreen({ navigation }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const { user } = useAuth();
   const { unit, error, refresh } = useTenantDemo();
   useFocusEffect(
@@ -52,14 +54,6 @@ export default function TenantDashboardScreen({ navigation }: Props) {
       tint: colors.brandSoft,
       color: colors.brand,
       onPress: () => navigation.navigate('Appointments'),
-    },
-    {
-      label: 'Unit history',
-      detail: 'Inspections and repairs',
-      glyph: '≡',
-      tint: colors.successTint,
-      color: colors.successText,
-      onPress: () => navigation.navigate('History'),
     },
   ];
 
@@ -115,10 +109,8 @@ export default function TenantDashboardScreen({ navigation }: Props) {
             <Icon name="home" size={20} color={colors.brand} />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.unitTitle}>
-              {`${unit.street} • Unit ${unit.unit}`}
-            </Text>
-            <Text style={styles.meta}>View move-in baseline</Text>
+            <Text style={styles.unitTitle}>Move-in baseline</Text>
+            <Text style={styles.meta}>View approved photos</Text>
           </View>
           <Icon name="chevron" size={18} color={colors.muted} />
         </Pressable>
@@ -157,7 +149,7 @@ export default function TenantDashboardScreen({ navigation }: Props) {
         ))}
       </View>
 
-      <Text style={styles.sectionTitle}>Maintenance</Text>
+      <Text style={styles.sectionTitle}>Recent maintenance</Text>
       <MaintenanceRecords
         showTitle={false}
         onOpen={requestId =>
@@ -167,11 +159,13 @@ export default function TenantDashboardScreen({ navigation }: Props) {
           navigation.navigate('ReportMaintenance', { draftId })
         }
       />
+      <ActionButton title="View unit history" variant="secondary"
+        onPress={() => navigation.navigate('History')} />
     </ScreenContainer>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   content: { paddingTop: 28, paddingBottom: 96, gap: 18 },
   flex: { flex: 1, minWidth: 0, gap: 3 },
   pressed: { opacity: 0.7 },
@@ -258,4 +252,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.medium,
     color: colors.ink,
   },
-});
+}));

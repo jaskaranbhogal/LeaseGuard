@@ -1,3 +1,9 @@
+import InspectionCenterScreen from '../screens/landlord/InspectionCenterScreen';
+import DocumentsScreen from '../screens/shared/DocumentsScreen';
+import PropertiesScreen, {
+  EditProperty,
+} from '../screens/landlord/PropertiesScreen';
+import { FindProfessionals } from '../screens/landlord/SavedMaintenanceScreens';
 import MoveInTourScreen from '../screens/landlord/MoveInTourScreen';
 import EditUnitScreen from '../screens/landlord/EditUnitScreen';
 import AppointmentsScreen from '../screens/shared/AppointmentsScreen';
@@ -43,6 +49,11 @@ function HomeStack() {
         headerShown: false,
       }}
     >
+      <Stack.Screen
+        name="Documents"
+        component={DocumentsScreen}
+        options={{ headerShown: false }}
+      />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="MoveInBaseline" component={MoveInBaselineScreen} />
       <Stack.Screen name="Dashboard" component={LandlordDashboardScreen} />
@@ -54,6 +65,10 @@ function HomeStack() {
         name="SavedMaintenanceDetail"
         component={SavedMaintenanceDetail}
       />
+      <Stack.Screen name="InspectionCenter" component={InspectionCenterScreen} />
+      <Stack.Screen name="Properties" component={PropertiesScreen} />
+      <Stack.Screen name="EditProperty" component={EditProperty} />
+      <Stack.Screen name="FindProfessionals" component={FindProfessionals} />
       <Stack.Screen name="MoveInTour" component={MoveInTourScreen} />
       <Stack.Screen name="EditUnit" component={EditUnitScreen} />
       <Stack.Screen name="Appointments" component={AppointmentsScreen} />

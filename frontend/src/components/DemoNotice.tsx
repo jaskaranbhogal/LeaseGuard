@@ -1,7 +1,8 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import { StyleSheet, Text } from 'react-native';
-import { colors } from '../theme/colors';
 
 export default function DemoNotice() {
+  const styles = useStyles();
   return (
     <Text style={styles.notice}>
       Demo · Sample records and dates. No property is assigned to this account.
@@ -9,11 +10,11 @@ export default function DemoNotice() {
     </Text>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   notice: {
     color: colors.label,
     fontSize: 13,
     lineHeight: 19,
     marginVertical: 12,
   },
-});
+}));

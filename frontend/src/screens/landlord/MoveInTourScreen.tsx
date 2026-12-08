@@ -1,3 +1,4 @@
+import { themedStyles } from '../../theme/ThemeProvider';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import ActionButton from '../../components/ActionButton';
@@ -5,12 +6,12 @@ import ScreenContainer from '../../components/ScreenContainer';
 import ScreenTitle from '../../components/ScreenTitle';
 import { firstName, useLandlordDemo } from '../../context/LandlordDemoContext';
 import type { LandlordStackParamList } from '../../navigation/types';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
 type Props = NativeStackScreenProps<LandlordStackParamList, 'MoveInTour'>;
 
 export default function MoveInTourScreen({ navigation, route }: Props) {
+  const styles = useStyles();
   const { propertyId, unitId } = route.params;
   const { findUnit } = useLandlordDemo();
   const found = findUnit(propertyId, unitId);
@@ -73,6 +74,11 @@ export default function MoveInTourScreen({ navigation, route }: Props) {
           unit.areas.length * 2.5,
         )} minutes • you can pause and come back`}
       </Text>
+      <ActionButton
+        title="Rename, add or remove areas"
+        variant="link"
+        onPress={() => navigation.navigate('EditUnit', { propertyId, unitId })}
+      />
       <ActionButton title="Start or resume baseline" onPress={start} />
       <ActionButton
         title="Do this later"
@@ -83,7 +89,7 @@ export default function MoveInTourScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   content: {
     paddingHorizontal: 24,
     paddingTop: 20,
@@ -152,4 +158,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.muted,
   },
-});
+}));

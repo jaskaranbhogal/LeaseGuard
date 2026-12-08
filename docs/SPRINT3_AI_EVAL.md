@@ -3,10 +3,10 @@
 Django's existing `inspections/services.py` compares an approved unit baseline and
 current guided inspection image. Landlords explicitly choose Analyze with Gemini.
 The standalone comparison API remains available. Both APIs share durable MongoDB
-budget reservations: **3/account and 30 globally per UTC day**. Upload/capture does
-not invoke AI. Guided comparisons resolve trusted private Cloudinary references;
-client baseline URLs are not accepted. Content-derived claims, revision checks and
-pending-result recovery prevent concurrent/repeated paid calls.
+budget reservations of **100 calls per user and 500 globally per UTC day**.
+Upload and capture leave AI invocation to the explicit analysis action. Guided
+comparisons resolve trusted private Cloudinary references. Content-derived claims,
+revision checks and pending-result recovery prevent concurrent or repeated paid calls.
 
 ## Configuration and validated output
 

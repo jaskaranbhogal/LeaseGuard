@@ -72,6 +72,9 @@ import type { MaintenanceRequestId } from '../src/types/maintenance';
 jest.mock('../src/services/authService');
 jest.mock('../src/services/guidedInspectionService');
 jest.mock('../src/services/maintenanceService');
+jest.mock('../src/services/documentService', () => ({
+  listDocuments: jest.fn(async () => ({ documents: [], next: null })),
+}));
 const savedRequest: maintenance.MaintenanceRequest = {
   id: 'a'.repeat(32),
   unit_id: 'b'.repeat(24),
@@ -338,7 +341,7 @@ it('captures five real photos, discards previews, waits for uploads and submits'
   expect(guided.uploadGuided).not.toHaveBeenCalled();
   for (let i = 0; i < 5; i++) {
     await press('Capture photo', app.root.findByType(GuidedInspectionScreen));
-    await act(async () => app.root.findByType(PhotoReview).props.onAccept());
+    await press('Use this photo', app.root.findByType(PhotoReview));
   }
   expect(jest.mocked(launchImageLibrary)).not.toHaveBeenCalled();
   expect(guided.uploadGuided).toHaveBeenCalledTimes(5);
@@ -362,6 +365,8 @@ it('opens persisted maintenance records from dashboard and history', async () =>
   });
   expect(maintenance.getMaintenance).toHaveBeenCalledWith(savedRequest.id);
   expect(JSON.stringify(app.toJSON())).toContain(savedRequest.description);
+  expect(JSON.stringify(app.toJSON())).toContain('STATUS');
+  expect(JSON.stringify(app.toJSON())).not.toContain("WHAT'S HAPPENING");
   await press(
     'Back to my requests',
     app.root.findByType(MaintenanceDetailScreen),
@@ -407,7 +412,7 @@ it.each(['unknown', undefined])(
     expect(navigation.getCurrentRoute()?.name).toBe('History');
   },
 );
-it('validates fields and requires five securely saved photos', async () => {
+it('validates required fields even when photos are omitted', async () => {
   await mount();
   await press('Report maintenance');
   const form = app.root.findByType(ReportMaintenanceScreen);
@@ -418,7 +423,8 @@ it('validates fields and requires five securely saved photos', async () => {
     .find(node =>
       node.findAllByType(Text).some(t => t.props.children === 'Submit request'),
     )!;
-  expect(submit.props.disabled).toBe(true);
+  expect(submit.props.disabled).toBe(false);
+  await press('Submit request', form);
   expect(maintenance.submitMaintenance).not.toHaveBeenCalled();
   expect(JSON.stringify(app.toJSON())).not.toContain('Preview demo request');
 });
@@ -487,7 +493,7 @@ it('reviews multiple gallery photos individually and confirms real submission', 
   expect(maintenance.uploadMaintenancePhoto).not.toHaveBeenCalled();
   await act(async () => app.root.findByType(PhotoReview).props.onDiscard());
   for (let i = 0; i < 5; i++)
-    await act(async () => app.root.findByType(PhotoReview).props.onAccept());
+    await press('Accept photo', app.root.findByType(PhotoReview));
   expect(maintenance.uploadMaintenancePhoto).toHaveBeenCalledTimes(5);
   expect(maintenance.uploadMaintenancePhoto).toHaveBeenCalledWith(
     expect.any(String),
@@ -543,7 +549,7 @@ it('recovers a failed accepted camera upload and does not show false success', a
       a => a.text === 'Take Photo',
     )!.onPress!(),
   );
-  await act(async () => app.root.findByType(PhotoReview).props.onAccept());
+  await press('Accept photo', app.root.findByType(PhotoReview));
   expect(JSON.stringify(app.toJSON())).toContain('Storage unavailable');
   expect(JSON.stringify(app.toJSON())).not.toContain('Request submitted');
   await press('Retry accepted photo', form);
@@ -580,12 +586,26 @@ it('keeps the next gallery photo awaiting review after an upload retry', async (
       a => a.text === 'Choose from Library',
     )!.onPress!(),
   );
-  await act(async () => app.root.findByType(PhotoReview).props.onAccept());
+  await press('Accept photo', app.root.findByType(PhotoReview));
   await press('Retry accepted photo', form);
   expect(app.root.findByType(PhotoReview).props.asset.uri).toBe(
     'file:///next.jpg',
   );
   expect(maintenance.uploadMaintenancePhoto).toHaveBeenCalledTimes(2);
+});
+it('requires confirmation before discarding a saved maintenance draft', async () => {
+  const draft = { ...savedRequest, status: 'draft' as const, submitted_at: null };
+  const alert = jest.spyOn(Alert, 'alert');
+  jest.mocked(maintenance.getMaintenance).mockResolvedValue(draft);
+  await mount();
+  await act(async () => navigation.navigate('ReportMaintenance', { draftId: draft.id }));
+  await press('Discard Draft', app.root.findByType(ReportMaintenanceScreen));
+  expect(maintenance.discardMaintenanceDraft).not.toHaveBeenCalled();
+  const actions = alert.mock.calls.at(-1)?.[2];
+  await act(async () => actions?.find(action => action.text === 'Discard Draft')?.onPress?.());
+  expect(maintenance.discardMaintenanceDraft).toHaveBeenCalledWith(draft.id);
+  expect(maintenance.submitMaintenance).not.toHaveBeenCalled();
+  expect(navigation.getCurrentRoute()?.name).not.toBe('ReportMaintenance');
 });
 it('waits for backend submission confirmation and prevents repeated taps', async () => {
   const draft: maintenance.MaintenanceRequest = {
@@ -634,7 +654,7 @@ it('saves availability against a real appointment and retains the selected slot'
     timezone: 'America/New_York',
     status: 'offered',
     revision: 0,
-    slots: [{ id: 'slot', at: '2027-12-01T14:00:00-05:00' }],
+    slots: [{ id: 'slot', at: new Date(Date.now() + 86400000).toISOString() }],
     tenant_slots: [],
     confirmed_slot: '',
     history: [],
@@ -645,13 +665,16 @@ it('saves availability against a real appointment and retains the selected slot'
   await mount();
   await press('In-person appointments');
   const screen = app.root.findByType(AppointmentsScreen);
-  await press('Available at this time', screen);
+  const time = new Date(appointment.slots[0].at).toLocaleString(undefined, {
+    timeZone: appointment.timezone,
+  });
+  await press('Available at ' + time, screen);
   await press('Send availability', screen);
   expect(housing.appointmentAction).toHaveBeenCalledWith(appointment, {
     action: 'respond',
     slot_ids: ['slot'],
   });
-  expect(JSON.stringify(app.toJSON())).toContain('✓ Available at this time');
+  expect(JSON.stringify(app.toJSON())).toContain('✓ Available at ' + time);
 });
 
 it('reloads persisted inspection progress during session revalidation', async () => {
@@ -681,11 +704,17 @@ it('keeps an in-progress inspection mounted through a temporary session outage a
     emailVerified: true,
     getIdToken: jest.fn().mockResolvedValue('firebase-token'),
   };
+  jest.requireMock('@react-native-firebase/auth').onAuthStateChanged
+    .mockImplementationOnce((_auth: unknown, callback: (user: unknown) => void) => {
+      callback(firebaseAuth.currentUser);
+      return jest.fn();
+    });
   await mount();
   await press('Start guided inspection');
   expect(navigation.getCurrentRoute()?.name).toBe('GuidedInspection');
   const appStateChange = listener.mock.calls[listener.mock.calls.length - 1][1];
 
+  jest.setSystemTime(Date.now() + 60_000);
   jest
     .mocked(auth.getSession)
     .mockRejectedValueOnce(

@@ -1,3 +1,4 @@
+import { themedStyles, useLayout } from '../theme/ThemeProvider';
 import type { PropsWithChildren } from 'react';
 import {
   KeyboardAvoidingView,
@@ -9,13 +10,23 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../theme/colors';
-import { layout } from '../theme/layout';
 
 export default function ScreenContainer({
   children,
   style,
-}: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  pageScroll = false,
+}: PropsWithChildren<{ style?: StyleProp<ViewStyle>; pageScroll?: boolean }>) {
+  const styles = useStyles();
+  const layout = useLayout();
+  if (Platform.OS === 'web' && pageScroll) {
+    return (
+      <View testID="web-login-content" style={styles.page}>
+        <View testID="web-screen-content" style={[layout.content, styles.content, style]}>
+          {children}
+        </View>
+      </View>
+    );
+  }
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
@@ -27,7 +38,10 @@ export default function ScreenContainer({
           keyboardDismissMode="on-drag"
           contentContainerStyle={styles.scroll}
         >
-          <View style={[layout.content, styles.content, style]}>
+          <View
+            testID={Platform.OS === 'web' ? 'web-screen-content' : undefined}
+            style={[layout.content, styles.content, style]}
+          >
             {children}
           </View>
         </ScrollView>
@@ -35,9 +49,10 @@ export default function ScreenContainer({
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center' },
+  page: { flexGrow: 1, alignItems: 'center', backgroundColor: colors.background },
   content: { flexGrow: 1 },
-});
+}));

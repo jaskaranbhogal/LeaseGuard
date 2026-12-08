@@ -52,6 +52,11 @@ export const approveBaseline = async (draft: BaselineDraft) =>
       },
     )
   ).draft;
+export const discardBaselineDraft = (draft: BaselineDraft) =>
+  authPost<{ discarded: boolean }>(
+    `${root}baseline-drafts/${draft.id}/discard/`,
+    { revision: draft.revision },
+  );
 export const uploadBaseline = (
   draft: BaselineDraft,
   step: string,

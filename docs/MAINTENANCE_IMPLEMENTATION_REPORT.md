@@ -179,8 +179,8 @@ rate limits remain operational setup tasks, documented in the maintenance guide.
 There is no verified baseline linked to the same unit and area in the existing
 inspection workflow. Maintenance explicitly displays this limitation and provides
 manual review; it does not fabricate baselines or initiate paid comparisons.
-The existing one-shot Gemini implementation and 3/account/day, 30/global/day limits
-are preserved.
+The one-shot Gemini implementation uses shared limits of 100 calls per user and
+500 calls globally per UTC day.
 
 
 See [the security review](SECURITY_REVIEW.md) for dependency updates, concurrency

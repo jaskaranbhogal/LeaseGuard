@@ -3,7 +3,7 @@ import json
 from datetime import timedelta
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
-from django.test import TransactionTestCase, Client, override_settings
+from django.test import TransactionTestCase, Client, SimpleTestCase, override_settings
 from django.utils import timezone
 from accounts.models import AccountProfile
 from maintenance.models import Property, Unit, UnitAssignment
@@ -12,6 +12,37 @@ from inspections.views import _manual_result
 from inspections import media, storage
 from .models import GuidedInspection, UnitBaseline, InspectionNotification
 from . import store
+
+
+class MoveInDraftTests(SimpleTestCase):
+    @patch('guided_inspections.store.change')
+    def test_discard_resets_progress_and_preserves_evidence(self, change):
+        evidence = {'id': 'photo', 'state': 'ready', 'ref': {'asset_id': 'fixture'}}
+        record = {
+            'inspection_type': 'move-in', 'status': 'draft', 'revision': 3,
+            'photos': [evidence], 'history': [],
+        }
+        store.discard_move_in_draft(record, 'tenant')
+
+        current, update = change.call_args.args
+        self.assertIs(current, record)
+        self.assertEqual(update['status'], 'assigned')
+        self.assertIsNone(update['started_at'])
+        self.assertEqual(store.active(update), [])
+        self.assertEqual(update['photos'][0]['ref'], evidence['ref'])
+        self.assertNotIn('replaced_at', evidence)
+        self.assertEqual(update['history'][-1]['revision'], 3)
+
+    def test_discard_requires_a_move_in_draft_with_no_active_upload(self):
+        record = {'inspection_type': 'move-in', 'status': 'draft', 'photos': []}
+        for status in ('assigned', 'submitted', 'reviewed', 'retake'):
+            with self.subTest(status=status), self.assertRaises(store.Conflict):
+                store.discard_move_in_draft({**record, 'status': status}, 'tenant')
+        with self.assertRaises(store.Conflict):
+            store.discard_move_in_draft({**record, 'inspection_type': 'periodic'}, 'tenant')
+        upload = {'state': 'uploading', 'lease_until': (timezone.now() + timedelta(minutes=1)).isoformat()}
+        with self.assertRaisesMessage(store.Conflict, 'Wait for the upload'):
+            store.discard_move_in_draft({**record, 'photos': [upload]}, 'tenant')
 
 
 @override_settings(CLOUDINARY_URL='cloudinary://test:test@fixture', GEMINI_API_KEY='')
@@ -40,6 +71,15 @@ class GuidedTests(TransactionTestCase):
         self.template = self.post('templates/', {'name': 'Apartment', 'steps': store.DEFAULT_STEPS}).json()['id']
         self.storage_mock = patch('guided_inspections.store.media.upload_or_recover', side_effect=lambda ref, data: {**ref, 'asset_id': 'fixture'})
         self.storage_mock.start(); self.addCleanup(patch.stopall)
+        reports = {}
+        def upload_report(public_id, payload):
+            reports.setdefault(public_id, payload)
+            return {'public_id': public_id, 'resource_type': 'raw', 'delivery_type': 'authenticated'}
+        patch('guided_inspections.reports.media.upload_report', side_effect=upload_report).start()
+        patch('guided_inspections.reports.media.recover_report', return_value=None).start()
+        patch('maintenance.documents.media.retrieve_report',
+              side_effect=lambda ref: reports[ref['public_id']]).start()
+        patch('guided_inspections.reports.media.retrieve', return_value=image().read()).start()
         patch('inspections.services._get_client', side_effect=AssertionError('Paid calls forbidden')).start()
         self.record = self.create()
 
@@ -73,6 +113,7 @@ class GuidedTests(TransactionTestCase):
             self.record = response.json()['inspection']
         self.assertEqual(self.action('submit').status_code, 200)
 
+    @override_settings(WEB_ALLOWED_ORIGINS=('http://localhost:5173',))
     def test_browser_draft_resumes_on_second_browser_and_native_with_revision_isolation(self):
         from accounts.models import FirebaseIdentity
         self.tenant.email = 'browser-tenant@example.invalid'
@@ -102,6 +143,70 @@ class GuidedTests(TransactionTestCase):
                 self.assertEqual(desktop.get(endpoint, **headers).status_code, 404)
                 self.assertEqual(desktop.get(photo_url, **headers).status_code, 404)
 
+    def test_report_pdf_is_transactional_idempotent_and_private(self):
+        from maintenance.models import UnitDocument
+        self.fill()
+        self.client.force_login(self.landlord)
+        self.refresh()
+        with patch('guided_inspections.reports.media.retrieve', side_effect=media.StorageError('fixture')):
+            self.assertEqual(self.action('finalize-report', observations='Fixture notes').status_code, 503)
+        self.assertEqual(GuidedInspection.objects.get().status, 'submitted')
+        self.assertFalse(UnitDocument.objects.exists())
+        with patch('guided_inspections.reports.media.retrieve', return_value=image().read()):
+            result = self.action('finalize-report', observations='Fixture notes')
+        self.assertEqual(result.status_code, 200, result.content)
+        self.assertTrue(self.record['has_report'])
+        self.assertEqual(self.record['review_observations'], 'Fixture notes')
+        self.assertEqual(self.action('finalize-report', observations='Do not overwrite').status_code, 200)
+        self.assertEqual(UnitDocument.objects.count(), 1)
+        pdf = '/api/housing/documents/' + self.record['id'] + '/'
+        self.assertTrue(self.client.get(pdf).content.startswith(b'%PDF-'))
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(pdf).status_code, 404)
+        self.client.force_login(self.tenant)
+        self.assertEqual(self.client.get(pdf).status_code, 200)
+        self.assertEqual(len(self.client.get('/api/housing/documents/').json()['documents']), 1)
+        UnitAssignment.objects.filter(unit=self.unit, tenant=self.tenant).update(active=False)
+        self.assertEqual(self.client.get(pdf).status_code, 404)
+        self.client.force_login(self.landlord)
+        self.assertEqual(self.client.get(pdf).status_code, 200)
+
+    def test_failed_upload_can_retry_with_same_identity_and_keeps_private_notes_private(self):
+        from maintenance.models import UnitDocument
+
+        self.fill()
+        self.client.force_login(self.landlord)
+        self.refresh()
+        with patch('guided_inspections.reports.media.upload_report', side_effect=media.StorageError('fixture')):
+            response = self.action('finalize', observations='Managers only', shared_notes='Tenant feedback')
+        self.assertEqual(response.status_code, 503)
+        self.refresh()
+        self.assertTrue(self.record['report_failed'])
+        self.assertFalse(self.record['has_report'])
+        self.assertEqual(self.record['status'], 'submitted')
+        self.assertFalse(UnitDocument.objects.exists())
+        self.assertEqual(self.action('finalize-report').status_code, 200)
+        report = UnitDocument.objects.get(inspection_id=self.record['id'])
+        payload = self.client.get('/api/housing/documents/' + report.public_id + '/').content
+        self.assertEqual(report.file_size, len(payload))
+        self.assertIsNone(report.content)
+        self.assertEqual(report.storage_ref['delivery_type'], 'authenticated')
+        self.client.force_login(self.tenant)
+        feedback = self.refresh()
+        self.assertEqual(feedback['shared_review_notes'], 'Tenant feedback')
+        self.assertEqual(feedback['review_observations'], '')
+        self.assertNotIn('Managers only', json.dumps(feedback))
+        self.assertTrue(feedback['has_report'])
+
+    def test_template_revision_keeps_old_inspection_compatible(self):
+        from .models import InspectionTemplate
+        url = 'templates/' + self.template + '/'
+        edited = self.post(url, {'name': 'Apartment revised', 'version': 1, 'steps': store.DEFAULT_STEPS})
+        self.assertEqual(edited.status_code, 201, edited.content)
+        self.assertEqual(self.post('templates/', {'name': 'apartment REVISED'}).status_code, 409)
+        self.assertEqual(InspectionTemplate.objects.get(public_id=self.template).version, 1)
+        self.assertEqual(GuidedInspection.objects.get().template.public_id, self.template)
+
     def test_complete_baseline_future_comparison_and_human_review(self):
         self.fill(); self.client.force_login(self.landlord)
         self.assertEqual(self.action('approve-baseline').status_code, 200)
@@ -115,10 +220,43 @@ class GuidedTests(TransactionTestCase):
             self.assertEqual(ai.call_count, 1)
         comparison = self.record['comparisons'][0]
         self.assertEqual(self.action('finalize').status_code, 409)
+        self.assertEqual(self.action('finalize-report').status_code, 409)
         self.assertEqual(self.action('decision', comparison_id=comparison['id'], decision='dismissed').status_code, 200)
         self.assertEqual(self.action('finalize').status_code, 200)
         self.assertEqual(self.record['status'], 'reviewed')
         self.assertGreater(InspectionNotification.objects.count(), 0)
+
+    def test_finalized_report_uses_its_original_baseline_for_both_roles(self):
+        original = self.fill_baseline(self.baseline_draft())
+        self.assertEqual(self.approve_draft(original).status_code, 200)
+        self.record = self.create('periodic', 'pinned_report_baseline_01')
+        self.fill()
+        self.client.force_login(self.landlord)
+        self.refresh()
+        current = self.record['photos'][0]
+        with patch('guided_inspections.store.compare_images_safe', return_value=_manual_result()):
+            self.assertEqual(self.action('compare', photo_id=current['id']).status_code, 200)
+        comparison = self.record['comparisons'][0]
+        self.assertEqual(self.action('decision', comparison_id=comparison['id'], decision='dismissed').status_code, 200)
+        self.assertEqual(self.action('finalize-report').status_code, 200)
+        latest = self.fill_baseline(self.baseline_draft(), image_offset=20)
+        self.assertEqual(self.approve_draft(latest, supersedes=original['id']).status_code, 200)
+
+        second = original['photos'][1]
+        self.assertNotEqual(second['id'], latest['photos'][1]['id'])
+        url = self.base + self.record['id'] + '/photos/'
+        for user in (self.landlord, self.tenant):
+            self.client.force_login(user)
+            detail = self.refresh()
+            self.assertEqual(detail['baseline_photos'][1]['id'], second['id'])
+            self.assertEqual(detail['report_baseline_comparisons'][current['id']], {
+                'id': comparison['id'], 'baseline_photo_id': comparison['baseline_photo_id'],
+            })
+            self.assertEqual(self.client.get(url + second['id'] + '/?baseline=1').status_code, 200)
+            self.assertEqual(self.client.get(url + latest['photos'][1]['id'] + '/?baseline=1').status_code, 404)
+            self.assertEqual(self.client.get(url + comparison['baseline_photo_id'] + '/?comparison=' + comparison['id']).status_code, 200)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url + second['id'] + '/?baseline=1').status_code, 404)
 
     def test_landlord_baseline_through_guided_sdk_analysis_and_final_review(self):
         """Exercise the real SDK serialization across the complete guided API flow."""
@@ -161,10 +299,8 @@ class GuidedTests(TransactionTestCase):
                 retry_options=types.HttpRetryOptions(attempts=1),
             ))
 
-        # Five steps in this fixture; production's three-call daily limit is unchanged.
         with patch('guided_inspections.store.media.retrieve', return_value=image().read()), \
-                patch('inspections.services._get_client', side_effect=offline_client), \
-                patch('inspections.storage.DAILY_AI_CALLS_PER_USER', 5):
+                patch('inspections.services._get_client', side_effect=offline_client):
             for photo in self.record['photos']:
                 self.assertEqual(self.action('compare', photo_id=photo['id']).status_code, 200)
                 self.assertEqual(self.action('compare', photo_id=photo['id']).status_code, 200)
@@ -254,11 +390,18 @@ class GuidedTests(TransactionTestCase):
         self.assertEqual(self.action('compare', photo_id=self.record['photos'][0]['id']).status_code, 409)
         self.assertEqual(self.action('approve-baseline').status_code, 200)
         self.record = self.create('periodic', 'periodic_budget_001'); self.fill(); self.client.force_login(self.landlord)
-        for _ in range(3): self.assertTrue(storage.consume_daily_call(str(self.landlord.pk)))
-        with patch('guided_inspections.store.media.retrieve', return_value=b'photo'), patch('guided_inspections.store.compare_images_safe') as ai:
+        for _ in range(storage.DAILY_AI_CALLS_PER_USER):
+            self.assertTrue(storage.consume_daily_call(str(self.landlord.pk)))
+        with (
+            patch('guided_inspections.store.media.retrieve', return_value=b'photo'),
+            patch('guided_inspections.store.compare_images_safe',
+                  side_effect=AssertionError('An exhausted AI budget must prevent provider calls')) as ai,
+        ):
             self.assertEqual(self.action('compare', photo_id=self.record['photos'][0]['id']).status_code, 200)
             ai.assert_not_called()
-        self.assertEqual(self.record['comparisons'][0]['result']['analysis_status'], 'unavailable')
+        result = self.record['comparisons'][0]['result']
+        self.assertEqual(result['analysis_status'], 'unavailable')
+        self.assertTrue(result['requires_manual_review'])
 
     def test_private_photo_proxy_and_wrong_user(self):
         self.fill()
@@ -322,9 +465,13 @@ class GuidedTests(TransactionTestCase):
         self.assertEqual(InspectionNotification.objects.count(), count+1)
         reconcile(); self.assertEqual(InspectionNotification.objects.count(), count+1)
         self.client.force_login(self.tenant)
-        notifications = self.client.get(self.base+'notifications/').json()['notifications']
+        data = self.client.get(self.base+'notifications/').json()
+        notifications = data['notifications']
         self.assertTrue(notifications)
-        self.assertEqual(self.post('notifications/', {'id': notifications[0]['id']}).status_code, 200)
+        self.assertEqual(data['unread_count'], len(notifications))
+        self.assertEqual(self.client.get(self.base+'notifications/?count_only=1').json(), {'unread_count': len(notifications)})
+        self.assertEqual(self.post('notifications/', {'id': notifications[0]['id']}).json()['unread_count'], len(notifications)-1)
+        self.assertEqual(self.post('notifications/', {'id': notifications[0]['id']}).json()['unread_count'], len(notifications)-1)
         self.assertIsNotNone(InspectionNotification.objects.get(event_key=notifications[0]['id']).read_at)
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(self.base+'notifications/').json()['notifications'], [])
@@ -400,16 +547,32 @@ class GuidedTests(TransactionTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()['draft']
 
-    def fill_baseline(self, draft):
+    def fill_baseline(self, draft, *, image_offset=0):
         for i, step in enumerate(store.DEFAULT_STEPS):
             response = self.client.post(self.base+f"baseline-drafts/{draft['id']}/photos/", dict(
-                photo=image(i), step_id=step['id'], slot=0, revision=draft['revision']))
+                photo=image(i + image_offset), step_id=step['id'], slot=0, revision=draft['revision']))
             self.assertEqual(response.status_code, 200, response.content)
             draft = response.json()['draft']
         return draft
 
     def approve_draft(self, draft, **extra):
         return self.post(f"baseline-drafts/{draft['id']}/", dict(revision=draft['revision'], **extra))
+
+    def test_landlord_can_discard_baseline_draft_and_start_again(self):
+        draft = self.baseline_draft()
+        url = self.base + f"baseline-drafts/{draft['id']}/"
+        self.assertEqual(self.post(f"baseline-drafts/{draft['id']}/discard/",
+                                   {'revision': draft['revision']}).status_code, 200)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        history = self.client.get(self.base + f'units/{self.unit.pk}/baselines/').json()
+        self.assertEqual(history['drafts'], [])
+        fresh = self.baseline_draft()
+        self.assertNotEqual(fresh['id'], draft['id'])
+        fresh = self.fill_baseline(fresh)
+        approved = self.approve_draft(fresh)
+        self.assertEqual(approved.status_code, 200)
+        self.assertEqual(self.post(f"baseline-drafts/{fresh['id']}/discard/",
+                                   {'revision': approved.json()['draft']['revision']}).status_code, 409)
 
     def test_landlord_baseline_without_tenant_and_future_matching(self):
         # No tenant assignment is needed to create, capture, resume or approve.
@@ -435,6 +598,67 @@ class GuidedTests(TransactionTestCase):
             self.assertEqual(self.action('compare', photo_id=self.record['photos'][0]['id']).status_code, 200)
             ai.assert_called_once()
         self.assertEqual(self.record['comparisons'][0]['baseline_id'], head.active_id)
+
+    def test_tenant_discards_move_in_progress_and_restarts_the_assignment(self):
+        self.fill()
+        self.client.force_login(self.landlord)
+        self.assertEqual(self.action('approve-baseline').status_code, 200)
+        approved = UnitBaseline.objects.get(unit=self.unit)
+        approved_version = approved.active_id
+        approved_evidence = approved.versions
+        self.record = self.create(key='replacement_move_in_0002')
+        self.client.force_login(self.tenant)
+        url = self.base + self.record['id'] + '/photos/'
+
+        def upload_first_photo():
+            response = self.client.post(url, dict(photo=image(0), step_id=store.DEFAULT_STEPS[0]['id'],
+                                                  slot=0, revision=self.record['revision']))
+            self.assertEqual(response.status_code, 200, response.content)
+            self.record = response.json()['inspection']
+            return self.record['photos'][0]['id']
+
+        photo_id = upload_first_photo()
+        self.client.force_login(self.landlord)
+        self.assertEqual(self.action('discard-draft').status_code, 404)
+        self.client.force_login(self.tenant)
+        self.assertEqual(self.post(self.record['id'] + '/discard-draft/', {'revision': 0}).status_code, 409)
+        with patch('guided_inspections.views.notify') as notify:
+            self.assertEqual(self.action('discard-draft').status_code, 200)
+            notify.assert_not_called()
+        self.assertEqual(self.record['status'], 'assigned')
+        self.assertEqual(self.record['progress'], 0)
+        self.assertEqual(self.record['photos'], [])
+        self.assertNotEqual(upload_first_photo(), photo_id)
+        record = GuidedInspection.objects.get(public_id=self.record['id'])
+        self.assertTrue(next(photo for photo in record.photos if photo['id'] == photo_id)['replaced_at'])
+        approved.refresh_from_db()
+        self.assertEqual(approved.active_id, approved_version)
+        self.assertEqual(approved.versions, approved_evidence)
+
+    def test_discarded_baseline_stays_hidden_and_approved_version_survives(self):
+        approved = self.fill_baseline(self.baseline_draft())
+        self.assertEqual(self.approve_draft(approved).status_code, 200)
+        draft = self.fill_baseline(self.baseline_draft())
+        url = f"baseline-drafts/{draft['id']}/"
+        self.client.force_login(self.other)
+        self.assertEqual(self.post(url + 'discard/', {'revision': draft['revision']}).status_code, 404)
+        self.client.force_login(self.landlord)
+        self.assertEqual(self.post(url + 'discard/', {'revision': draft['revision'] - 1}).status_code, 409)
+        for _ in range(2):
+            response = self.post(url + 'discard/', {'revision': draft['revision']})
+            self.assertEqual(response.json(), {'discarded': True})
+
+        self.client.logout()
+        self.client.force_login(self.landlord)
+        self.assertEqual(self.client.get(self.base + url).status_code, 404)
+        self.assertEqual(self.approve_draft(draft).status_code, 404)
+        history = self.client.get(f'{self.base}units/{self.unit.pk}/baselines/').json()
+        self.assertEqual(history['drafts'], [])
+        self.assertEqual(history['active_id'], approved['id'])
+        self.assertEqual(len(history['versions'][0]['photos']), approved['required'])
+        replacement = self.baseline_draft()
+        self.assertNotEqual(replacement['id'], draft['id'])
+        self.assertEqual(replacement['progress'], 0)
 
     def test_landlord_baseline_permissions_and_private_evidence(self):
         draft = self.fill_baseline(self.baseline_draft())
@@ -542,13 +766,17 @@ class GuidedTests(TransactionTestCase):
 
     def test_local_ai_quotas_are_atomic_across_concurrent_requests(self):
         from concurrent.futures import ThreadPoolExecutor
+        account_limit = storage.DAILY_AI_CALLS_PER_USER
+        global_limit = storage.GLOBAL_AI_CALLS_PER_DAY
         with ThreadPoolExecutor(max_workers=8) as pool:
-            reservations = list(pool.map(lambda _: storage.consume_daily_call('concurrent-account'), range(12)))
-        self.assertEqual(sum(reservations), 3)
+            reservations = list(pool.map(storage.consume_daily_call, ['concurrent-account'] * (account_limit + 12)))
+        self.assertEqual(sum(reservations), account_limit)
+
         storage.database().inspection_ai_usage.delete_many({})  # isolated test DB only
+        accounts = (f'account-{i}' for i in range(global_limit + 12))
         with ThreadPoolExecutor(max_workers=8) as pool:
-            reservations = list(pool.map(lambda i: storage.consume_daily_call(f'account-{i}'), range(42)))
-        self.assertEqual(sum(reservations), 30)
+            reservations = list(pool.map(storage.consume_daily_call, accounts))
+        self.assertEqual(sum(reservations), global_limit)
 
     def test_cross_unit_baselines_and_incompatible_templates_never_compare(self):
         from .models import LandlordBaselineDraft

@@ -1,7 +1,8 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme/colors';
 
 export default function ProgressBar({ value }: { value: number }) {
+  const styles = useStyles();
   const percent = Math.max(0, Math.min(1, value)) * 100;
   return (
     <View
@@ -14,7 +15,7 @@ export default function ProgressBar({ value }: { value: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   track: {
     height: 6,
     borderRadius: 3,
@@ -22,4 +23,4 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fill: { height: 6, borderRadius: 3, backgroundColor: colors.brand },
-});
+}));

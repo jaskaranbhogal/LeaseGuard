@@ -1,9 +1,14 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "jc/report-fixes": false
+    }
+  },
   "buildCommand": "npm run build:web",
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|icons/|manifest\\.webmanifest$|sw\\.js$|offline\\.html$|offline\\.css$).*)",
+      "source": "/((?!assets/|icons/|manifest\\.webmanifest$|sw\\.js$|offline\\.html$|offline\\.css$|theme-init\\.js$).*)",
       "destination": "/index.html"
     }
   ],
@@ -33,7 +38,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: https://leaseguard-api-dyrb.onrender.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://leaseguard-9141a.firebaseapp.com https://www.googleapis.com; frame-src https://leaseguard-9141a.firebaseapp.com https://accounts.google.com https://apis.google.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com https://apis.google.com https://www.gstatic.com; font-src 'self' https://fonts.gstatic.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; img-src 'self' https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com blob: data:; worker-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.gstatic.com blob: https://leaseguard-api-dyrb.onrender.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://leaseguard-9141a.firebaseapp.com https://www.googleapis.com; frame-src https://leaseguard-9141a.firebaseapp.com https://accounts.google.com https://apis.google.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
         }
       ]
     },

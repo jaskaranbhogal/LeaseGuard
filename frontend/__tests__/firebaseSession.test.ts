@@ -9,6 +9,7 @@ beforeEach(() => {
   globalThis.fetch = fetchMock;
   fetchMock.mockReset();
   firebaseAuth.currentUser = {
+    uid: 'fixture-firebase-uid',
     emailVerified: true,
     providerData: [],
     getIdToken: jest.fn().mockResolvedValue('mock-id-token'),
@@ -60,11 +61,11 @@ it('accepts string IDs across exchange, legacy linking, and role selection', asy
   const pendingUser = { ...user, role: null };
   fetchMock.mockResolvedValueOnce(response({ csrfToken: 'csrf' }));
   fetchMock.mockResolvedValueOnce(response({ user: pendingUser }, 201));
-  await expect(synchronizeFirebaseUser('mock-token')).resolves.toEqual(pendingUser);
+  await expect(synchronizeFirebaseUser('mock-token', 'fixture-firebase-uid')).resolves.toEqual(pendingUser);
 
   fetchMock.mockResolvedValueOnce(response({ csrfToken: 'csrf' }));
   fetchMock.mockResolvedValueOnce(response({ user }));
-  await expect(linkLegacyAccount('mock-token', 'legacy-password')).resolves.toEqual(user);
+  await expect(linkLegacyAccount('mock-token', 'legacy-password', 'fixture-firebase-uid')).resolves.toEqual(user);
 
   fetchMock.mockResolvedValueOnce(response({ csrfToken: 'csrf' }));
   fetchMock.mockResolvedValueOnce(response({ user }));
@@ -83,6 +84,32 @@ it('posts logout with a fresh CSRF token and includes the cookie session', async
   });
 });
 
+it('shares an in-flight Firebase exchange without reusing the verified response', async () => {
+  let finish!: (value: ReturnType<typeof response>) => void;
+  fetchMock.mockResolvedValueOnce(response({ csrfToken: 'csrf' }));
+  fetchMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const restoration = getSession();
+  const signIn = synchronizeFirebaseUser('mock-id-token', 'fixture-firebase-uid');
+  for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  finish(response({ user }));
+  await expect(Promise.all([restoration, signIn])).resolves.toEqual([user, user]);
+
+  fetchMock.mockResolvedValueOnce(response({ csrfToken: 'csrf' }));
+  fetchMock.mockResolvedValueOnce(response({}, 401));
+  await expect(getSession()).resolves.toBeNull();
+  expect(fetchMock).toHaveBeenCalledTimes(4);
+});
+
+it('drops exchanges and legacy links for an identity that has already changed', async () => {
+  const exchange = synchronizeFirebaseUser('old-account-token', 'fixture-firebase-uid');
+  const link = linkLegacyAccount('old-account-token', 'legacy-password', 'fixture-firebase-uid');
+  firebaseAuth.currentUser = { uid: 'new-account-uid' };
+  await expect(exchange).rejects.toMatchObject({ status: 401 });
+  await expect(link).rejects.toMatchObject({ status: 401 });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 it('serializes logout before a newer Firebase session exchange', async () => {
   let finishLogout!: (value: ReturnType<typeof response>) => void;
   fetchMock.mockResolvedValueOnce(response({ csrfToken: 'logout-csrf' }));
@@ -96,7 +123,7 @@ it('serializes logout before a newer Firebase session exchange', async () => {
   for (let i = 0; i < 5; i += 1) await Promise.resolve();
   expect(fetchMock).toHaveBeenCalledTimes(2);
 
-  const pendingSignIn = synchronizeFirebaseUser('new-account-token');
+  const pendingSignIn = synchronizeFirebaseUser('new-account-token', 'fixture-firebase-uid');
   await Promise.resolve();
   expect(fetchMock).toHaveBeenCalledTimes(2);
 

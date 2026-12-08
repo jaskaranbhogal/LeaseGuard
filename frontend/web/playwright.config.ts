@@ -1,4 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+const port = process.env.PLAYWRIGHT_WEB_PORT || '5173';
+const url = `http://localhost:${port}`;
+const mapsFixtureKey = 'leaseguard-playwright-maps-fixture';
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -6,11 +10,15 @@ export default defineConfig({
   expect: { timeout: 15000 },
   retries: 0,
   timeout: 30000,
-  use: { baseURL: 'http://localhost:5173', trace: 'off' },
+  use: { baseURL: url, trace: 'off' },
   webServer: {
-    command: 'npm run web',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
+    command: `npm run web -- --port ${port}`,
+    url,
+    reuseExistingServer: false,
+    env: {
+      VITE_API_BASE_URL: `${url}/api`,
+      VITE_GOOGLE_MAPS_KEY: mapsFixtureKey,
+    },
   },
   projects: [
     {

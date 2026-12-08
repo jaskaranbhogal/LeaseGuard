@@ -1,23 +1,11 @@
+import { themedStyles, useColors } from '../theme/ThemeProvider';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ActionButton from './ActionButton';
 import Icon from './Icon';
 import ScreenContainer from './ScreenContainer';
-import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
-
-export type ConsentSection = { title: string; body: string };
-
-type Props = {
-  intro: string;
-  sections: ConsentSection[];
-  footnote: string;
-  onAccept: () => void;
-  onReadPolicy?: () => void;
-  error?: string;
-  busy?: boolean;
-  onRetry?: () => void;
-};
+import type { ConsentProps } from './consentTypes';
 
 export default function ConsentScreen({
   intro,
@@ -28,7 +16,9 @@ export default function ConsentScreen({
   error,
   busy = false,
   onRetry,
-}: Props) {
+}: ConsentProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const [agreed, setAgreed] = useState(false);
 
   return (
@@ -70,18 +60,18 @@ export default function ConsentScreen({
 
       <Pressable
         accessibilityRole="checkbox"
-        accessibilityLabel="I agree to the privacy and consent policy."
+        accessibilityLabel="I have read the Privacy Policy."
         accessibilityState={{ checked: agreed }}
         onPress={() => setAgreed(value => !value)}
         style={styles.agree}
       >
         <View style={[styles.box, agreed && styles.boxChecked]}>
           {agreed ? (
-            <Icon name="check" size={14} color={colors.white} strokeWidth={3} />
+            <Icon name="check" size={14} color={colors.onPrimary} strokeWidth={3} />
           ) : null}
         </View>
         <Text style={styles.agreeText}>
-          I agree to the privacy and consent policy.
+          I have read the Privacy Policy.
         </Text>
       </Pressable>
 
@@ -97,7 +87,7 @@ export default function ConsentScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   content: {
     paddingHorizontal: 24,
     paddingTop: 24,
@@ -158,7 +148,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxChecked: { backgroundColor: colors.brand, borderColor: colors.brand },
+  boxChecked: { backgroundColor: colors.primary, borderColor: colors.brand },
   agreeText: { flex: 1, fontSize: 14, color: colors.ink },
   accept: { marginTop: 0 },
   footnote: {
@@ -168,4 +158,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.muted,
   },
-});
+}));

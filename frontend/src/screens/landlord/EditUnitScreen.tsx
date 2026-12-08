@@ -1,3 +1,4 @@
+import { themedStyles, useColors, useLayout } from '../../theme/ThemeProvider';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -13,7 +14,6 @@ import {
   useLandlordDemo,
 } from '../../context/LandlordDemoContext';
 import type { LandlordStackParamList } from '../../navigation/types';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { emailError } from '../../utils/validation';
 import {
@@ -21,11 +21,13 @@ import {
   bedroomCountError,
 } from '../../utils/landlordValidation';
 import AddAreaSheet from './AddAreaSheet';
-import { layout } from '../../theme/layout';
 
 type Props = NativeStackScreenProps<LandlordStackParamList, 'EditUnit'>;
 
 export default function EditUnitScreen({ navigation, route }: Props) {
+  const styles = useStyles();
+  const layout = useLayout();
+  const colors = useColors();
   const { propertyId, unitId } = route.params;
   const {
     findUnit,
@@ -452,7 +454,7 @@ export default function EditUnitScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: {
     paddingHorizontal: 24,
@@ -554,4 +556,4 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: colors.warnText,
   },
-});
+}));

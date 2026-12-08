@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { themedStyles } from '../src/theme/ThemeProvider';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { isSignInWithEmailLink, signInWithEmailLink } from 'firebase/auth';
 import { webAuth } from './firebase';
@@ -9,13 +10,13 @@ import { useAuth } from '../src/context/AuthContext';
 import ScreenContainer from '../src/components/ScreenContainer';
 import FormInput from '../src/components/Field';
 import Button from '../src/components/Button';
-import { colors } from '../src/theme/colors';
 import { spacing } from '../src/theme/spacing';
 import { INTRO, SECTIONS } from '../src/screens/shared/PrivacyPolicyScreen';
+import { navigateWeb } from '../src/navigation/browserLocation.web';
 
 // Keep secrets only in memory and scrub before rendering. No localStorage,
 // analytics, clipboard, logging or email-address URL parameters.
-const emailLink = window.location.href;
+let initialEmailLink = '';
 function invitationToken(link: string, depth = 0): string {
   if (depth > 3) return '';
   try {
@@ -27,13 +28,19 @@ function invitationToken(link: string, depth = 0): string {
     return nested ? invitationToken(nested, depth + 1) : '';
   } catch { return ''; }
 }
-const token = invitationToken(emailLink);
 if (window.location.pathname === '/invite/accept') {
+  initialEmailLink = window.location.href;
   window.history.replaceState(null, '', '/invite/accept');
 }
 
 export default function InvitationAcceptance() {
+  const styles = useStyles();
   const { completeSignIn, signOut, checking } = useAuth();
+  const [emailLink] = useState(initialEmailLink);
+  useEffect(() => {
+    initialEmailLink = '';
+  }, []);
+  const token = invitationToken(emailLink);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -42,6 +49,7 @@ export default function InvitationAcceptance() {
   const [completedUid, setCompletedUid] = useState('');
   const [verified, setVerified] = useState(false);
   const [showPolicy, setShowPolicy] = useState(false);
+  const [readPolicy, setReadPolicy] = useState(false);
   const [switchApproved, setSwitchApproved] = useState(false);
   const existing = webAuth.currentUser;
   const valid = token && isSignInWithEmailLink(webAuth, emailLink);
@@ -61,7 +69,7 @@ export default function InvitationAcceptance() {
       const firebaseUser = completedUid ? webAuth.currentUser : (await signInWithEmailLink(webAuth, email.trim(), emailLink)).user;
       if (!firebaseUser || (completedUid && firebaseUser.uid !== completedUid)) throw new Error('The active account changed. Reopen your invitation email.');
       setCompletedUid(firebaseUser.uid);
-      const user = await synchronizeFirebaseUser(await firebaseUser.getIdToken(true));
+      const user = await synchronizeFirebaseUser(await firebaseUser.getIdToken(true), firebaseUser.uid);
       if (user.role === 'landlord') throw new Error('This is a landlord account. It cannot accept a tenant invitation. Sign out and use the invited tenant account.');
       completeSignIn(user, firebaseUser.uid);
       setVerified(true);
@@ -75,7 +83,7 @@ export default function InvitationAcceptance() {
     try {
       const firebaseUser = webAuth.currentUser;
       if (!firebaseUser) throw new Error('Reopen the invitation email.');
-      const user = await linkLegacyAccount(await firebaseUser.getIdToken(true), legacyPassword);
+      const user = await linkLegacyAccount(await firebaseUser.getIdToken(true), legacyPassword, firebaseUser.uid);
       setLegacyPassword('');
       if (user.role === 'landlord') throw new Error('A landlord account cannot accept a tenant invitation.');
       completeSignIn(user, firebaseUser.uid);
@@ -84,23 +92,24 @@ export default function InvitationAcceptance() {
     finally {setBusy(false);}
   }
   async function accept() {
+    if (!readPolicy) return;
     setBusy(true); setError('');
     try {
       const firebaseUser = webAuth.currentUser;
       if (!firebaseUser) throw new Error('Sign in through a new invitation link.');
-      let user = await synchronizeFirebaseUser(await firebaseUser.getIdToken(true));
+      let user = await synchronizeFirebaseUser(await firebaseUser.getIdToken(true), firebaseUser.uid);
       if (user.role === null && user.canChooseRole) user = await chooseRole('tenant');
       if (user.role !== 'tenant') throw new Error('A tenant account is required.');
       await authPost('/housing/consent/', { policy_version: '2026-11-21', accepted: true });
       await authPost('/tenant/invite/accept/', { token });
       completeSignIn(user, firebaseUser.uid);
-      window.location.replace('/tenant');
+      navigateWeb('/tenant', true);
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to accept the invitation.'); }
     finally { setBusy(false); }
   }
-  return <ScreenContainer style={styles.container}>
-    <Text style={styles.brand}>LeaseGuard</Text>
-    <Text style={styles.title}>Accept your invitation</Text>
+  return <div className="dw-invitation">
+    <ScreenContainer style={styles.container}>
+    <Text accessibilityRole="header" style={styles.title}>Accept your invitation</Text>
     {!valid ? <Text style={styles.text}>Open the complete link from your invitation email. If you refreshed this page, reopen the email link. Expired or used links require a new invitation.</Text> : <>
       <Text style={styles.text}>Confirm the email address that received this invitation. Property details stay private until LeaseGuard accepts it.</Text>
       {existing && !verified && !switchApproved && !completedUid ? <View style={styles.card}>
@@ -119,19 +128,25 @@ export default function InvitationAcceptance() {
         <Text style={styles.text}>Your email is verified. Accepting links your tenant account to the invited unit. Your existing sign-in methods stay available. If this is your first account, use Forgot password on the sign-in page to set a password before signing in on another device.</Text>
         <Button title={showPolicy ? 'Hide privacy policy' : 'Read privacy policy'} onPress={() => setShowPolicy(!showPolicy)} />
         {showPolicy ? <View style={styles.card}><Text style={styles.text}>{INTRO}</Text>{SECTIONS.map(section => <View key={section.title}><Text style={styles.label}>{section.title}</Text>{[...(section.paragraphs || []), ...(section.bullets || [])].map(p => <Text key={p} style={styles.text}>{p}</Text>)}</View>)}</View> : null}
-        <Button title="Accept invitation and privacy policy" onPress={accept} disabled={busy} />
+        <label><input type="checkbox" checked={readPolicy} onChange={event => setReadPolicy(event.currentTarget.checked)} /> I have read the Privacy Policy.</label>
+        <Button title="Accept invitation and privacy policy" onPress={accept} disabled={busy || !readPolicy} />
       </>}
     </>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    <Button title="Return to LeaseGuard" onPress={() => window.location.replace('/')} disabled={busy} />
-  </ScreenContainer>;
+    <Button title="Return to LeaseGuard" onPress={() => navigateWeb('/', true)} disabled={busy} />
+    </ScreenContainer>
+    <aside className="dw-invitation-help">
+      <h2>Your rental</h2>
+      <p>Verify the invited email address to connect your LeaseGuard account to your assigned unit.</p>
+      <p>Ask your landlord for a new invitation if your link has expired.</p>
+    </aside>
+  </div>;
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   container: {padding: spacing.lg, gap: spacing.md},
-  brand: {color: colors.primary, fontSize: 20, fontWeight: '700'},
   title: {color: colors.ink, fontSize: 28, fontWeight: '700'},
   label: {color: colors.ink, fontSize: 18, fontWeight: '600'},
   text: {color: colors.muted, fontSize: 16, lineHeight: 24},
   error: {color: colors.error, fontSize: 16},
   card: {padding: spacing.md, gap: spacing.md, borderRadius: 20, backgroundColor: colors.white},
-});
+}));

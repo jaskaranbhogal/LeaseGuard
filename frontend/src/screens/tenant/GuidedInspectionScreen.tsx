@@ -1,13 +1,13 @@
+import { DocumentActions } from '../../components/InspectionDocuments';
+import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import { allowGuidedGallery } from '../../utils/guidedCapturePolicy';
 import EvidenceImage from '../../components/EvidenceImage';
-import { layout } from '../../theme/layout';
 import StatusBadge from '../../components/StatusBadge';
 import StateCard from '../../components/StateCard';
 import CameraFrame from '../../components/CameraFrame';
 import ScreenTitle from '../../components/ScreenTitle';
 import PhotoTile from '../../components/PhotoTile';
 import ActionButton from '../../components/ActionButton';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import EvidenceNotes from '../../components/EvidenceNotes';
 import ProgressBar from '../../components/ProgressBar';
@@ -51,6 +51,8 @@ export default function GuidedInspectionScreen({
   route,
   navigation,
 }: NativeStackScreenProps<TenantStackParamList, 'GuidedInspection'>) {
+  const styles = useStyles();
+  const layout = useLayout();
   const id = route.params?.inspectionId;
   const [record, setRecord] = useState<GuidedInspection>();
   const [index, setIndex] = useState(0);
@@ -58,6 +60,7 @@ export default function GuidedInspectionScreen({
   const [retryAsset, setRetryAsset] = useState<Asset>();
   const [busy, setBusy] = useState(false);
   const [retaking, setRetaking] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const refresh = useCallback(async () => {
@@ -88,6 +91,7 @@ export default function GuidedInspectionScreen({
   );
   const editable =
     record && ['assigned', 'draft', 'retake'].includes(record.status);
+  const canDiscard = record?.inspection_type === 'move-in' && record.status === 'draft';
   const complete = !!record && record.progress === record.required;
   const typeTitle = record
     ? TYPE_TITLES[record.inspection_type] || 'Photo inspection'
@@ -164,6 +168,21 @@ export default function GuidedInspectionScreen({
       setBusy(false);
     }
   }
+  async function discardDraft() {
+    if (!record || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      setRecord(await guidedAction(record, 'discard-draft'));
+      goTo(0);
+      setRetaking(false);
+      setConfirmDiscard(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   function goTo(next: number) {
     setIndex(next);
     setRetryAsset(undefined);
@@ -223,6 +242,36 @@ export default function GuidedInspectionScreen({
                     <Text style={styles.stepLink}>Refresh</Text>
                   </Pressable>
                 </View>
+
+                {canDiscard && (
+                  confirmDiscard ? (
+                    <View style={layout.notice}>
+                      <Text style={styles.tipTitle}>Discard move-in draft?</Text>
+                      <Text style={styles.summaryText}>
+                        This clears your saved progress so you can start the assigned inspection again.
+                      </Text>
+                      <ActionButton
+                        title="Keep Draft"
+                        variant="secondary"
+                        disabled={busy}
+                        onPress={() => setConfirmDiscard(false)}
+                      />
+                      <ActionButton
+                        title="Discard Draft"
+                        variant="secondary"
+                        disabled={busy}
+                        onPress={discardDraft}
+                      />
+                    </View>
+                  ) : (
+                    <ActionButton
+                      title="Discard Draft"
+                      variant="secondary"
+                      disabled={busy}
+                      onPress={() => setConfirmDiscard(true)}
+                    />
+                  )
+                )}
 
                 {record.history
                   .filter(h => h.reason)
@@ -296,7 +345,9 @@ export default function GuidedInspectionScreen({
                     )}
                     {busy && (
                       <Text style={layout.muted}>
-                        {progress < 100
+                        {progress === 0
+                          ? 'Uploading photo…'
+                          : progress < 100
                           ? `Uploading ${progress}%`
                           : 'Waiting for secure storage confirmation…'}
                       </Text>
@@ -432,18 +483,61 @@ export default function GuidedInspectionScreen({
                   />
                 )}
 
-                {!!record.comparisons.length && (
+                {record.inspection_type === 'move-out' && !editable && record.baseline_available && (
                   <View style={layout.card}>
-                    <Text style={styles.cardTitle}>Landlord review</Text>
-                    {record.comparisons.map(c => (
-                      <Text key={c.id} style={layout.muted}>
-                        {`${c.result?.summary || 'Comparison pending'} • ${
-                          c.decision
-                            ? `Landlord ${c.decision}`
-                            : 'Awaiting landlord decision'
-                        }`}
+                    <Text style={styles.cardTitle}>Move-in and move-out comparison</Text>
+                    {record.photos.map(current => {
+                      const before = record.baseline_photos.find(item => item.step_id === current.step_id && item.slot === current.slot);
+                      if (!before) return null;
+                      const room = record.steps.find(item => item.id === current.step_id)?.room || 'Inspection area';
+                      return (
+                        <View key={current.id}>
+                          <Text style={layout.body}>{room} · Photo {current.slot + 1}</Text>
+                          <View style={styles.comparisonRow}>
+                            <View style={styles.comparisonColumn}>
+                              <Text style={layout.muted}>Move-in</Text>
+                              <EvidenceImage accessibilityLabel={`${room} move-in photo`}
+                                source={{ uri: guidedPhotoUrl(record.id, before.id, true) }} style={styles.comparisonPhoto} />
+                            </View>
+                            <View style={styles.comparisonColumn}>
+                              <Text style={layout.muted}>Move-out</Text>
+                              <EvidenceImage accessibilityLabel={`${room} move-out photo`}
+                                source={{ uri: guidedPhotoUrl(record.id, current.id) }} style={styles.comparisonPhoto} />
+                            </View>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+
+                {record.status === 'reviewed' && (
+                  <View style={layout.card}>
+                    <Text style={styles.cardTitle}>
+                      Landlord review completed
+                    </Text>
+                    {!!record.reviewed_at && (
+                      <Text style={layout.muted}>
+                        {new Date(record.reviewed_at).toLocaleDateString()}
+                      </Text>
+                    )}
+                    {!!record.shared_review_notes && (
+                      <Text style={layout.body}>
+                        {record.shared_review_notes}
+                      </Text>
+                    )}
+                    {record.confirmed_findings?.map((finding, index) => (
+                      <Text key={index} style={layout.body}>
+                        {finding.room} · {finding.description}
                       </Text>
                     ))}
+                    {record.has_report ? (
+                      <DocumentActions id={record.id} />
+                    ) : (
+                      <Text style={layout.muted}>
+                        No finalized report is available yet.
+                      </Text>
+                    )}
                     {record.comparisons
                       .filter(c => c.decision === 'confirmed')
                       .map(c => (
@@ -480,17 +574,6 @@ export default function GuidedInspectionScreen({
                     onPress={() => navigation.navigate('ReportMaintenance')}
                   />
                 )}
-
-                {!!record.history.length && (
-                  <View style={layout.card}>
-                    <Text style={styles.cardTitle}>Activity</Text>
-                    {record.history.map((h, i) => (
-                      <Text key={i} style={layout.muted}>
-                        {`${new Date(h.at).toLocaleString()} • ${h.action}`}
-                      </Text>
-                    ))}
-                  </View>
-                )}
               </>
             )}
           </>
@@ -514,13 +597,13 @@ export default function GuidedInspectionScreen({
         )}
         onDiscard={() => setAsset(undefined)}
         withNote
-        onAccept={note => accept(asset, note)}
+        onAccept={accept}
       />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   summaryText: { flex: 1, fontSize: 13, color: colors.muted },
@@ -545,6 +628,9 @@ const styles = StyleSheet.create({
   },
   tipBody: { fontSize: 13, lineHeight: 19, color: colors.brandSoftText },
   bold: { fontWeight: typography.semibold, color: colors.ink },
+  comparisonRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  comparisonColumn: { flex: 1, minWidth: 0 },
+  comparisonPhoto: { width: '100%', aspectRatio: 1 },
   photo: {
     width: '100%',
     aspectRatio: 4 / 3,
@@ -576,4 +662,4 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
     color: colors.ink,
   },
-});
+}));

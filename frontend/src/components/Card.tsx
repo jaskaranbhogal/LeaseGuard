@@ -1,3 +1,4 @@
+import { themedStyles } from '../theme/ThemeProvider';
 import type { PropsWithChildren } from 'react';
 import {
   Pressable,
@@ -6,7 +7,6 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 
 interface Props {
@@ -19,6 +19,7 @@ export default function Card({
   onPress,
   style,
 }: PropsWithChildren<Props>) {
+  const styles = useStyles();
   if (onPress) {
     return (
       <Pressable
@@ -33,7 +34,7 @@ export default function Card({
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => StyleSheet.create({
   card: {
     backgroundColor: colors.white,
     borderWidth: 1,
@@ -42,4 +43,4 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   pressed: { opacity: 0.85 },
-});
+}));

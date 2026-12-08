@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import ConsentScreen from './ConsentScreen';
 import ScreenContainer from './ScreenContainer';
@@ -12,6 +12,7 @@ import AddedToUnitScreen from '../screens/tenant/AddedToUnitScreen';
 import TenantInvitePromptScreen from '../screens/tenant/TenantInvitePromptScreen';
 import { PrivacyPolicyContent } from '../screens/shared/PrivacyPolicyScreen';
 import type { PropsWithChildren } from 'react';
+import type { TenantState } from '../services/leaseService';
 function Gate({
   children,
   loading,
@@ -96,17 +97,32 @@ function Gate({
     );
   return children;
 }
+export const HousingReadyContext = createContext<((declined?: TenantState) => void) | undefined>(
+  undefined,
+);
+
+function useHousingReady(ready: boolean) {
+  const onReady = useContext(HousingReadyContext);
+  useEffect(() => {
+    if (ready) onReady?.();
+  }, [ready, onReady]);
+  return onReady;
+}
+
 export function LandlordGate({ children }: PropsWithChildren) {
-  return <Gate {...useLandlordDemo()}>{children}</Gate>;
+  const state = useLandlordDemo();
+  useHousingReady(!state.loading && state.consented);
+  return <Gate {...state}>{children}</Gate>;
 }
 export function TenantGate({ children }: PropsWithChildren) {
   const state = useTenantDemo();
+  const onReady = useHousingReady(state.stage === 'ready' && !state.justJoined);
   return (
     <Gate {...state}>
       {state.justJoined ? (
         <AddedToUnitScreen />
       ) : state.pendingInvite ? (
-        <TenantInvitePromptScreen />
+        <TenantInvitePromptScreen onDeclined={onReady} />
       ) : (
         children
       )}

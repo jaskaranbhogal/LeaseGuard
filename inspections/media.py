@@ -1,4 +1,5 @@
 """Private provider operations. Only trusted, server-stored references enter here."""
+import hashlib
 import io
 import re
 import time
@@ -55,12 +56,15 @@ def upload(ref, data):
 
 def retrieve(ref):
     options = _options(ref)
+    return _retrieve(ref['public_id'], 'jpg', options, MAX_BYTES)
+
+
+def _retrieve(public_id, extension, options, limit):
     try:
         import cloudinary.utils
         url = cloudinary.utils.private_download_url(
-            ref['public_id'], 'jpg', expires_at=int(time.time()) + 60, **options,
+            public_id, extension, expires_at=int(time.time()) + 60, **options,
         )
-        # Fixed API origin, no request-supplied URLs, no redirects or ambient proxies.
         parsed = urlsplit(url)
         if parsed.scheme != 'https' or parsed.netloc != 'api.cloudinary.com':
             raise StorageError('Unexpected download origin')
@@ -68,17 +72,80 @@ def retrieve(ref):
             session.trust_env = False
             with session.get(url, timeout=(5, 20), stream=True, allow_redirects=False) as response:
                 if response.status_code != 200:
-                    raise StorageError('Private photo retrieval failed')
+                    raise StorageError('Private file retrieval failed')
                 data = bytearray()
                 for chunk in response.iter_content(65536):
                     data.extend(chunk)
-                    if len(data) > MAX_BYTES:
-                        raise StorageError('Stored photo exceeds size limit')
+                    if len(data) > limit:
+                        raise StorageError('Stored file exceeds size limit')
                 if not data:
-                    raise StorageError('Stored photo is empty')
+                    raise StorageError('Stored file is empty')
                 return bytes(data)
     except Exception:
-        raise StorageError('Private photo retrieval failed') from None
+        raise StorageError('Private file retrieval failed') from None
+
+
+REPORT_MAX_BYTES = 8_000_000
+
+
+def _report_options(public_id):
+    if not re.fullmatch(r'leaseguard/inspection-reports/[a-f0-9]{32}\.pdf', public_id):
+        raise StorageError('Invalid report reference')
+    return dict(configuration(), resource_type='raw', type='authenticated')
+
+
+def _report_reference(asset, public_id, size):
+    if (asset.get('public_id') != public_id or not asset.get('asset_id')
+            or asset.get('resource_type') != 'raw' or asset.get('type') != 'authenticated'
+            or asset.get('bytes') != size):
+        raise StorageError('Unexpected report storage response')
+    return dict(public_id=public_id, asset_id=asset['asset_id'],
+                resource_type='raw', delivery_type='authenticated')
+
+
+def recover_report(public_id, digest, size):
+    options = _report_options(public_id)
+    try:
+        import cloudinary.api
+        from cloudinary.exceptions import NotFound
+        try:
+            asset = cloudinary.api.resource(public_id, timeout=20, **options)
+        except NotFound:
+            return None
+        reference = _report_reference(asset, public_id, size)
+        stored = _retrieve(public_id, '', options, REPORT_MAX_BYTES)
+        if hashlib.sha256(stored).hexdigest() != digest:
+            raise StorageError('Stored report does not match the prepared report')
+        return reference
+    except Exception:
+        raise StorageError('Private report recovery failed. Retry finalizing the review.') from None
+
+
+def upload_report(public_id, payload):
+    if not 0 < len(payload) <= REPORT_MAX_BYTES:
+        raise StorageError('Invalid report size')
+    options = _report_options(public_id)
+    try:
+        import cloudinary.uploader
+        asset = cloudinary.uploader.upload(
+            io.BytesIO(payload), public_id=public_id, overwrite=False,
+            unique_filename=False, timeout=25, **options,
+        )
+        if asset.get('existing'):
+            reference = recover_report(public_id, hashlib.sha256(payload).hexdigest(), len(payload))
+            if not reference:
+                raise StorageError('Unable to confirm existing report')
+            return reference
+        return _report_reference(asset, public_id, len(payload))
+    except Exception:
+        raise StorageError('Private report storage failed. Retry finalizing the review.') from None
+
+
+def retrieve_report(ref):
+    if ref.get('resource_type') != 'raw' or ref.get('delivery_type') != 'authenticated':
+        raise StorageError('Invalid report reference')
+    public_id = ref['public_id']
+    return _retrieve(public_id, '', _report_options(public_id), REPORT_MAX_BYTES)
 
 
 def delete(ref):
