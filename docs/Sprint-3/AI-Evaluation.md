@@ -103,7 +103,7 @@ Application authorization and mutation boundaries, rather than model obedience,
 prevent provider output from taking actions.
 
 See [full test results, security audit, provider status, API contracts, iOS acceptance
-steps and issue traceability](SPRINT3_FINALIZATION_REPORT.md). Codex assisted with the
+steps and issue traceability](Finalization-Report.md). Codex assisted with the
 implementation, tests and documentation; no real-model performance claim is based on
 mocked results.
 

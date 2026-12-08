@@ -1,6 +1,6 @@
 # LeaseGuard production access
 
-Web: **https://leaseguard-five.vercel.app**. See the [release handoff](docs/RELEASE.md) and [professor walkthrough](docs/PROFESSOR_DEMO.md) for installation, verification and remaining acceptance items.
+Web: **https://leaseguard-five.vercel.app**. Start with the [professor access instructions](docs/Professor-Instructions.md). See the [release handoff](docs/Miscellaneous/Production-Release-Handoff.md) and [professor walkthrough](docs/Miscellaneous/Professor-Demonstration.md) for installation, verification and remaining acceptance items.
 
 # LeaseGuard
 
@@ -10,7 +10,7 @@ Web: **https://leaseguard-five.vercel.app**. See the [release handoff](docs/RELE
 
 LeaseGuard is a mobile application that helps landlords and tenants document rental-property conditions, complete inspections, and track maintenance issues. It aims to establish a consistent move-in baseline and use future AI-assisted photo comparisons to flag potential changes **for landlord review**, not make automatic damage decisions.
 
-**Project links:** [Figma prototype](https://www.figma.com/design/28N5do1M7uUQwJWH3uKGSb/LeaseGuard-%E2%80%93-Sprint-Prototype) · [GitHub Kanban board](https://github.com/users/jaskaranbhogal/projects/1/views/1) · [User stories and acceptance criteria](USER_STORIES.md) · [GitHub Actions](https://github.com/jaskaranbhogal/LeaseGuard/actions)
+**Project links:** [Documentation index](docs/README.md) · [Figma prototype](docs/Figma/Figma-Links.md#sprint-1-prototype) · [GitHub Kanban board](https://github.com/users/jaskaranbhogal/projects/1/views/1) · [User stories and acceptance criteria](USER_STORIES.md) · [GitHub Actions](https://github.com/jaskaranbhogal/LeaseGuard/actions)
 
 ## Guided photo inspections
 
@@ -23,10 +23,10 @@ high-severity alerts, and link maintenance follow-ups. Images stay in authentica
 Cloudinary storage; MongoDB persists the workflow and in-app notifications. Shared AI
 limits remain 3/account/day and 30 globally/day.
 
-See [architecture, API, retention, local setup and demonstration](docs/GUIDED_INSPECTIONS.md)
-and the [Sprint 3 finalization report](docs/SPRINT3_FINALIZATION_REPORT.md).
+See [architecture, API, retention, local setup and demonstration](docs/Sprint-3/Guided-Inspections.md)
+and the [Sprint 3 finalization report](docs/Sprint-3/Finalization-Report.md).
 Provider/dashboard and physical-device verification remain separate from local tests.
-Property/unit setup, tenant invitations, durable consent, and in-person appointment availability now use canonical backend records. See [Jon integration report](docs/JON_INTEGRATION.md).
+Property/unit setup, tenant invitations, durable consent, and in-person appointment availability now use canonical backend records. See [Jon integration report](docs/Miscellaneous/Jon-Redesign-Integration.md).
 
 ## Sprint 0 — Project Scope and Backlog
 
@@ -39,7 +39,7 @@ Property/unit setup, tenant invitations, durable consent, and in-person appointm
 
 **Original Sprint 0 scope:** Screens for properties, inspections, maintenance, and history were prototypes; completing a screen does not complete its full user story. Details and priorities are tracked on the [project board](https://github.com/users/jaskaranbhogal/projects/1/views/1). The initial backlog and acceptance criteria are in [USER_STORIES.md](USER_STORIES.md).
 
-See [Google Maps setup and review](docs/GOOGLE_MAPS.md) for credential restrictions, platform configuration and local review steps.
+See [Google Maps setup and review](docs/Miscellaneous/Google-Maps.md) for credential restrictions, platform configuration and local review steps.
 
 ## Sprint 3 — Maintenance workflow
 
@@ -52,13 +52,13 @@ does not call Gemini; guided inspections now provide approved unit baselines and
 
 Run `python manage.py migrate` on your development database and provision verified
 relationships using the operator-only `assign_maintenance_unit` command. See
-[maintenance API, setup, recovery and iOS testing](docs/SPRINT3_MAINTENANCE.md) and
-[Cloudinary retention](docs/CLOUDINARY_STORAGE.md). Settings preferences and unsupported profile actions remain explicitly labeled prototypes. Live upload/private-delivery spot checks passed; physical-device validation remains
-required. See the [security review and remaining dependency advisory](docs/SECURITY_REVIEW.md).
+[maintenance API, setup, recovery and iOS testing](docs/Sprint-3/Maintenance-Guide.md) and
+[Cloudinary retention](docs/Miscellaneous/Cloudinary-Storage.md). Settings preferences and unsupported profile actions remain explicitly labeled prototypes. Live upload/private-delivery spot checks passed; physical-device validation remains
+required. See the [security review and remaining dependency advisory](docs/Sprint-3/Maintenance-Security-Review.md).
 
 ## Prototype (Sprint 1)
 
-The [Figma prototype](https://www.figma.com/design/28N5do1M7uUQwJWH3uKGSb/LeaseGuard-%E2%80%93-Sprint-Prototype) includes **personas, a context diagram, UI designs, and UX workflows**, as required for the prototype assignment.
+The [Figma prototype](docs/Figma/Figma-Links.md#sprint-1-prototype) includes **personas, a context diagram, UI designs, and UX workflows**, as required for the prototype assignment.
 
 - **Landlord persona — Marcus Reed:** Manages multiple rental units and needs a way to schedule inspections, review condition changes, and track repairs remotely.
 - **Tenant persona — Alyssa Patel:** Needs a clear way to document existing damage, submit inspection photos, and report maintenance concerns.
@@ -120,7 +120,7 @@ npm start
 
 In another terminal inside `frontend/`, use `npm run ios` or `npm run android`. For a new iOS environment, install CocoaPods from `frontend/` with `bundle install`, then `cd ios && bundle exec pod install` before launching. See [React Native setup](https://reactnative.dev/docs/set-up-your-environment) for platform requirements.
 
-**Authentication:** Native registration and login use Firebase and exchange verified ID tokens for CSRF-protected Django sessions. Hosted direct Django password login/registration are disabled; explicit verified Firebase linking preserves legacy accounts. Firebase password reset is separate from the legacy Django reset queue. See [Firebase authentication](docs/FIREBASE_AUTH.md) and [deployment setup](docs/DEPLOYMENT.md).
+**Authentication:** Native registration and login use Firebase and exchange verified ID tokens for CSRF-protected Django sessions. Hosted direct Django password login/registration are disabled; explicit verified Firebase linking preserves legacy accounts. Firebase password reset is separate from the legacy Django reset queue. See [Firebase authentication](docs/Miscellaneous/Firebase-Authentication.md) and [deployment setup](docs/Miscellaneous/Deployment-Guide.md).
 
 **Security:** Never commit `.env`, secret keys, API credentials, or MongoDB connection strings.
 
@@ -164,7 +164,7 @@ The [main GitHub Actions workflow](.github/workflows/ci.yml) implements the requ
 | **Test** | Always verify selected backend, frontend and evaluation results; reject failures/cancellations |
 | **Deploy** | Report feature-branch deployment policy; Render waits for all CI checks |
 
-**Deployment status:** Django is live on Render 0.5 CPU / 512 MB paid compute at [leaseguard-api-dyrb.onrender.com](https://leaseguard-api-dyrb.onrender.com/api/health/) (health/readiness HTTP 200). Changes are on `feature/production-deployment`; native release builds target the hosted API. Synthetic hosted Firebase, private Cloudinary and Gemini workflows passed, as did both hosted native compiles. Native iOS/Android sessions, representative UI workflows, restart persistence, actual invitation delivery and owner email verification and Firebase reset-email receipt are confirmed. iOS Google sign-in and actual invitation acceptance are also verified. Android Google sign-in, reset completion and physical camera acceptance remain open; the shared Atlas allowlist also needs coordinated tightening. CI runs expensive checks only for relevant paths. See the [deployment guide and verification record](docs/DEPLOYMENT.md).
+**Deployment status:** Django is live on Render 0.5 CPU / 512 MB paid compute at [leaseguard-api-dyrb.onrender.com](https://leaseguard-api-dyrb.onrender.com/api/health/) (health/readiness HTTP 200). Changes are on `feature/production-deployment`; native release builds target the hosted API. Synthetic hosted Firebase, private Cloudinary and Gemini workflows passed, as did both hosted native compiles. Native iOS/Android sessions, representative UI workflows, restart persistence, actual invitation delivery and owner email verification and Firebase reset-email receipt are confirmed. iOS Google sign-in and actual invitation acceptance are also verified. Android Google sign-in, reset completion and physical camera acceptance remain open; the shared Atlas allowlist also needs coordinated tightening. CI runs expensive checks only for relevant paths. See the [deployment guide and verification record](docs/Miscellaneous/Deployment-Guide.md).
 
 **Browser application (Stage 2):** run `npm ci` then `npm run web` in `frontend`
 for [localhost:5173](http://localhost:5173). `npm run build:web` produces the
@@ -172,7 +172,7 @@ static `frontend/dist` bundle. The existing screens now run through React Native
 Web, Firebase browser authentication and credentialless bearer API requests;
 native sessions retain their existing cookie/CSRF flow. Browser camera capture,
 permitted JPEG/PNG uploads, private photos and shared server drafts are implemented.
-See [web setup, security, testing and Stage 3 prerequisites](docs/WEB.md).
+See [web setup, security, testing and Stage 3 prerequisites](docs/Miscellaneous/React-Native-Web.md).
 No production web deployment or PWA release has been performed.
 
 **Team Git workflow:** Work is tracked as user stories/tasks on the [Kanban board](https://github.com/users/jaskaranbhogal/projects/1/views/1), implemented in feature branches, submitted as pull requests, and reviewed before merge. The active [`main` ruleset](https://github.com/jaskaranbhogal/LeaseGuard/rules/24912861) requires teammate review, up-to-date branches, and **Django Checks**, **React Native Checks**, **Test**, **Eval**, and **Mobile Build Status**. The native aggregate was added with owner approval; all existing checks and review rules were preserved.
@@ -181,7 +181,7 @@ No production web deployment or PWA release has been performed.
 
 **AI assistance disclosure:** AI tools assisted with planning/refining parts of the CI/CD workflow and documentation. The team reviewed changes, verified GitHub Actions results, and resolved MongoDB CI issues. AI-assisted output was not treated as verified without testing and review.
 
-For full pipeline stages, branch-protection settings, deployment setup, and assignment/video evidence, see [Sprint 2 CI/CD documentation](docs/SPRINT2_CICD.md).
+For full pipeline stages, branch-protection settings, deployment setup, and assignment/video evidence, see [Sprint 2 CI/CD documentation](docs/Sprint-2/CI-CD-Pipeline.md).
 
 ## Team — Group 4
 
@@ -208,7 +208,7 @@ Replay does not measure model accuracy or prompt-injection resistance. Paid live
 checks require explicit approval; the trusted manual suite accepts 15–20 selected
 cases under its 40-call ceiling. Never start that suite as an ordinary PR test.
 
-See [evaluation details](docs/SPRINT3_AI_EVAL.md) and [the finalization report](docs/SPRINT3_FINALIZATION_REPORT.md)
+See [evaluation details](docs/Sprint-3/AI-Evaluation.md) and [the finalization report](docs/Sprint-3/Finalization-Report.md)
 for executed tests, live-service/device gaps, security mitigations and AI assistance
 disclosure. Keep the related issues open until review, integration and manual
 acceptance are complete.
@@ -219,7 +219,7 @@ photo endpoint proxies private bytes. Both photos are retained for at least 90
 days; cleanup is dry-run unless `--execute` is specified. Configure
 `CLOUDINARY_URL` in the local Django process or hosting environment, separately
 from GitHub Secrets. See [storage configuration, failure recovery, cleanup,
-GridFS transition and manual verification](docs/CLOUDINARY_STORAGE.md).
+GridFS transition and manual verification](docs/Miscellaneous/Cloudinary-Storage.md).
 
 ## Production access and readiness
 
@@ -232,9 +232,9 @@ GridFS transition and manual verification](docs/CLOUDINARY_STORAGE.md).
 - Background jobs have durable scheduling, distributed leases, bounded execution
   and restart supervision on existing infrastructure; retention automation is dry-run.
 - Signed APK access, physical-device checklist, private demo handoff and current
-  CI/deployment evidence are in [release details](docs/RELEASE.md),
-  [professor walkthrough](docs/PROFESSOR_DEMO.md) and
-  [data-preservation results](docs/DATA_PRESERVATION.md).
+  CI/deployment evidence are in [release details](docs/Miscellaneous/Production-Release-Handoff.md),
+  [professor walkthrough](docs/Miscellaneous/Professor-Demonstration.md) and
+  [data-preservation results](docs/Miscellaneous/Data-Preservation.md).
 
 Final merge and stable publication require owner approval in Stage 5. Do not treat
 emulator/browser automation as physical camera or home-screen installation acceptance.

@@ -42,7 +42,7 @@ Use a fresh staging database and stage-specific credentials. Enable the stage Fi
 
 ## Verification record
 
-See the [presentation handoff](../LeaseGuard-final-presentation-handoff.md#release-verification) for local results and the integration PR for exact-SHA Actions. Live Firebase, private Cloudinary media, Gemini, Google Maps, and email acceptance belong to the separately approved staging smoke test.
+See the [presentation handoff](../../LeaseGuard-final-presentation-handoff.md#release-verification) for local results and the integration PR for exact-SHA Actions. Live Firebase, private Cloudinary media, Gemini, Google Maps, and email acceptance belong to the separately approved staging smoke test.
 
 ## CI review and resume
 

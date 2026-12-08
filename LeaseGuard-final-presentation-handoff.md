@@ -67,7 +67,7 @@ The local screenshot set in `tmp/release-screenshots/` shows the synthetic landl
 
 ## Deployment and limitations
 
-The proposed architecture uses a separate Render service and a separate Vercel project pointing to that service. Both will use isolated provider configuration, test accounts and a fresh Atlas database. Git-triggered Vercel deployment is disabled for `jc/report-fixes`. Staging is pending manual setup and approval. [Staging handoff](docs/LeaseGuard-staging-handoff.md)
+The proposed architecture uses a separate Render service and a separate Vercel project pointing to that service. Both will use isolated provider configuration, test accounts and a fresh Atlas database. Git-triggered Vercel deployment is disabled for `jc/report-fixes`. Staging is pending manual setup and approval. [Staging handoff](docs/Miscellaneous/Staging-Handoff.md)
 
 Live Firebase authentication and invitation delivery, Atlas access, Cloudinary storage, Gemini, Maps, email delivery and physical-device camera checks need stage-specific acceptance. Replay verifies recorded AI behavior and the checks around it. Live model availability and drift require a separate run. Unsaved captures remain on the current device and private records are unavailable offline. Guided evidence retention requires operator review before removal.
 

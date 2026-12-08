@@ -1,8 +1,8 @@
 # Production release handoff
 
-Stage 4: the approved live [data consolidation](DATA_PRESERVATION.md) completed
+Stage 4: the approved live [data consolidation](Data-Preservation.md) completed
 with 16 verified insertions, no existing hosted record changes, an unchanged
-original database and zero repeat inserts/conflicts. [Firebase tenant invitations](FIREBASE_INVITATIONS.md)
+original database and zero repeat inserts/conflicts. [Firebase tenant invitations](Firebase-Invitations.md)
 passed real delivery and verified tenant acceptance. Background scheduling and
 maintenance notifications are implemented; deployment/CI evidence is recorded below.
 Final merge and stable publication remain Stage 5 owner decisions.
@@ -12,7 +12,7 @@ Final merge and stable publication remain Stage 5 owner decisions.
 - Web: **https://leaseguard-five.vercel.app** (Vercel Hobby, project `leaseguard`).
 - API: **https://leaseguard-api-dyrb.onrender.com/api** (existing Render 0.5 CPU / 512 MB plan).
 - Source: `feature/production-deployment`; main is unchanged. No stable release is published automatically.
-- [Professor walkthrough](PROFESSOR_DEMO.md). Earlier implementation evidence: [Stage 1](DEPLOYMENT.md), [Stage 2](WEB.md).
+- [Professor walkthrough](Professor-Demonstration.md). Earlier implementation evidence: [Stage 1](Deployment-Guide.md), [Stage 2](React-Native-Web.md).
 
 Vercel uses root `frontend`, preset Other, Node 22, `npm ci`, `npm run build:web`,
 output `dist`. Its initial import attempted main and failed because main does not
@@ -183,7 +183,7 @@ No domain purchase, billing upgrade, Apple enrollment or stable publication occu
 ## Stage 3B release evidence
 
 Firebase invitation delivery and real tenant acceptance are verified; see
-[FIREBASE_INVITATIONS.md](FIREBASE_INVITATIONS.md). Original-data consolidation
+[FIREBASE_INVITATIONS.md](Firebase-Invitations.md). Original-data consolidation
 is validated on isolated copies, with 16 insertions and zero conflicts in the
 live preview; the owner subsequently approved the refreshed paused-state digest and the 16-insert live consolidation completed; the original database and existing hosted records were verified preserved.
 

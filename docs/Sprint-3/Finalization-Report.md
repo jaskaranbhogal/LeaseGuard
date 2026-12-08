@@ -198,7 +198,7 @@ Reviewed the actual issue acceptance text for #9, #10, #11, #12, #13, #14, #47, 
 | #13, #52 | Persisted individual/pair confirm/dismiss/manual/resolve, audits and finalization | Teammate review and manual integrated acceptance |
 | #14 | Persisted deduplicated authorized unverified high-severity alert and navigation | Genuine provider-result acceptance in development |
 
-Prepared PR text: [SPRINT3_PR_DESCRIPTION.md](SPRINT3_PR_DESCRIPTION.md). Suitable for
+Prepared PR text: [SPRINT3_PR_DESCRIPTION.md](Pull-Request-Description.md). Suitable for
 teammate review with disclosed external gates; **not a claim that all Sprint 3 live
 acceptance criteria have passed**. No issue was closed or PR merged.
 

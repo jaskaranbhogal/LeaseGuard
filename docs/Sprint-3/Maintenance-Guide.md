@@ -132,7 +132,7 @@ not consume another slot or provider upload. No retry invokes Gemini.
 MongoDB stores references and metadata, never raw photo bytes. Private retrieval
 rechecks unit/object authorization and streams provider bytes through Django.
 Signed downloads stay on the server; responses use private/no-store and nosniff.
-See [Cloudinary storage](CLOUDINARY_STORAGE.md) for provider security details.
+See [Cloudinary storage](../Miscellaneous/Cloudinary-Storage.md) for provider security details.
 
 ## Retention and cleanup
 
@@ -214,5 +214,5 @@ Saved maintenance is separate from those sample records. Unuploaded local picker
 photos cannot survive an app termination; accepted server-confirmed photos do.
 
 
-See [the security review](SECURITY_REVIEW.md) for audit findings, fixes, validation,
+See [the security review](Maintenance-Security-Review.md) for audit findings, fixes, validation,
 and the remaining unpatched picomatch toolchain advisory.

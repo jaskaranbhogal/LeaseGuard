@@ -1,7 +1,7 @@
 > **Current audit update, 18 November 2026:** npm audit now reports **0 vulnerabilities**;
 > the historical picomatch counts below describe the earlier review. Current tests,
 > provider boundaries and Python audit result are recorded in
-> [Sprint 3 finalization report](SPRINT3_FINALIZATION_REPORT.md).
+> [Sprint 3 finalization report](Finalization-Report.md).
 
 # Maintenance security review — 2026-11-18
 
