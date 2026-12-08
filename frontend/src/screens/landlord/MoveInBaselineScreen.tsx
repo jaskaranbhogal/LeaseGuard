@@ -1,5 +1,6 @@
 import { themedStyles, useLayout } from '../../theme/ThemeProvider';
 import EvidenceImage from '../../components/EvidenceImage';
+import { originalPhotoOptions } from '../../services/photoAsset';
 import StateCard from '../../components/StateCard';
 import ScreenTitle from '../../components/ScreenTitle';
 import PhotoTile from '../../components/PhotoTile';
@@ -107,10 +108,8 @@ export default function MoveInBaselineScreen({
   );
   async function pick(camera: boolean) {
     const result = await (camera ? launchCamera : launchImageLibrary)({
-      mediaType: 'photo',
+      ...originalPhotoOptions,
       selectionLimit: 1,
-      assetRepresentationMode: 'compatible',
-      quality: 0.8,
     });
     if (result.errorCode)
       throw new Error(

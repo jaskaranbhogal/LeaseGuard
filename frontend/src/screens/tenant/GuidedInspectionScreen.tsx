@@ -23,6 +23,7 @@ import {
 } from 'react-native-image-picker';
 import type { TenantStackParamList } from '../../navigation/types';
 import PhotoReview from '../../components/PhotoReview';
+import { originalPhotoOptions } from '../../services/photoAsset';
 import GuidedRecords from '../../components/GuidedRecords';
 import {
   createGuidedMaintenance,
@@ -104,10 +105,8 @@ export default function GuidedInspectionScreen({
     if (!camera && !allowGuidedGallery) return;
     try {
       const result = await (camera ? launchCamera : launchImageLibrary)({
-        mediaType: 'photo',
+        ...originalPhotoOptions,
         selectionLimit: 1,
-        assetRepresentationMode: 'compatible',
-        quality: 0.8,
       });
       if (result.errorCode)
         throw new Error(

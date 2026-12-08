@@ -1,3 +1,4 @@
+import { NativeModules } from 'react-native';
 import {
   uploadGuided,
   guidedAction,
@@ -30,13 +31,22 @@ let xhr: {
   ontimeout?: () => void;
 };
 const nativeXHR = globalThis.XMLHttpRequest;
+const nativeCompressor = NativeModules.LeaseGuardPhotoCompressor;
+let uploadStarted: Promise<void>;
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(request).mockResolvedValue({ csrfToken: 'fixture-csrf' });
+  NativeModules.LeaseGuardPhotoCompressor = {
+    compress: jest.fn().mockResolvedValue({
+      uri: 'file:///compressed.jpg', width: 1500, height: 1000, fileSize: 128000,
+    }),
+  };
+  let markStarted!: () => void;
+  uploadStarted = new Promise(resolve => { markStarted = resolve; });
   xhr = {
     open: jest.fn(),
     setRequestHeader: jest.fn(),
-    send: jest.fn(),
+    send: jest.fn(() => markStarted()),
     withCredentials: false,
     timeout: 0,
     status: 200,
@@ -49,6 +59,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   globalThis.XMLHttpRequest = nativeXHR;
+  NativeModules.LeaseGuardPhotoCompressor = nativeCompressor;
 });
 
 it('uploads with session cookies, CSRF, bounded timeout and per-photo transfer progress', async () => {
@@ -58,7 +69,7 @@ it('uploads with session cookies, CSRF, bounded timeout and per-photo transfer p
     { uri: 'file:///photo.png', type: 'image/png' },
     progress,
   );
-  await Promise.resolve();
+  await uploadStarted;
   expect(xhr.withCredentials).toBe(true);
   expect(xhr.timeout).toBe(120000);
   expect(xhr.setRequestHeader).toHaveBeenCalledWith('Origin', 'http://localhost:8000');
@@ -82,7 +93,7 @@ it('reports recoverable timeouts without automatically retrying', async () => {
     { uri: 'file:///photo.jpg' },
     jest.fn(),
   );
-  await Promise.resolve();
+  await uploadStarted;
   xhr.ontimeout!();
   await expect(result).rejects.toThrow('Upload interrupted');
   expect(xhr.send).toHaveBeenCalledTimes(1);
@@ -93,7 +104,7 @@ it('surfaces sanitized server errors and rejects absent CSRF tokens', async () =
     { uri: 'file:///photo.jpg' },
     jest.fn(),
   );
-  await Promise.resolve();
+  await uploadStarted;
   xhr.status = 503;
   xhr.responseText = JSON.stringify({ detail: 'Storage unavailable.' });
   xhr.onload!();
@@ -118,19 +129,24 @@ it('keeps draft-creation idempotency keys in the authenticated API call', async 
   );
 });
 
-it('normalizes the native iOS image/jpg MIME before multipart upload', async () => {
+it('sends the compressed native file while preserving the requested rotation', async () => {
   const append = jest.spyOn(FormData.prototype, 'append');
   try {
+    const photo = { uri: 'file:///ios.heic', type: 'image/heic', fileName: 'ios.heic', rotation: 90 };
     const result = uploadMaintenancePhoto(
       'draft',
-      { uri: 'file:///ios.jpg', type: 'image/jpg' },
+      photo,
       jest.fn(),
     );
-    await Promise.resolve();
+    await uploadStarted;
+    expect(NativeModules.LeaseGuardPhotoCompressor.compress).toHaveBeenCalledWith(
+      'file:///ios.heic', 1500, 0.85, 32 * 1024 * 1024, 64_000_000,
+    );
     expect(append).toHaveBeenCalledWith(
       'photo',
-      expect.objectContaining({ type: 'image/jpeg', uri: 'file:///ios.jpg' }),
+      { type: 'image/jpeg', uri: 'file:///compressed.jpg', name: 'ios.jpg' },
     );
+    expect(append).toHaveBeenCalledWith('rotation', '90');
     xhr.responseText = JSON.stringify({ request: { id: 'saved' } });
     xhr.onload!();
     await expect(result).resolves.toEqual({ id: 'saved' });
@@ -151,7 +167,7 @@ it('includes stable guided step, slot and revision and waits for server confirma
       jest.fn(),
     );
     result.then(confirmed);
-    await Promise.resolve();
+    await uploadStarted;
     expect(append).toHaveBeenCalledWith('step_id', 'step-0');
     expect(append).toHaveBeenCalledWith('revision', '0');
     expect(append).toHaveBeenCalledWith('slot', '0');

@@ -1,6 +1,7 @@
-import { themedStyles } from '../theme/ThemeProvider';
-import { useEffect, useState } from 'react';
+import { themedStyles, useColors } from '../theme/ThemeProvider';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   StyleSheet,
@@ -9,7 +10,11 @@ import {
   type ImageProps,
 } from 'react-native';
 import { API_BASE_URL, authorizedFetch } from '../services/api.web';
-import { subscribeToFirebaseAuth } from '../services/firebaseAuthService.web';
+import {
+  currentFirebaseUser,
+  subscribeToFirebaseAuth,
+} from '../services/firebaseAuthService.web';
+import { photoMimeType } from '../services/photoCompression.web';
 
 // Evidence stays behind the existing authenticated API. Failed delivery is visible.
 export default function EvidenceImage({
@@ -19,74 +24,132 @@ export default function EvidenceImage({
   ...props
 }: ImageProps) {
   const styles = useStyles();
-  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const uri =
     source && typeof source === 'object' && 'uri' in source
       ? source.uri
       : undefined;
+  const privatePath = uri?.startsWith(API_BASE_URL + '/')
+    ? uri.slice(API_BASE_URL.length)
+    : undefined;
+  return (
+    <View style={[styles.frame, style]}>
+      <EvidencePhoto
+        key={JSON.stringify([uri ?? (typeof source === 'number' ? source : null), attempt])}
+        {...props}
+        source={source}
+        privatePath={privatePath}
+        accessibilityLabel={accessibilityLabel}
+        onRetry={() => setAttempt(n => n + 1)}
+      />
+    </View>
+  );
+}
+
+function EvidencePhoto({
+  source,
+  privatePath,
+  accessibilityLabel,
+  onRetry,
+  onLoad,
+  onError,
+  ...props
+}: ImageProps & {
+  privatePath?: string;
+  accessibilityLabel: string;
+  onRetry: () => void;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  const [status, setStatus] = useState(privatePath ? 'loading' : 'ready');
   const [privateUri, setPrivateUri] = useState<string>();
-  const isPrivate = Boolean(uri?.startsWith(API_BASE_URL + '/'));
+  const objectUrl = useRef<string | undefined>(undefined);
+  const release = useCallback(() => {
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+    objectUrl.current = undefined;
+  }, []);
+
   useEffect(() => {
-    setFailed(false);
-    setPrivateUri(undefined);
-    if (!isPrivate || !uri) return;
+    if (!privatePath) return;
+    const uid = currentFirebaseUser()?.uid;
+    if (!uid) {
+      setStatus('failed');
+      return;
+    }
     const controller = new AbortController();
-    let objectUrl: string | undefined;
-    const unsubscribe = subscribeToFirebaseAuth(user => {
-      if (!user) {
-        setPrivateUri(undefined);
+    const { signal } = controller;
+    const unsubscribe = subscribeToFirebaseAuth(firebaseUser => {
+      if (!signal.aborted && firebaseUser?.uid !== uid) {
         controller.abort();
+        release();
+        setPrivateUri(undefined);
+        setStatus('failed');
       }
     });
-    authorizedFetch(uri.slice(API_BASE_URL.length), {
-      signal: controller.signal,
-    })
+    authorizedFetch(privatePath, { signal })
       .then(async response => {
-        if (!response.ok) throw new Error('Photo unavailable');
+        if (!response.ok) throw new Error('Photo request failed.');
         const blob = await response.blob();
-        if (!controller.signal.aborted) {
-          objectUrl = URL.createObjectURL(blob);
-          setPrivateUri(objectUrl);
-        }
+        const type = await photoMimeType(blob);
+        if (signal.aborted || currentFirebaseUser()?.uid !== uid) return;
+        if (type !== 'image/jpeg' && type !== 'image/png')
+          throw new Error('The photo response did not contain image data.');
+        objectUrl.current = URL.createObjectURL(blob.slice(0, blob.size, type));
+        setPrivateUri(objectUrl.current);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
+        if (!signal.aborted) setStatus('failed');
       });
     return () => {
       controller.abort();
       unsubscribe();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      release();
     };
-  }, [uri, isPrivate, attempt]);
+  }, [privatePath, release]);
+
   return (
-    <View style={[styles.frame, style]}>
-      <Image
-        {...props}
-        key={`${uri}-${attempt}`}
-        source={isPrivate ? { uri: privateUri } : source}
-        accessibilityLabel={accessibilityLabel}
-        resizeMode="contain"
-        style={StyleSheet.absoluteFill}
-        onError={() => setFailed(true)}
-      />
-      {failed && (
+    <>
+      {(!privatePath || privateUri) && (
+        <Image
+          {...props}
+          source={privatePath ? { uri: privateUri } : source}
+          accessibilityLabel={accessibilityLabel}
+          resizeMode="contain"
+          style={StyleSheet.absoluteFill}
+          onLoad={event => {
+            if (privatePath && privateUri !== objectUrl.current) return;
+            setStatus('ready');
+            onLoad?.(event);
+          }}
+          onError={event => {
+            if (privatePath && privateUri !== objectUrl.current) return;
+            release();
+            setPrivateUri(undefined);
+            setStatus('failed');
+            onError?.(event);
+          }}
+        />
+      )}
+      {status === 'loading' && (
+        <View style={styles.message} accessibilityRole="progressbar"
+          accessibilityLabel={`Loading ${accessibilityLabel}`}>
+          <ActivityIndicator color={colors.brand} />
+        </View>
+      )}
+      {status === 'failed' && (
         <View style={styles.message}>
           <Text style={styles.text}>Photo unavailable</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Retry ${accessibilityLabel}`}
             style={styles.retry}
-            onPress={() => {
-              setFailed(false);
-              setAttempt(n => n + 1);
-            }}
+            onPress={onRetry}
           >
             <Text style={styles.link}>Retry photo</Text>
           </Pressable>
         </View>
       )}
-    </View>
+    </>
   );
 }
 const useStyles = themedStyles((colors) => StyleSheet.create({

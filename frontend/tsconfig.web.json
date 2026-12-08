@@ -16,6 +16,7 @@
     "src/services/authService.ts",
     "src/services/api.ts",
     "src/services/privatePhotoUpload.ts",
+    "src/services/photoCompression.ts",
     "src/services/inspectionService.ts",
     "web/tests",
     "web/playwright.config.ts"
