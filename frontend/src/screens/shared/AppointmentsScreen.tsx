@@ -1,4 +1,5 @@
 import DateField from '../../components/DateField';
+import TimeField from '../../components/TimeField';
 import { formatLocalDate } from '../../utils/landlordValidation';
 import { themedStyles, useColors, useLayout } from '../../theme/ThemeProvider';
 import StateCard from '../../components/StateCard';
@@ -151,12 +152,7 @@ export default function AppointmentsScreen() {
             minimum={today}
             onChangeText={setDay}
           />
-          <Field
-            label="Offered time (24-hour)"
-            placeholder="14:00"
-            value={time}
-            onChangeText={setTime}
-          />
+          <TimeField label="Offered time" value={time} onChange={setTime} />
           <ActionButton
             title="Add offered time"
             variant="secondary"

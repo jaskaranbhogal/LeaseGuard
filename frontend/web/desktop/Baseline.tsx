@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { Asset } from 'react-native-image-picker';
 import PhotoReview from '../../src/components/PhotoReview';
+import { landlordApi } from '../../src/services/leaseService';
 import {
   approveBaseline,
   approvedBaselinePhotoUrl,
@@ -21,6 +22,7 @@ import {
 } from '../../src/services/guidedInspectionService';
 import { launchCamera, launchImageLibrary } from '../imagePicker';
 import { Evidence } from './Review';
+import { tenancyPath } from './Home';
 import {
   Badge,
   Button,
@@ -90,6 +92,10 @@ function BaselineUnit({
   refreshOptions: () => void;
 }) {
   const history = useResource(useCallback(() => getBaselines(unit), [unit]));
+  const housing = useResource(landlordApi.state);
+  const property = housing.value?.properties.find(item =>
+    item.units.some(candidateUnit => candidateUnit.id === unit),
+  );
   const action = useAction();
   const [draft, setDraft] = useState<BaselineDraft>();
   const [index, setIndex] = useState(0);
@@ -168,6 +174,11 @@ function BaselineUnit({
           </p>
           {!editable && (
             <Section title="Start or resume a baseline">
+              {property && (
+                <Link href={tenancyPath(property.id, unit) + '/edit'}>
+                  Rename, add or remove areas
+                </Link>
+              )}
               <div className="dw-actions">
                 {history.value.drafts
                   .filter(item => item.status === 'draft')

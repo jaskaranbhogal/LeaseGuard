@@ -74,6 +74,11 @@ export default function MoveInTourScreen({ navigation, route }: Props) {
           unit.areas.length * 2.5,
         )} minutes • you can pause and come back`}
       </Text>
+      <ActionButton
+        title="Rename, add or remove areas"
+        variant="link"
+        onPress={() => navigation.navigate('EditUnit', { propertyId, unitId })}
+      />
       <ActionButton title="Start or resume baseline" onPress={start} />
       <ActionButton
         title="Do this later"

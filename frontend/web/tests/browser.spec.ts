@@ -1668,6 +1668,21 @@ test('desktop tenant maintenance and report stay in the workspace', async ({ pag
 test('desktop baseline can start from an existing unit and template', async ({ page }) => {
   await fixtureLogin(page, 'landlord', true);
   await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
+  await page.route('**/api/landlord/state/', route => route.fulfill({
+    json: {
+      consented: true,
+      activity: [],
+      properties: [{
+        id: 'property1',
+        street: 'Fixture rental',
+        units: [{
+          id: 'unit1',
+          name: '1A',
+          areas: ['Laundry room', 'Entry', 'Kitchen', 'Bath', 'Bedroom'],
+        }],
+      }],
+    },
+  }));
   const configured = guidedFixture.steps.map((step, index) => ({
     ...step,
     id: `configured-${index}`,
@@ -1696,6 +1711,10 @@ test('desktop baseline can start from an existing unit and template', async ({ p
   await page.goto('/landlord/baseline/unit1');
   await expect(page.getByRole('heading', { name: 'Move-in baseline' })).toBeVisible();
   await expect(page.getByLabel('Property and unit')).toHaveValue('unit1');
+  await page.getByRole('link', { name: 'Rename, add or remove areas' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit unit' })).toBeVisible();
+  await expect(page.getByLabel(/Inspection areas/)).toHaveValue(/Laundry room/);
+  await page.goBack();
   await expect(page.getByLabel('Inspection area template')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Record baseline', exact: true })).toBeDisabled();
   await expect(page.locator('.dw-legacy-flow')).toHaveCount(0);
@@ -1827,6 +1846,59 @@ for (const role of ['landlord', 'tenant'] as const) {
   });
 }
 
+
+for (const desktop of [false, true]) {
+  test(`${desktop ? 'desktop' : 'compact'} appointment picker saves distinct times in the selected zone`, async ({ page }) => {
+    await fixtureLogin(page, 'landlord', desktop);
+    await page.route('**/api/guided-inspections/options/', route => route.fulfill({
+      json: { units: [{
+        id: 'unit1', property: 'Fixture rental', label: '1A',
+        tenants: [{ id: 'tenant1', label: 'Fixture tenant' }],
+      }] },
+    }));
+    let offer: unknown;
+    await page.route('**/api/housing/appointments/', route => {
+      if (route.request().method() === 'POST') offer = route.request().postDataJSON();
+      return route.fulfill({ json: { appointments: [] } });
+    });
+    await page.goto('/landlord/appointments');
+    if (desktop) {
+      await page.getByRole('combobox', { name: 'Unit', exact: true }).selectOption('unit1');
+      await page.getByRole('combobox', { name: 'Tenant', exact: true }).selectOption('tenant1');
+    } else {
+      await page.getByText('Fixture rental · 1A', { exact: true }).click();
+      await page.getByText('Fixture tenant', { exact: true }).click();
+    }
+    await page.getByLabel('Time zone', { exact: true }).fill('America/Los_Angeles');
+    await page.getByLabel(desktop ? 'Date' : 'Offered date', { exact: true }).fill('2099-06-01');
+    const add = page.getByRole('button', {
+      name: desktop ? 'Add time' : 'Add offered time', exact: true,
+    });
+    await expect(add).toBeDisabled();
+    async function pick(minute: string) {
+      await page.getByRole('button', { name: 'Hour, 9' }).click();
+      await page.getByRole('button', { name: 'Set hour 2', exact: true }).click();
+      await page.getByRole('button', { name: 'Minutes, 00' }).click();
+      await page.getByRole('button', { name: `Set minutes ${minute}`, exact: true }).click();
+      await page.getByRole('radio', { name: 'PM', exact: true }).click();
+    }
+    await pick('07');
+    await add.click();
+    await pick('07');
+    await expect(add).toBeDisabled();
+    await page.getByRole('button', { name: 'Minutes, 07' }).click();
+    await page.getByRole('button', { name: 'Set minutes 08' }).click();
+    await add.click();
+    await page.getByRole('button', { name: 'Remove 2099-06-01 14:07' }).click();
+    await page.getByRole('button', { name: 'Save offered times' }).click();
+    await expect.poll(() => offer).toMatchObject({
+      unit_id: 'unit1',
+      tenant_id: 'tenant1',
+      timezone: 'America/Los_Angeles',
+      slots: ['2099-06-01T14:08'],
+    });
+  });
+}
 
 test('desktop appointments display a confirmed time in the offered timezone', async ({ page }) => {
   await fixtureLogin(page, 'tenant', true);

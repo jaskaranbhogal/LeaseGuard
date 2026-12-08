@@ -20,6 +20,8 @@ import {
 } from 'react-native-image-picker';
 import type { LandlordStackParamList } from '../../navigation/types';
 import Button from '../../components/Button';
+import ActionButton from '../../components/ActionButton';
+import { useLandlordDemo } from '../../context/LandlordDemoContext';
 import PhotoReview from '../../components/PhotoReview';
 import {
   createTemplate,
@@ -48,6 +50,10 @@ export default function MoveInBaselineScreen({
   const layout = useLayout();
   const [options, setOptions] = useState<AssignmentOptions>();
   const [unit, setUnit] = useState('');
+  const { properties } = useLandlordDemo();
+  const property = properties.find(item =>
+    item.units.some(candidate => candidate.id === unit),
+  );
   const [history, setHistory] = useState<BaselineHistory>();
   const [draft, setDraft] = useState<BaselineDraft>();
   const [asset, setAsset] = useState<Asset>();
@@ -207,6 +213,17 @@ export default function MoveInBaselineScreen({
             ))}
             {(!draft || draft.status === 'reviewed') && (
               <>
+                {property && (
+                  <ActionButton
+                    title="Rename, add or remove areas"
+                    variant="link"
+                    disabled={busy}
+                    onPress={() => navigation.navigate('EditUnit', {
+                      propertyId: property.id,
+                      unitId: unit,
+                    })}
+                  />
+                )}
                 <Text style={layout.body}>
                   Create Move-In Baseline — select a saved template
                 </Text>

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import TimeField from '../../src/components/TimeField';
 import {
   appointmentAction,
   listAppointments,
@@ -227,14 +228,7 @@ function AppointmentOffer({ refresh }: { refresh: () => void }) {
               onChange={event => setDay(event.target.value)}
             />
           </label>
-          <label className="dw-field">
-            Time
-            <input
-              type="time"
-              value={time}
-              onChange={event => setTime(event.target.value)}
-            />
-          </label>
+          <TimeField value={time} onChange={setTime} />
           <Button
             disabled={
               action.busy ||
@@ -254,6 +248,7 @@ function AppointmentOffer({ refresh }: { refresh: () => void }) {
           <div key={slot} className="dw-actions">
             <span>{slot.replace('T', ' ')}</span>
             <Button
+              aria-label={`Remove ${slot.replace('T', ' ')}`}
               disabled={action.busy}
               onClick={() => setSlots(slots.filter(value => value !== slot))}
             >
