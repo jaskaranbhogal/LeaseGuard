@@ -207,8 +207,8 @@ is part of this change. See the final change report for current check results.
 There is no verified unit-and-area baseline model/workflow in the existing
 inspection implementation. Maintenance explicitly reports comparison unavailable
 and offers manual photo review. No fabricated baseline or new paid path is added.
-Existing one-shot inspection comparison, schema validation, content deduplication,
-3/account/day and 30/global/day budgets remain intact. Other demo inspection,
+Inspection comparison uses one-shot requests, schema validation, content deduplication,
+and budgets of 100 calls per user and 500 globally per UTC day. Other demo inspection,
 property, availability and notification screens remain clearly marked samples.
 Saved maintenance is separate from those sample records. Unuploaded local picker
 photos cannot survive an app termination; accepted server-confirmed photos do.
