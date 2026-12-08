@@ -6,7 +6,7 @@ The pre-existing untracked `tmp/` directory was left untouched.
 
 ## Files changed
 
-- `docs/SECURITY_REVIEW.md`
+- `docs/Sprint-3/Maintenance-Security-Review.md`
 - `requirements.txt`
 - `frontend/package-lock.json`
 - `frontend/src/services/photoAsset.ts`
@@ -15,11 +15,11 @@ The pre-existing untracked `tmp/` directory was left untouched.
 - `README.md`
 - `backend/settings.py`
 - `backend/urls.py`
-- `docs/CLOUDINARY_STORAGE.md`
-- `docs/LANDLORD_INTEGRATION.md`
-- `docs/MAINTENANCE_IMPLEMENTATION_REPORT.md`
-- `docs/SPRINT3_MAINTENANCE.md`
-- `docs/TENANT_INTEGRATION.md`
+- `docs/Miscellaneous/Cloudinary-Storage.md`
+- `docs/Miscellaneous/Landlord-Integration.md`
+- `docs/Sprint-3/Maintenance-Implementation-Report.md`
+- `docs/Sprint-3/Maintenance-Guide.md`
+- `docs/Miscellaneous/Tenant-Integration.md`
 - `frontend/__tests__/TenantFlow.test.tsx`
 - `frontend/__tests__/maintenanceService.test.ts`
 - `frontend/src/components/MaintenanceRecords.tsx`
@@ -64,7 +64,7 @@ The pre-existing untracked `tmp/` directory was left untouched.
 
 ## API endpoints
 
-See [request/response details and permission rules](SPRINT3_MAINTENANCE.md#api).
+See [request/response details and permission rules](Maintenance-Guide.md#api).
 
 - `GET /api/maintenance/units/`
 - `POST, GET /api/maintenance/`
@@ -157,7 +157,7 @@ Provider calls were mocked and maintenance tests assert no Gemini client executi
 
 ## Manual Xcode steps and remaining verification
 
-Follow [the detailed simulator/device checklist](SPRINT3_MAINTENANCE.md#manual-xcode--ios-verification):
+Follow [the detailed simulator/device checklist](Maintenance-Guide.md#manual-xcode--ios-verification):
 apply migrations to a dedicated development database, provision verified tenant/unit
 relationships, privately configure a Cloudinary test environment, start Django and
 Metro, then run `frontend.xcworkspace`. Test photo review at 4/5/20 boundaries,
@@ -183,5 +183,5 @@ The one-shot Gemini implementation uses shared limits of 100 calls per user and
 500 calls globally per UTC day.
 
 
-See [the security review](SECURITY_REVIEW.md) for dependency updates, concurrency
+See [the security review](Maintenance-Security-Review.md) for dependency updates, concurrency
 and quota hardening, credential checks, and the remaining unpatched advisory.

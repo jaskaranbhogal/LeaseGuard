@@ -57,7 +57,7 @@ A foreground check and an active-app check every 60 seconds revalidate the sessi
 - Home, Inspections, History, and Settings tabs work. Inspections opens the guided demo and availability; Settings provides logout. Dashboard quick actions open maintenance and availability. Existing custom tabs, notification bell, and layouts are retained.
 - Guided inspection has four actual step records. An InspectionProvider above the tenant stack retains accepted-step progress across back navigation and tab changes. Each step previews a placeholder, supports retake, and advances once accepted. Completion removes the old review routes and explicitly says no photos were captured, analyzed, saved, or submitted and no landlord was notified. Progress is memory-only and resets on logout or app restart.
 - Maintenance uses a shared typed request ID. Dashboard opens the sink record; history can open the separate window-latch record. Missing/unknown IDs show a safe not-found screen. Back returns to the source screen.
-- Maintenance reporting now uses real drafts, individual camera/gallery photo review, authenticated uploads and submission. See [Sprint 3 maintenance](SPRINT3_MAINTENANCE.md) for verified assignments, API routes, recovery and current tests.
+- Maintenance reporting now uses real drafts, individual camera/gallery photo review, authenticated uploads and submission. See [Sprint 3 maintenance](../Sprint-3/Maintenance-Guide.md) for verified assignments, API routes, recovery and current tests.
 - Availability retains multi-select state and requires at least one slot. Preview does not send or persist selections. Historical sample dates are explicitly labeled.
 - LandlordHome is an intentionally small coming-soon screen identifying the landlord account and providing logout. The landlord team can replace this screen inside LandlordNavigator.
 
@@ -90,7 +90,7 @@ CI keeps both Django and React Native jobs and adds pushes to `merge/tenantflow-
 
 ## Remaining work
 
-The original integration left property assignments and maintenance as prototypes; these are now implemented in [Sprint 3 maintenance](SPRINT3_MAINTENANCE.md). Guided inspection persistence, notifications, real SMTP delivery, Android verification and physical-device/release validation remain incomplete. This branch does not simulate successful production API submissions.
+The original integration left property assignments and maintenance as prototypes; these are now implemented in [Sprint 3 maintenance](../Sprint-3/Maintenance-Guide.md). Guided inspection persistence, notifications, real SMTP delivery, Android verification and physical-device/release validation remain incomplete. This branch does not simulate successful production API submissions.
 
 ## Files changed from main
 
@@ -104,8 +104,8 @@ accounts/models.py
 accounts/tests.py
 accounts/views.py
 backend/urls.py
-docs/AUTHENTICATION.md
-docs/TENANT_INTEGRATION.md
+docs/Miscellaneous/Authentication-Development.md
+docs/Miscellaneous/Tenant-Integration.md
 frontend/.ruby-version
 frontend/App.tsx
 frontend/__tests__/App.test.tsx
@@ -159,4 +159,4 @@ frontend/src/types/user.ts
 The dashboard and inspection tab now load authorized assignments. Camera/gallery
 previews use the shared PhotoReview component, with server-confirmed uploads,
 restart-safe drafts, submission, retakes and maintenance follow-up. The obsolete
-mock InspectionContext has been removed. See [guided demo instructions](GUIDED_INSPECTIONS.md#tenantlandlord-demonstration).
+mock InspectionContext has been removed. See [guided demo instructions](../Sprint-3/Guided-Inspections.md#tenantlandlord-demonstration).

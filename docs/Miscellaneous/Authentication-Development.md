@@ -1,6 +1,6 @@
 # Authentication development and verification
 
-The original authentication work and registration follow-up are recorded below. The current integration adds persisted tenant/landlord account types, shared authentication state, and dashboard routing. See [TENANT_INTEGRATION.md](TENANT_INTEGRATION.md) for the current API contract, migration, and verification results; historical test counts below describe earlier work.
+The original authentication work and registration follow-up are recorded below. The current integration adds persisted tenant/landlord account types, shared authentication state, and dashboard routing. See [TENANT_INTEGRATION.md](Tenant-Integration.md) for the current API contract, migration, and verification results; historical test counts below describe earlier work.
 
 ## iOS lifecycle fix
 

@@ -1,4 +1,4 @@
-> Stage 3 production status and PWA/Android changes are recorded in [RELEASE.md](RELEASE.md). The Stage 2 results below are historical; the owner subsequently confirmed Chrome Google sign-in, webcam and uploads.
+> Stage 3 production status and PWA/Android changes are recorded in [RELEASE.md](Production-Release-Handoff.md). The Stage 2 results below are historical; the owner subsequently confirmed Chrome Google sign-in, webcam and uploads.
 
 # React Native Web — Stage 2
 
@@ -211,4 +211,4 @@ Google sign-in, camera capture and uploads. Physical multi-photo review and inst
 PWA camera behavior remain separate manual checks. Stage 4 implements supervised
 legacy reset scheduling; actual legacy email delivery still depends on the configured
 transport restrictions. Native cookie/CSRF and exact-origin bearer behavior remain
-unchanged. See [release status](RELEASE.md) and [deployment operations](DEPLOYMENT.md).
+unchanged. See [release status](Production-Release-Handoff.md) and [deployment operations](Deployment-Guide.md).
