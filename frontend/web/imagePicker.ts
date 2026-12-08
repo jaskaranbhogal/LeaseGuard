@@ -4,45 +4,12 @@ import type {
   ImageLibraryOptions,
   ImagePickerResponse,
 } from 'react-native-image-picker';
-export async function validatePhoto(blob: Blob) {
-  if (
-    !['image/jpeg', 'image/png'].includes(blob.type) ||
-    !blob.size ||
-    blob.size > 8 * 1024 * 1024
-  )
-    throw new Error('Use a JPEG or PNG photo up to 8 MB.');
-  const uri = URL.createObjectURL(blob);
-  const image = new Image();
-  try {
-    image.src = uri;
-    try {
-      await image.decode();
-    } catch {
-      throw new Error(
-        'This photo could not be decoded. Export it as JPEG or PNG and retry.',
-      );
-    }
-    if (
-      !image.naturalWidth ||
-      image.naturalWidth * image.naturalHeight > 20000000
-    )
-      throw new Error('Photos must be no larger than 20 megapixels.');
-    return { width: image.naturalWidth, height: image.naturalHeight };
-  } finally {
-    image.src = '';
-    URL.revokeObjectURL(uri);
-  }
-}
-async function assetFrom(blob: Blob, fileName: string): Promise<Asset> {
-  const dimensions = await validatePhoto(blob);
-  const uri = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Unable to read photo.'));
-    reader.readAsDataURL(blob);
-  });
-  return { uri, type: blob.type, fileName, fileSize: blob.size, ...dimensions };
-}
+import {
+  encodePhoto,
+  photoAssetFromFile,
+  photoAssetFromJpeg,
+} from '../src/services/photoCompression.web';
+
 export function launchImageLibrary(
   options: ImageLibraryOptions,
 ): Promise<ImagePickerResponse> {
@@ -52,11 +19,11 @@ export function launchImageLibrary(
     const heading = document.createElement('h2');
     heading.textContent = 'Choose photos';
     const label = document.createElement('label');
-    label.textContent = 'JPEG or PNG photos, up to 8 MB each';
+    label.textContent = 'JPEG, PNG or supported HEIC/HEIF photos, up to 32 MB each';
     const input = document.createElement('input');
     input.type = 'file';
-    input.setAttribute('aria-label', 'Select JPEG or PNG photos');
-    input.accept = 'image/jpeg,image/png';
+    input.setAttribute('aria-label', 'Select photos');
+    input.accept = 'image/jpeg,image/png,image/heic,image/heif,.heic,.heif';
     input.multiple = (options.selectionLimit || 1) > 1;
     let closed = false;
     const finish = (result: ImagePickerResponse) => {
@@ -80,24 +47,8 @@ export function launchImageLibrary(
           options.selectionLimit || 1,
         )) {
           try {
-            const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-            const jpeg =
-              bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-            const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every(
-              (value, index) => bytes[index] === value,
-            );
-            if (!jpeg && !png)
-              throw new Error(
-                'Use a JPEG or PNG photo. Export HEIC/HEIF photos as JPEG, or use Take Photo.',
-              );
-            // iOS can report an empty/nonstandard MIME type after photo export.
-            // Canonicalize only formats verified by their bytes, then decode.
-            assets.push(
-              await assetFrom(
-                file.slice(0, file.size, jpeg ? 'image/jpeg' : 'image/png'),
-                file.name,
-              ),
-            );
+            assets.push(await photoAssetFromFile(file));
+            if (closed) return;
           } catch (error) {
             throw new Error(`${file.name}: ${(error as Error).message}`);
           }
@@ -144,7 +95,8 @@ export function launchCamera(
     preview.alt = 'Captured photo preview';
     preview.hidden = true;
     let stream: MediaStream | undefined,
-      captured: Blob | undefined,
+      captured: Awaited<ReturnType<typeof encodePhoto>> | undefined,
+      capturedAt: string | undefined,
       previewUrl: string | undefined,
       closed = false;
     const stop = () => {
@@ -169,37 +121,31 @@ export function launchCamera(
       b.onclick = action;
       return b;
     };
-    const capture = button('Capture photo', () => {
+    const capture = button('Capture photo', async () => {
       if (!video.videoWidth) {
         message.textContent = 'Camera is still starting. Try again.';
         return;
       }
-      const canvas = document.createElement('canvas');
-      const scale = Math.min(
-        1,
-        2560 / Math.max(video.videoWidth, video.videoHeight),
-      );
-      canvas.width = Math.round(video.videoWidth * scale);
-      canvas.height = Math.round(video.videoHeight * scale);
-      canvas
-        .getContext('2d')!
-        .drawImage(video, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob(
-        blob => {
-          if (!blob || closed) return;
-          captured = blob;
-          previewUrl = URL.createObjectURL(blob);
-          preview.src = previewUrl;
-          preview.hidden = false;
-          video.hidden = true;
-          capture.hidden = true;
-          retake.hidden = false;
-          confirm.hidden = false;
-          stop();
-        },
-        'image/jpeg',
-        0.85,
-      );
+      const timestamp = new Date().toISOString();
+      capture.disabled = true;
+      try {
+        const photo = await encodePhoto(video, video.videoWidth, video.videoHeight);
+        if (closed) return;
+        captured = photo;
+        capturedAt = timestamp;
+        previewUrl = URL.createObjectURL(photo.blob);
+        preview.src = previewUrl;
+        preview.hidden = false;
+        video.hidden = true;
+        capture.hidden = true;
+        retake.hidden = false;
+        confirm.hidden = false;
+        stop();
+      } catch (e) {
+        if (closed) return;
+        message.textContent = (e as Error).message;
+        capture.disabled = false;
+      }
     });
     const start = async () => {
       capture.disabled = true;
@@ -246,14 +192,17 @@ export function launchCamera(
       confirm.hidden = true;
       start();
     });
-    const confirm = button('Use photo', () => {
-      if (captured)
-        assetFrom(captured, 'camera.jpg').then(
-          asset => finish({ assets: [asset] }),
-          e => {
-            message.textContent = e.message;
-          },
-        );
+    const confirm = button('Use photo', async () => {
+      if (!captured) return;
+      confirm.disabled = retake.disabled = true;
+      try {
+        const asset = await photoAssetFromJpeg(captured, 'camera.jpg', capturedAt);
+        finish({ assets: [asset] });
+      } catch (e) {
+        if (closed) return;
+        message.textContent = (e as Error).message;
+        confirm.disabled = retake.disabled = false;
+      }
     });
     retake.hidden = true;
     confirm.hidden = true;
