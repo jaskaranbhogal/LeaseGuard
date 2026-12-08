@@ -18,8 +18,8 @@ from . import media
 from .media import StorageError
 
 RETENTION_DAYS = 90
-DAILY_AI_CALLS_PER_USER = 3
-GLOBAL_AI_CALLS_PER_DAY = 30
+DAILY_AI_CALLS_PER_USER = 100
+GLOBAL_AI_CALLS_PER_DAY = 500
 
 
 @lru_cache(maxsize=1)
