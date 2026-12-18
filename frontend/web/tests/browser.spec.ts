@@ -2,6 +2,28 @@ import { test, expect, type Page } from '@playwright/test';
 import { guidedFixture } from '../../testFixtures/guided';
 const pageErrors = new WeakMap<Page, string[]>();
 
+async function photoJpeg(page: Page, width: number, height: number) {
+  const data = await page.evaluate(([imageWidth, imageHeight]) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = imageWidth;
+    canvas.height = imageHeight;
+    canvas.getContext('2d')!.fillRect(0, 0, imageWidth, imageHeight);
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  }, [width, height]);
+  return Buffer.from(data, 'base64');
+}
+
+function jpegDimensions(bytes: Buffer) {
+  expect(bytes.subarray(0, 2).toString('hex')).toBe('ffd8');
+  for (let offset = 2; offset + 9 < bytes.length;) {
+    const marker = bytes[offset + 1];
+    if (marker === 0xc0 || marker === 0xc2)
+      return [bytes.readUInt16BE(offset + 7), bytes.readUInt16BE(offset + 5)];
+    offset += 2 + bytes.readUInt16BE(offset + 2);
+  }
+  throw new Error('The uploaded JPEG has no frame header.');
+}
+
 async function useFixtureCamera(page: Page, browserName: string) {
   if (browserName === 'chromium') {
     await page.context().grantPermissions(['camera']);
@@ -423,6 +445,7 @@ test('desktop AI review records each decision and opens the finalized report', a
   await expect(
     page.getByRole('heading', { name: 'Home', exact: true }),
   ).toBeVisible();
+  const jpeg = await photoJpeg(page, 32, 24);
   const photo = {
     id: 'photo-current',
     step_id: guidedFixture.steps[0].id,
@@ -464,12 +487,10 @@ test('desktop AI review records each decision and opens the finalized report', a
     new RegExp('/api/guided-inspections/' + inspection.id + '/(?:.*)?$'),
     async route => {
       if (route.request().url().includes('/photos/')) {
+        expect(route.request().headers().authorization).toMatch(/^Bearer /);
         return route.fulfill({
-          contentType: 'image/png',
-          body: Buffer.from(
-            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+RdsEAAAAASUVORK5CYII=',
-            'base64',
-          ),
+          contentType: 'image/jpeg',
+          body: jpeg,
         });
       }
       if (route.request().method() === 'POST') {
@@ -493,6 +514,11 @@ test('desktop AI review records each decision and opens the finalized report', a
     },
   );
   await page.goto('/landlord/review/' + inspection.id);
+  await expect(page.getByRole('img', { name: 'Move-in baseline', exact: true }))
+    .toHaveJSProperty('naturalWidth', 32);
+  await expect(page.getByRole('img', { name: 'Latest inspection', exact: true }))
+    .toHaveJSProperty('naturalWidth', 32);
+  await expect(page.getByText('Photo unavailable')).toHaveCount(0);
   const finalize = page.getByRole('button', {
     name: 'Finalize inspection',
     exact: true,
@@ -538,6 +564,62 @@ test('desktop AI review records each decision and opens the finalized report', a
   );
 });
 
+test('private comparison photos follow the active area under the blob image policy', async ({ page }) => {
+  await fixtureLogin(page, 'landlord', true);
+  const firstJpeg = await photoJpeg(page, 24, 16);
+  const secondJpeg = await photoJpeg(page, 56, 40);
+  const steps = guidedFixture.steps.slice(0, 2);
+  const photo = (id: string, stepId: string) => ({
+    id, step_id: stepId, slot: 0, state: 'ready',
+  });
+  const record = {
+    ...guidedFixture, steps, status: 'submitted', baseline_available: true,
+    photos: steps.map((step, index) => photo(`current-${index}`, step.id)),
+    baseline_photos: steps.map((step, index) => photo(`baseline-${index}`, step.id)),
+  };
+  const reviewPath = '/landlord/review/' + record.id;
+  await page.route('**' + reviewPath, async route => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), 'content-security-policy': "img-src 'self' blob: data:" },
+    });
+  });
+  const api = '**/api/guided-inspections/' + record.id + '/';
+  await page.route(api, route => route.fulfill({ json: { inspection: record } }));
+  let releaseFirst!: () => void;
+  const firstArea = new Promise<void>(resolve => { releaseFirst = resolve; });
+  let firstRequests = 0;
+  await page.route(api + 'photos/**', async route => {
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    const first = new URL(route.request().url()).pathname.endsWith('-0/');
+    if (first) {
+      firstRequests++;
+      await firstArea;
+    }
+    await route.fulfill({ contentType: 'image/jpeg', body: first ? firstJpeg : secondJpeg });
+  });
+  await page.goto(reviewPath);
+  await expect.poll(() => firstRequests).toBe(2);
+  await expect(page.getByRole('progressbar', { name: 'Loading Move-in baseline' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Move-in baseline', exact: true })).toHaveCount(0);
+  const rail = page.getByRole('navigation', { name: 'Inspection areas' });
+  await rail.getByRole('button', { name: /Room 2/ }).click();
+  const baseline = page.getByRole('img', { name: 'Move-in baseline', exact: true });
+  const current = page.getByRole('img', { name: 'Latest inspection', exact: true });
+  await expect(baseline).toHaveJSProperty('naturalWidth', 56);
+  await expect(current).toHaveJSProperty('naturalWidth', 56);
+  expect(await baseline.getAttribute('src')).toMatch(/^blob:/);
+  await rail.getByRole('button', { name: /Room 1/ }).click();
+  await expect.poll(() => firstRequests).toBe(4);
+  await expect(baseline).toHaveCount(0);
+  await rail.getByRole('button', { name: /Room 2/ }).click();
+  releaseFirst();
+  await expect(baseline).toHaveJSProperty('naturalWidth', 56);
+  await expect(current).toHaveJSProperty('naturalWidth', 56);
+  await expect(page.getByText('Photo unavailable')).toHaveCount(0);
+});
+
 test('camera denial is visible; camera-only capture has no file chooser', async ({
   page,
 }) => {
@@ -567,24 +649,28 @@ test('photo validation rejects invalid types and oversized files', async ({
   await expect(
     page.getByRole('heading', { name: 'Sign in', exact: true }),
   ).toBeVisible();
-  const result = await page.evaluate(async () => {
-    const { validatePhoto } = await import('/imagePicker.ts');
+  const result = await page.evaluate(async modulePath => {
+    const { photoAssetFromFile } = await import(modulePath);
     const messages = [];
-    for (const blob of [
-      new Blob(['invalid'], { type: 'text/plain' }),
-      new Blob([new Uint8Array(8 * 1024 * 1024 + 1)], { type: 'image/jpeg' }),
+    for (const file of [
+      new File(['invalid'], 'unsupported.jpg', { type: 'image/jpeg' }),
+      new File([Uint8Array.of(0xff, 0xd8, 0xff, 0xe0)], 'corrupt.jpg', { type: 'image/jpeg' }),
+      new File([new Uint8Array(32 * 1024 * 1024 + 1)], 'oversized.jpg', { type: 'image/jpeg' }),
     ]) {
       try {
-        await validatePhoto(blob);
+        await photoAssetFromFile(file);
         messages.push('unexpected');
       } catch (e) {
         messages.push((e as Error).message);
       }
     }
     return messages;
-  });
-  expect(result).toHaveLength(2);
-  expect(result.every(x => x.includes('8 MB'))).toBe(true);
+  }, '/@fs' + process.cwd() + '/src/services/photoCompression.web.ts');
+  expect(result).toEqual([
+    expect.stringContaining('Use a JPEG, PNG'),
+    expect.stringContaining('could not be decoded'),
+    expect.stringContaining('32 MB'),
+  ]);
 });
 test('synthetic webcam capture, retake and confirmation', async ({
   page,
@@ -609,20 +695,16 @@ test('synthetic webcam capture, retake and confirmation', async ({
   await expect(page.getByRole('heading', { name: 'Review photo', exact: true })).toBeVisible();
 });
 
-test('permitted file selection returns a validated photo preview', async ({
+test('gallery selection resizes an EXIF-rotated photo before preview', async ({
   page,
 }) => {
   await page.goto('/');
   await expect(
     page.getByRole('heading', { name: 'Sign in', exact: true }),
   ).toBeVisible();
-  const jpeg = await page.evaluate(async () => {
-    const c = document.createElement('canvas');
-    c.width = 32;
-    c.height = 24;
-    c.getContext('2d')!.fillRect(0, 0, 32, 24);
-    return c.toDataURL('image/jpeg').split(',')[1];
-  });
+  const jpeg = await photoJpeg(page, 2000, 1000);
+  // A minimal EXIF APP1 segment with Orientation 6 (90 degrees clockwise).
+  const orientation = Buffer.from('ffe100224578696600004d4d002a00000008000101120003000000010006000000000000', 'hex');
   await page.evaluate(async () => {
     const picker = await import('/imagePicker.ts');
     const button = document.createElement('button');
@@ -638,11 +720,11 @@ test('permitted file selection returns a validated photo preview', async ({
     .getByRole('button', { name: 'Select synthetic photo', exact: true })
     .click();
   await page
-    .getByLabel('Select JPEG or PNG photos', { exact: true })
+    .getByLabel('Select photos', { exact: true })
     .setInputFiles({
       name: 'synthetic.jpg',
       mimeType: 'image/jpeg',
-      buffer: Buffer.from(jpeg, 'base64'),
+      buffer: Buffer.concat([jpeg.subarray(0, 2), orientation, jpeg.subarray(2)]),
     });
   const selected = await page.evaluate(
     async () =>
@@ -657,12 +739,12 @@ test('permitted file selection returns a validated photo preview', async ({
   expect(selected).toHaveProperty('assets');
   expect(selected.assets[0]).toMatchObject({
     type: 'image/jpeg',
-    width: 32,
-    height: 24,
+    width: 750,
+    height: 1500,
   });
 });
 
-test('private baseline image retries with bearer auth and is revoked on logout', async ({
+test('private baseline rejects a non-image response and renders the valid retry with bearer auth', async ({
   page,
 }) => {
   await fixtureLogin(page, 'tenant');
@@ -708,10 +790,7 @@ test('private baseline image retries with bearer auth and is revoked on logout',
       expect(route.request().headers().cookie).toBeUndefined();
       attempts++;
       if (attempts === 1)
-        await route.fulfill({
-          status: 503,
-          json: { detail: 'Synthetic outage' },
-        });
+        await route.fulfill({ contentType: 'image/jpeg', body: 'not an image' });
       else
         await route.fulfill({
           contentType: 'image/jpeg',
@@ -727,7 +806,8 @@ test('private baseline image retries with bearer auth and is revoked on logout',
     .getByRole('button', { name: 'Retry Entry photo', exact: true })
     .click();
   const image = page.locator('img[src^="blob:"]').first();
-  await expect(image).toBeAttached();
+  await expect(image).toHaveJSProperty('naturalWidth', 32);
+  await expect(page.getByText('Photo unavailable', { exact: true })).toHaveCount(0);
   const blobUrl = await image.getAttribute('src');
   expect(attempts).toBe(2);
   await page
@@ -786,7 +866,7 @@ test('cancelled camera request stops a late permission stream', async ({
     .toBe(1);
 });
 
-test('multipart web upload uses the Firebase header and preserves photo fields', async ({
+test('multipart web upload compresses large photos and preserves authenticated photo fields', async ({
   page,
 }) => {
   await fixtureLogin(page, 'tenant');
@@ -811,9 +891,13 @@ test('multipart web upload uses the Firebase header and preserves photo fields',
       expect(r.headers()['content-type']).toMatch(
         /^multipart\/form-data; boundary=/,
       );
-      const body = r.postDataBuffer()!.toString('latin1');
-      expect(body).toContain('name="photo"');
-      expect(body).toContain('name="revision"');
+      const form = await new Response(new Uint8Array(r.postDataBuffer()!), {
+        headers: { 'content-type': r.headers()['content-type'] },
+      }).formData();
+      const photo = form.get('photo') as File;
+      expect(photo.type).toBe('image/jpeg');
+      expect(form.get('revision')).toBe('0');
+      expect(form.get('rotation')).toBe('90');
       uploaded = true;
       await route.fulfill({
         json: {
@@ -830,34 +914,42 @@ test('multipart web upload uses the Firebase header and preserves photo fields',
   const saved = await page.evaluate(async url => {
     const originalFetch = window.fetch;
     let credentials: RequestCredentials | undefined;
+    let photoBytes: number[] = [];
     window.fetch = async (input, options) => {
-      if (String(input).endsWith('/maintenance/synthetic-draft/photos/'))
+      if (String(input).endsWith('/maintenance/synthetic-draft/photos/')) {
         credentials = options?.credentials;
+        // WebKit's request interception omits file bytes from its reported multipart body.
+        const photo = (options?.body as FormData).get('photo') as File;
+        photoBytes = Array.from(new Uint8Array(await photo.arrayBuffer()));
+      }
       return originalFetch(input, options);
     };
     try {
       const { privatePhotoUpload } = await import(url);
       const canvas = document.createElement('canvas');
-      canvas.width = 32;
-      canvas.height = 24;
+      canvas.width = 2400;
+      canvas.height = 1800;
       const result = await privatePhotoUpload(
         '/maintenance/synthetic-draft/photos/',
         {
           uri: canvas.toDataURL('image/jpeg'),
           type: 'image/jpeg',
           fileName: 'synthetic.jpg',
+          rotation: 90,
         },
         { revision: '0' },
         'request',
         () => {},
       );
-      return { credentials, result };
+      return { credentials, result, photoBytes };
     } finally {
       window.fetch = originalFetch;
     }
   }, modulePath);
   expect(uploaded).toBe(true);
   expect(saved.credentials).toBe('omit');
+  expect(saved.photoBytes.length).toBeLessThan(8 * 1024 * 1024);
+  expect(jpegDimensions(Buffer.from(saved.photoBytes))).toEqual([1500, 1125]);
   expect(saved.result).toMatchObject({
     id: 'synthetic-draft',
     photos: [{ state: 'ready' }],
@@ -1117,7 +1209,7 @@ test('multiple maintenance photos remain reviewable after an upload failure and 
     'base64',
   );
   await page
-    .getByLabel('Select JPEG or PNG photos', { exact: true })
+    .getByLabel('Select photos', { exact: true })
     .setInputFiles([
       { name: 'one.jpg', mimeType: 'image/jpeg', buffer: jpeg },
       {
@@ -1997,13 +2089,20 @@ test('compact Properties Map reveals the selected confirmed property card', asyn
 test('desktop unit history links shared feedback and the same finalized document', async ({ page }) => {
   await fixtureLogin(page, 'tenant', true);
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  const checkpoint = { id: 'current', step_id: guidedFixture.steps[0].id, slot: 0, state: 'ready' };
   const current = { ...guidedFixture, status: 'reviewed', has_report: true,
+    photos: [checkpoint], baseline_photos: [{ ...checkpoint, id: 'baseline' }],
     reviewed_at: '2026-12-02T17:00:00Z', shared_review_notes: 'Please monitor the window seal.',
     confirmed_findings: [{ room: 'Bedroom', description: 'Loose window seal' }],
     activity: [{ action: 'assigned', at: '2026-12-01T17:00:00Z' },
                { action: 'review-completed', at: '2026-12-02T17:00:00Z' }] };
   await page.route('**/api/guided-inspections/', route => route.fulfill({ json: { inspections: [current], next: null } }));
   await page.route('**/api/guided-inspections/' + current.id + '/', route => route.fulfill({ json: { inspection: current } }));
+  const jpeg = await photoJpeg(page, 40, 28);
+  await page.route('**/api/guided-inspections/' + current.id + '/photos/**', route => {
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    return route.fulfill({ contentType: 'image/jpeg', body: jpeg });
+  });
   await page.route('**/api/housing/documents/', route => route.fulfill({ json: { documents: [{
     id: current.id, inspection_id: current.id, unit_id: current.unit_id,
     name: 'Periodic inspection report.pdf', property: current.property, unit: current.unit,
@@ -2017,7 +2116,12 @@ test('desktop unit history links shared feedback and the same finalized document
   await page.getByRole('article').filter({ hasText: 'Inspection review completed' }).getByRole('link').click();
   await expect(page.getByText('Please monitor the window seal.')).toBeVisible();
   await expect(page.getByText('Loose window seal', { exact: false })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'View finalized report' })).toHaveAttribute('href', '/tenant/documents/report/' + current.id);
+  const report = page.getByRole('link', { name: 'View finalized report' });
+  await expect(report).toHaveAttribute('href', '/tenant/documents/report/' + current.id);
+  await report.click();
+  await expect(page.getByRole('img', { name: 'Baseline photo 1' })).toHaveJSProperty('naturalWidth', 40);
+  await expect(page.getByRole('img', { name: 'Submitted photo 1' })).toHaveJSProperty('naturalWidth', 40);
+  await expect(page.getByText('Photo unavailable')).toHaveCount(0);
 });
 
 for (const role of ['landlord', 'tenant'] as const) {

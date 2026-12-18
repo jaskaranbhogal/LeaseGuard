@@ -1,5 +1,6 @@
 import type { Asset } from 'react-native-image-picker';
 import { API_BASE_URL, ApiError, authPost, request } from './api';
+import { compressPhotoAsset } from './photoCompression';
 
 export type AIComparisonResult = {
   analysis_status: 'completed' | 'unavailable';
@@ -57,8 +58,8 @@ export async function uploadComparison(
     throw new ApiError('Cannot verify your secure session.');
   }
   const form = new FormData();
-  form.append('baseline', attachment(baseline, 'baseline.jpg'));
-  form.append('current', attachment(current, 'current.jpg'));
+  form.append('baseline', attachment(await compressPhotoAsset(baseline), 'baseline.jpg'));
+  form.append('current', attachment(await compressPhotoAsset(current), 'current.jpg'));
   form.append('room', room.trim());
   form.append('area', area.trim());
   form.append('notes', notes.trim().slice(0, 1200));

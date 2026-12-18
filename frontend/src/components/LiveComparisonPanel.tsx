@@ -1,4 +1,5 @@
 import { themedStyles } from '../theme/ThemeProvider';
+import { originalPhotoOptions } from '../services/photoAsset';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -41,12 +42,12 @@ export default function LiveComparisonPanel() {
     setMessage('');
     try {
       const result = camera
-        ? await launchCamera({ mediaType: 'photo', saveToPhotos: false })
-        : await launchImageLibrary({ mediaType: 'photo', selectionLimit: 1 });
+        ? await launchCamera({ ...originalPhotoOptions, saveToPhotos: false })
+        : await launchImageLibrary({ ...originalPhotoOptions, selectionLimit: 1 });
       if (result.didCancel) return;
       if (result.errorCode || !result.assets?.[0]?.uri) {
         setMessage(
-          'Unable to select that photo. Check permissions or try the gallery.',
+          result.errorMessage || 'Unable to select that photo. Check permissions or try the gallery.',
         );
         return;
       }

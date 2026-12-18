@@ -1,5 +1,6 @@
 import { API_BASE_URL, ApiError, request } from './api';
-import { normalizePhotoAsset, type OrientedPhotoAsset } from './photoAsset';
+import type { OrientedPhotoAsset } from './photoAsset';
+import { compressPhotoAsset } from './photoCompression';
 
 /** Shared session/CSRF multipart transport. 100% transfer is not storage success. */
 export async function privatePhotoUpload<T>(
@@ -13,7 +14,7 @@ export async function privatePhotoUpload<T>(
     throw new ApiError('A valid photo and secure server are required.');
   const { csrfToken } = await request<{ csrfToken: string }>('/auth/csrf/');
   if (!csrfToken) throw new ApiError('Cannot verify your secure session.');
-  const normalized = normalizePhotoAsset(asset);
+  const normalized = await compressPhotoAsset(asset);
   const form = new FormData();
   form.append('photo', {
     uri: normalized.uri,

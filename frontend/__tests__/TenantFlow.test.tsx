@@ -497,7 +497,7 @@ it('reviews multiple gallery photos individually and confirms real submission', 
   expect(maintenance.uploadMaintenancePhoto).toHaveBeenCalledTimes(5);
   expect(maintenance.uploadMaintenancePhoto).toHaveBeenCalledWith(
     expect.any(String),
-    expect.objectContaining({ type: 'image/jpeg' }),
+    expect.objectContaining({ uri: 'file:///photo-1.jpg', type: 'image/jpg' }),
     expect.any(Function),
   );
   expect(maintenance.uploadMaintenancePhoto).not.toHaveBeenCalledWith(

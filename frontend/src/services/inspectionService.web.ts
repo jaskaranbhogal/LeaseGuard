@@ -1,6 +1,6 @@
 import type { Asset } from 'react-native-image-picker';
 import { ApiError, authPost, request, authorizedFetch } from './api.web';
-import { assetBlob } from './privatePhotoUpload.web';
+import { compressedPhotoBlob } from './photoCompression.web';
 
 export type AIComparisonResult = {
   analysis_status: 'completed' | 'unavailable';
@@ -38,8 +38,8 @@ export async function uploadComparison(
   notes = '',
 ): Promise<Comparison> {
   const form = new FormData();
-  form.append('baseline', await assetBlob(baseline), 'baseline.jpg');
-  form.append('current', await assetBlob(current), 'current.jpg');
+  form.append('baseline', await compressedPhotoBlob(baseline), 'baseline.jpg');
+  form.append('current', await compressedPhotoBlob(current), 'current.jpg');
   form.append('room', room.trim());
   form.append('area', area.trim());
   form.append('notes', notes.trim().slice(0, 1200));

@@ -31,7 +31,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TenantStackParamList } from '../../navigation/types';
 import * as maintenance from '../../services/maintenanceService';
-import { normalizePhotoAsset } from '../../services/photoAsset';
+import { originalPhotoOptions } from '../../services/photoAsset';
 import { spacing } from '../../theme/spacing';
 
 type Props = NativeStackScreenProps<TenantStackParamList, 'ReportMaintenance'>;
@@ -201,23 +201,16 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
     if (full || retryAsset) return;
     if (!valid()) return;
     await operation(async () => {
-      const options = {
-        mediaType: 'photo' as const,
-        quality: 0.8 as const,
-        maxWidth: 4000,
-        maxHeight: 4000,
-      };
       const result =
         source === 'camera'
           ? await launchCamera({
-              ...options,
+              ...originalPhotoOptions,
               cameraType: 'back',
               saveToPhotos: false,
             })
           : await launchImageLibrary({
-              ...options,
+              ...originalPhotoOptions,
               selectionLimit: 20 - (draft?.photos.length || 0),
-              assetRepresentationMode: 'compatible',
             });
       if (result.didCancel) return;
       if (result.errorCode)
@@ -227,17 +220,7 @@ export default function ReportMaintenanceScreen({ navigation, route }: Props) {
             : result.errorMessage ||
               'Camera or gallery unavailable. Try the other source.',
         );
-      const assets = (result.assets || [])
-        .filter(a => a.uri)
-        .map(normalizePhotoAsset);
-      if (
-        assets.some(
-          a =>
-            (a.fileSize || 0) > 8 * 1024 * 1024 ||
-            (a.type && !['image/jpeg', 'image/png'].includes(a.type)),
-        )
-      )
-        throw new Error('Choose JPEG/PNG photos under 8 MB.');
+      const assets = (result.assets || []).filter(a => a.uri);
       setQueue(assets.slice(0, 20 - (draft?.photos.length || 0)));
     });
   }
